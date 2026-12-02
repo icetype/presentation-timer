@@ -343,8 +343,7 @@
     const referenceHeight = display.getBoundingClientRect().height;
     const displayStyle = getComputedStyle(display);
     const margins = parseFloat(displayStyle.marginTop) + parseFloat(displayStyle.marginBottom);
-    const pauseHeight = $("pause-indicator").hidden ? 0 : $("pause-indicator").getBoundingClientRect().height + 12;
-    const availableHeight = innerHeight - heading.getBoundingClientRect().height - margins - pauseHeight - 8;
+    const availableHeight = innerHeight - heading.getBoundingClientRect().height - margins - 8;
     const size = Math.floor(Math.min((width - 8) / referenceWidth * 100, availableHeight / referenceHeight * 100));
     display.style.fontSize = `${Math.max(32, size)}px`;
   }

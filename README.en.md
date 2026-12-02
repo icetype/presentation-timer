@@ -1,7 +1,5 @@
 # Presentation Timer
 
-Version 1.0.0
-
 [日本語](README.md) · **English**
 
 ## Use the app now
@@ -102,9 +100,9 @@ If creation selects a code already in use, the app tries another code. After eig
 
 After the first connection, the display remembers an **immutable 128-bit session identifier** in addition to the six-digit code. If reconnection or reloading finds a different session, the app shows **SESSION CHANGED** and stops synchronization without displaying that other session's timing. Reset and preset changes keep the same identifier.
 
-**A display link from Copy link in this version includes this identifier.** If a code is reused after a session ends, an old link will not synchronize with or display the timing of its replacement. However, entering a different valid six-digit code on a first join displays that other timer. Use the copied link when practical and check both screens before starting. The lectern remains read-only. The identifier prevents accidental reassignment; it is not a secret password or authentication of the person hosting the timer.
+**A display link from Copy link includes this identifier.** If a code is reused after a session ends, an old link will not synchronize with or display the timing of its replacement. However, entering a different valid six-digit code on a first join displays that other timer. Use the copied link when practical and check both screens before starting. The lectern remains read-only. The identifier prevents accidental reassignment; it is not a secret password or authentication of the person hosting the timer.
 
-**Updating from v1.3.0 or another version that did not save session identifiers:** between talks, reload the app on both devices, create a new session, and reconnect. Old connection details cannot be restored. Do not update during a presentation.
+**Updating from an older version that did not save session identifiers:** between talks, reload the app on both devices, create a new session, and reconnect. Old connection details cannot be restored. Do not update during a presentation.
 
 ### Connection behavior
 

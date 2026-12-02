@@ -54,9 +54,11 @@
 
     <section class="timer-panel" id="timer-panel" tabindex="-1" aria-label="Presentation Timer">
       <div class="timer-face" id="timer-face">
-        <div class="phase-heading phase-hidden" id="phase-heading" aria-hidden="true">PRESENTATION</div>
+        <div class="phase-area">
+          <div class="phase-heading phase-hidden" id="phase-heading" aria-hidden="true">PRESENTATION</div>
+          <div class="pause-indicator" id="pause-indicator" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>PAUSED</div>
+        </div>
         <div class="countdown" id="countdown" role="timer" aria-live="off" aria-label="15 minutes remaining"><span id="time-digits">15:00</span></div>
-        <div class="pause-indicator" id="pause-indicator" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>PAUSED</div>
       </div>
     </section>
 

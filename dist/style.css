@@ -48,14 +48,15 @@ button:disabled, fieldset:disabled input { opacity: .4; cursor: default; }
 #sync-button-label { font-variant-numeric: tabular-nums; }
 .timer-panel { display: flex; flex: 1 1 auto; min-height: 0; outline: none; }
 .timer-face { flex: 1; min-width: 0; min-height: 0; width: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 12px 0; }
+.phase-area { position: relative; flex: 0 0 auto; }
 .phase-heading { font-family: var(--font); font-size: clamp(32px,7vw,110px); font-weight: 700; line-height: 1.15; letter-spacing: .025em; white-space: nowrap; }
 .phase-heading.phase-hidden { visibility: hidden; }
 .countdown { display: flex; align-items: baseline; justify-content: center; font-family: var(--font); font-size: clamp(80px,26vw,400px); font-weight: 700; font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "tnum" 1, "lnum" 1; line-height: 1.04; letter-spacing: -.025em; white-space: nowrap; margin: 16px 0 0; }
 body[data-phase="warning"] .phase-heading, body[data-phase="warning"] .countdown { color: var(--yellow); }
 body[data-phase="qa"] .phase-heading, body[data-phase="qa"] .countdown { color: var(--orange); }
 body[data-phase="overtime"] .phase-heading, body[data-phase="overtime"] .countdown { color: var(--red); }
-.pause-indicator { display: flex; align-items: center; gap: 10px; font-size: clamp(18px,2.2vw,28px); font-weight: 700; color: #c3cbd7; letter-spacing: .08em; margin-top: 12px; line-height: 1.2; }
-.pause-indicator .icon { width: 20px; height: 20px; }
+.pause-indicator { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; font-size: clamp(14px,1.8vw,22px); font-weight: 700; color: #c3cbd7; letter-spacing: .08em; line-height: 1; white-space: nowrap; }
+.pause-indicator .icon { width: 1em; height: 1em; }
 .timer-controls { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 16px; width: min(820px,100%); margin: 0 auto; flex: 0 0 auto; }
 .button.control { min-height: 68px; padding: 15px 24px; font-size: 22px; }
 .button.control .icon { width: 27px; height: 27px; }
