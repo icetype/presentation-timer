@@ -1,6 +1,6 @@
 {
   "name": "presentation-timer",
-  "version": "1.4.1",
+  "version": "1.0.0",
   "private": true,
   "description": "A conference timer with large speaker displays and synchronized timekeeper and lectern sessions.",
   "license": "MIT",

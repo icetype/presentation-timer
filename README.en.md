@@ -1,5 +1,7 @@
 # Presentation Timer
 
+Version 1.0.0
+
 [日本語](README.md) · **English**
 
 A conference presentation timer for laptops and tablets. It shows a large countdown, a clear phase label, and one-, two-, and three-bell cues. Use one device, or connect a timekeeper to a read-only lectern display with a **six-digit numeric code**.
@@ -50,7 +52,9 @@ In Settings, **Auto bells** controls scheduled bells. The volume slider applies 
 | Standard talk | 13:00 | 15:00 | 20:00 | 15 + 5 minutes |
 | Long talk | 25:00 | 30:00 | 40:00 | 30 + 10 minutes |
 
-All three preset names and times can be changed. Milestones must increase in order and fall between `00:01` and `999:59`. Saved presets and sound preferences are local to the browser. Connected displays receive the active preset and timer state.
+All three preset names and times can be changed. Milestones must increase in order and fall between `00:01` and `999:59`.
+
+Presets and sound preferences are saved on that device, in that browser's storage for this site. They normally survive closing the page, and **End session does not erase them**. They do not transfer automatically to another device, browser, or domain; clearing the browser's site data removes them. A connected lectern receives the **active preset and timer state**, so its times do not need to be entered separately. The complete set of three presets is not permanently copied to the lectern.
 
 ### Keyboard shortcuts
 
@@ -98,9 +102,9 @@ After the first connection, the display remembers an **immutable 128-bit session
 
 ### Connection behavior
 
-Displays calculate elapsed time locally between updates. Control changes still take time to travel, so synchronization is not frame-perfect. If disconnected, a display can continue its last confirmed timing state but cannot reflect a new pause or reset until it reconnects.
+Displays calculate elapsed time locally between updates. Control changes still take time to travel, so synchronization is not frame-perfect. If disconnected, a display can continue its last confirmed timing state but cannot reflect a new pause or reset until it reconnects. In PeerJS mode, a disconnected lectern cannot receive an End session notice and may continue its last timing state until expiry.
 
-Sessions expire **24 hours after creation** in both connection modes. Pausing, resetting, or reloading does not extend that deadline. **Reset** keeps the same connection code and prepares the timer for the next speaker. **End session** ends sharing for everyone directly, without a confirmation dialog. **Leave** on a lectern disconnects only that display.
+Sessions expire **24 hours after creation** in both connection modes. Pausing, resetting, or reloading does not extend that deadline. **For the next speaker on the same two devices, Reset is enough; End session is unnecessary.** Reset keeps the connection code and returns the timer to its ready state. If you leave the tab open without ending the session, the connection remains active; a running timer continues counting overtime after Q&A. When sharing is finished, **End session** ends it directly, without a confirmation dialog. **Leave** on a lectern disconnects only that display.
 
 Reloading or closing the page does not show a confirmation dialog. Reloading a connected session attempts restoration from that tab's session storage; closing a tab can discard its control information or interrupt peer connections. If restoration fails, create a new session and join with its new code.
 
@@ -180,10 +184,11 @@ Automated tests and browser checks cover the following:
 
 | Area | Verification record |
 | --- | --- |
-| Automated tests | **110 passed, 0 cancelled** on both Node.js **22.23.5 and 24.22.3**, covering timing, recorded bells at 0.22-second intervals and rapid manual presses, automatic reset on preset changes, saved-settings migration, connection-method detection, relay and peer synchronization logic, and rejection of reused codes that identify a different session |
+| Automated tests | **114 passed, 0 cancelled** on both Node.js **22.23.5 and 24.22.3**, covering timing, recorded bells at 0.22-second intervals and rapid manual presses, automatic reset on preset changes, saved-settings migration, connection-method detection, relay and peer synchronization logic, expiry while disconnected, and rejection of reused codes that identify a different session |
+| Commands at bell milestones | Checked all 12 combinations of Pause, Reset, preset change and End at the three bell milestones: no unwanted bells. Delayed Start acknowledgements and recovery after failed commands were also checked |
 | Bilingual help | Checked names, narrow layouts, language switching, topic links, FAQs, Settings/Connect entry points, and continued timing while help is open |
 | Relay connection | Two-screen checks covered Start, Pause/Resume, Reset, preset changes, joining during a session, Leave and rejoin, and End session. Phase changes, overtime count-up, and numeric code entry were also checked |
-| Responsive layout | Checked at 1280×720, 1024×768, 768×1024, 390×844, and 1024×500. Three-digit minute values and the PAUSED indicator fit within the display |
+| Responsive layout | Checked at 1280×720, 1024×768, 768×1024 and 810×520. Clock text, controls and the settings dialog fit within the viewport |
 | GitHub Pages / PeerJS route | A room registered with PeerServer Cloud and signaling completed with a second browser tab, but the WebRTC data channel could not be established in that environment; **end-to-end peer operation remains unverified** |
 
 Layout checks used browser viewport sizes; physical iPad and Android hardware were not tested.

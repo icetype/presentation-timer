@@ -66,7 +66,8 @@
             <p>Start at <b>10:00</b>. Turn yellow after eight minutes. At the end of the talk, start the orange Q&amp;A countdown at <b>05:00</b>.</p>
           </div>
           <p>Enter the values in the separate <b>min</b> and <b>sec</b> fields. They must increase in this order: <b>Reminder &lt; Talk ends &lt; Q&amp;A ends</b>. Each value may be from <b>00:01</b> to <b>999:59</b>; seconds must be from 00 to 59.</p>
-          <p>Choose a different preset, or edit its name or times and press <b>Save</b>; a valid change automatically resets and stops the timer, including during Q&amp;A or overtime. Press <b>Start</b> to begin again. Unchanged or invalid settings do not reset it. Each of the three presets has its own saved name and times. Presets, volume and Auto bells are saved in this browser; the active preset is also sent to a connected display.</p>
+          <p>Choose a different preset, or edit its name or times and press <b>Save</b>; a valid change automatically resets and stops the timer, including during Q&amp;A or overtime. Press <b>Start</b> to begin again. Unchanged or invalid settings do not reset it.</p>
+          <p>Each of the three presets has its own saved name and times. Presets, volume and Auto bells are saved in this browser for this site. They normally remain after closing the page, and <b>End session does not erase them</b>. Another device, browser or domain has separate settings; clearing the browser's site data removes them. A connected lectern receives the active preset and timer state, so it needs no separate time entry. The complete set of three presets is not permanently copied to it.</p>
           <div class="table-scroll">
             <table>
               <caption>Default presets</caption>
@@ -106,7 +107,7 @@
             <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It does not change the timer and works with Auto bells turned off.</dd></div>
             <div><dt>Auto bells</dt><dd>In Settings, turn the scheduled 1 / 2 / 3 strikes on or off. The volume slider controls both automatic and manual bells; its default is 100%. Sound settings and display changes do not reset the timer.</dd></div>
           </dl>
-          <p>The bell is a real desk-bell recording included with the app. Automatic double and triple bells use 0.22-second spacing. Manual playback responds when you press the button; output latency still depends on the device and audio equipment.</p>
+          <p>The bell is a real desk-bell recording included with the app. Automatic double and triple bells use 0.22-second spacing. Once audio is ready, manual playback responds when you press the button. On touch devices, the first tap may need to be released to enable audio. Output latency still depends on the browser, device and audio equipment.</p>
           <p><strong>Bells play only on the timekeeper.</strong> A connected lectern display stays silent. Keep the timekeeper tab visible and both devices awake throughout the session.</p>
         </section>
 
@@ -132,7 +133,8 @@
           </details>
           <p>Creating or joining a session automatically resets a standalone timer on that device. Invalid input does not reset it. Joining a session already in progress leaves the timekeeper's timer running.</p>
           <p><strong>The timekeeper controls the timer. The lectern only displays it.</strong> The lectern cannot start, pause, reset, edit presets, or ring bells.</p>
-          <p><b>Reset</b> prepares the next speaker using the same code. To end the shared session, select the six-digit code in the timekeeper's top toolbar, then press <b>End session</b>. Sharing ends directly without a confirmation dialog. <b>Connection → Leave</b> on the lectern disconnects only that display. Sessions expire 24 hours after creation.</p>
+          <p><b>For the next speaker on the same two devices, Reset is enough.</b> It keeps the same code; there is no need to end and recreate the session. To finish sharing, select the six-digit code in the timekeeper's top toolbar, then press <b>End session</b>. Sharing ends directly without a confirmation dialog. <b>Connection → Leave</b> on the lectern disconnects only that display.</p>
+          <p>If you leave the timekeeper tab open without ending the session, the connection remains active. A running timer continues counting overtime after Q&amp;A; a paused timer stays paused. Sessions expire <b>24 hours after creation</b>, even after pausing, resetting or reloading. In PeerJS mode, a disconnected lectern cannot receive an End session notice and may continue its last timing state until expiry.</p>
         </section>
 
         <section id="connections" aria-labelledby="connections-title">
@@ -211,7 +213,7 @@
           <p class="subtle">Timer shortcuts are disabled while typing or while a dialog is open. A focused button keeps its normal keyboard behavior. On a lectern, only view controls are available. All essential actions also have touch controls.</p>
         </section>
         <footer>
-          <p>Presentation Timer · Help is included in the download and works offline.</p>
+          <p>Presentation Timer 1.0.0 · Help is included in the download and works offline.</p>
           <nav class="reference-links" aria-label="Official technical references">
             <a href="https://peerjs.com/server/cloud" target="_blank" rel="noopener">PeerServer Cloud</a>
             <a href="https://webrtc.org/getting-started/turn-server" target="_blank" rel="noopener">WebRTC &amp; TURN</a>

@@ -447,6 +447,76 @@ test("expired sessions stop polling and successful End clears only after acknowl
   assert.equal(f.client.exportCredentials().hostToken, null);
 });
 
+for (const status of ["running", "paused"]) {
+  test(`a disconnected ${status} relay timer expires using calibrated server time and sends no further requests`, async (t) => {
+    const serverOffset = 500000;
+    let offline = false;
+    const f = fixture(t, ({ answer }) => {
+      if (offline) throw new Error("offline through the session deadline");
+      return answer({ state: state({ status, revision: 1, elapsedAtAnchorMs: 123,
+        anchorServerMs: EPOCH + serverOffset, expiresAt: EPOCH + serverOffset + 1000 }) }, 200, 20, serverOffset);
+    });
+    await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+    offline = true;
+    await assert.rejects(f.client.refresh(), { code: "NETWORK_ERROR" });
+    f.advance(979);
+    assert.equal(f.client.getView().connectionStatus, "reconnecting", "do not expire before the calibrated deadline");
+    assert.equal(f.client.getView().elapsedMs, status === "running" ? 1122 : 123);
+    f.advance(1);
+    const expired = f.client.getView();
+    assert.equal(expired.connectionStatus, "expired");
+    assert.equal(expired.running, false);
+    assert.equal(expired.pending, false);
+    assert.equal(expired.state, null);
+    assert.equal(expired.elapsedMs, 0);
+    const count = f.calls.length;
+    await f.client.refresh();
+    await f.client.refresh();
+    await assert.rejects(f.client.command("reset"), { code: "EXPIRED" });
+    await assert.rejects(f.client.end(), { code: "EXPIRED" });
+    assert.equal(f.calls.length, count, "expired clients must not poll or send controls");
+    assert.equal(f.client._pollTimer, null);
+    assert.equal(f.client._healthTimer, null);
+    assert.equal(f.changes.at(-1).connectionStatus, "expired");
+    f.advance(10000);
+    assert.equal(f.client.getView().elapsedMs, 0);
+  });
+}
+
+test("late successful polls cannot revive a relay timer after its local deadline", async (t) => {
+  let delayed = false;
+  let finish;
+  const f = fixture(t, ({ answer }) => delayed
+    ? new Promise(resolve => { finish = () => resolve(answer({ state: state({ status: "running", revision: 99, expiresAt: EPOCH + 100000 }) })); })
+    : answer({ state: state({ status: "running", revision: 1, expiresAt: EPOCH + 1000 }) }));
+  await f.client.join("012345");
+  const confirmed = f.client.getView().state;
+  const samples = structuredClone(f.client._clock.samples);
+  delayed = true;
+  const poll = f.client.refresh();
+  f.advance(1000);
+  finish();
+  const expired = await poll;
+  assert.equal(expired.connectionStatus, "expired");
+  assert.equal(expired.state, null);
+  assert.equal(expired.running, false);
+  assert.equal(f.client._state, confirmed, "a late snapshot cannot extend the expired session");
+  assert.deepEqual(f.client._clock.samples, samples);
+  await f.client.refresh();
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.client._pollTimer, null);
+});
+
+test("relay controls enforce the local deadline before sending even without a display read", async (t) => {
+  const f = fixture(t, ({ answer }) => answer({ state: state({ status: "running", revision: 1, expiresAt: EPOCH + 1000 }) }));
+  await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  f.advance(1000);
+  await assert.rejects(f.client.command("pause"), { code: "EXPIRED" });
+  await assert.rejects(f.client.end(), { code: "EXPIRED" });
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.client.getView().connectionStatus, "expired");
+});
+
 test("standalone HTML is reported as a missing backend, not accepted as a session", async (t) => {
   const f = fixture(t, () => new Response("<!doctype html><title>Presentation Timer</title>", { headers: { "Content-Type": "text/html" } }));
   await assert.rejects(f.client.join("012345"), { code: "BACKEND_UNAVAILABLE" });

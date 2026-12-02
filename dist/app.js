@@ -58,6 +58,7 @@
   let syncOperation = false;
   let syncCueRun = null;
   let syncCueCount = 0;
+  let automaticBellHolds = 0;
   let remotePresetSignature = "";
   let viewerDisplayReady = false;
   let syncTransport = "relay";
@@ -83,7 +84,7 @@
       syncCueRun = state.runId;
       syncCueCount = state.status === "ready" ? 0 : passed;
     }
-    const bellNumber = passed > syncCueCount && view.running && !isViewer() && !ended ? passed : null;
+    const bellNumber = passed > syncCueCount && view.running && !isViewer() && !ended && automaticBellHolds === 0 ? passed : null;
     syncCueCount = Math.max(syncCueCount, passed);
     return { elapsedMs: view.elapsedMs, running: view.running && !ended, ...getPhase(view.elapsedMs, state.preset), bell: bellNumber };
   }
@@ -469,7 +470,7 @@
     const changed = Object.keys(fields).some((key) => current[key] !== edited[key]);
     if (changed) {
       if (shared) {
-        try { await syncClient.command("set-preset", { preset: edited }); }
+        try { await withQuietBells(() => syncClient.command("set-preset", { preset: edited })); }
         catch (error) { notify(error.message); return false; }
       }
       timer.setPreset(edited);
@@ -490,7 +491,7 @@
     if (index === preferences.selectedIndex) return;
     if (isDirty() && !(await applyDraft(false))) return;
     if (state) {
-      try { await syncClient.command("set-preset", { preset: preferences.presets[index] }); }
+      try { await withQuietBells(() => syncClient.command("set-preset", { preset: preferences.presets[index] })); }
       catch (error) { notify(error.message); return; }
     }
     preferences.selectedIndex = index;
@@ -522,6 +523,15 @@
     bell.stop();
     clearTimeout(bellFlashTimeout);
     $("bell-button").classList.remove("ringing");
+  }
+
+  async function withQuietBells(action) {
+    // A command first publishes its pending state. Consume any crossed
+    // milestones silently while a pause, reset, edit, or end is in flight.
+    automaticBellHolds += 1;
+    stopBells();
+    try { return await action(); }
+    finally { automaticBellHolds -= 1; }
   }
 
   async function requestWakeLock() {
@@ -607,7 +617,8 @@
     if (shared) {
       if (shared.elapsedMs === 0 && !(await applyDraft(false))) return;
       try {
-        await syncClient.command(shared.running ? "pause" : "start");
+        if (shared.running) await withQuietBells(() => syncClient.command("pause"));
+        else await syncClient.command("start");
         if (shared.running) stopBells();
         if (isRunning()) requestWakeLock(); else releaseWakeLock();
       } catch (error) { notify(error.message); }
@@ -634,7 +645,7 @@
     if (controlBlocked(view)) return;
     if (!isRunning() && (view ? view.elapsedMs : timer.getElapsedMs()) === 0) return;
     if (view) {
-      try { await syncClient.command("reset"); }
+      try { await withQuietBells(() => syncClient.command("reset")); }
       catch (error) { notify(error.message); return; }
     }
     timer.reset();
@@ -824,7 +835,7 @@
     if (view.pending) return;
     syncOperation = true;
     renderSync();
-    try { await syncClient.end(); leaveSession(); }
+    try { await withQuietBells(() => syncClient.end()); leaveSession(); }
     catch (error) { text($("sync-error"), error.message); }
     finally { syncOperation = false; renderSync(); paint(currentState()); }
   });

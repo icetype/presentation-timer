@@ -233,18 +233,35 @@
       return elapsed;
     }
 
+    _sessionExpired() {
+      if (!this._state || !this._clock.best) return false;
+      const expiry = typeof this._state.expiresAt === "number" ? this._state.expiresAt : Date.parse(this._state.expiresAt);
+      return this._clock.serverNow() >= expiry;
+    }
+
+    _expireIfNeeded() {
+      if (terminalStatuses.has(this._status) || !this._sessionExpired()) return;
+      this._handleError(new SyncError("This session has ended or expired. Create a new session.", "EXPIRED", 404));
+      this._pending = false;
+      this._emit();
+    }
+
     getView() {
       let connectionStatus = this._status;
+      // The last calibrated server clock remains usable while offline. Do not
+      // display or extend an expired session while waiting for a server 404.
+      if (!terminalStatuses.has(connectionStatus) && this._sessionExpired()) connectionStatus = "expired";
       if (connectionStatus === "connected" && (this._lastSuccessAt === null || this._now() - this._lastSuccessAt > 3500)) connectionStatus = "reconnecting";
+      const expired = connectionStatus === "expired";
       return {
-        state: this._state,
-        elapsedMs: this._elapsedMs(),
-        running: this._state?.status === "running",
+        state: expired ? null : this._state,
+        elapsedMs: expired ? 0 : this._elapsedMs(),
+        running: !terminalStatuses.has(connectionStatus) && this._state?.status === "running",
         role: this.role,
         connected: connectionStatus === "connected",
-        pending: this._pending,
+        pending: expired ? false : this._pending,
         connectionStatus,
-        error: this._lastError?.message || null,
+        error: expired ? "This session has ended or expired. Create a new session." : this._lastError?.message || null,
       };
     }
 
@@ -305,6 +322,7 @@
     }
 
     _accept(payload, timing) {
+      this._expireIfNeeded();
       if (terminalStatuses.has(this._status)) return false;
       if (!validateState(payload.state).valid || (this._code && payload.state.code !== this._code)) {
         throw new SyncError("The synchronization server returned invalid session data.", "INVALID_RESPONSE");
@@ -354,6 +372,7 @@
     _schedulePoll() {
       clearTimeout(this._pollTimer);
       this._pollTimer = null;
+      this._expireIfNeeded();
       if (!this._code || terminalStatuses.has(this._status)) return;
       const delay = this._failures ? Math.min(5000, this._pollIntervalMs * Math.pow(2, Math.min(this._failures, 4))) : this._pollIntervalMs;
       this._pollTimer = setTimeout(() => { this.refresh().catch(() => {}); }, delay);
@@ -428,8 +447,9 @@
     }
 
     refresh() {
-      if (this._pollInFlight) return this._pollInFlight;
+      this._expireIfNeeded();
       if (!this._code || terminalStatuses.has(this._status)) return Promise.resolve(this.getView());
+      if (this._pollInFlight) return this._pollInFlight;
       clearTimeout(this._pollTimer);
       this._pollTimer = null;
       const epoch = this._epoch;
@@ -453,6 +473,7 @@
 
     async command(type, extra = {}) {
       if (!["start", "pause", "reset", "set-preset"].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
+      this._expireIfNeeded();
       if (!this._hostToken || !this._state) throw new SyncError("Only the timekeeper can control this session.", "READ_ONLY");
       if (this._pending) throw new SyncError("Wait for the current command to finish.", "BUSY");
       if (terminalStatuses.has(this._status)) throw this._lastError || new SyncError("This session is no longer available.", "UNAVAILABLE");
@@ -481,6 +502,7 @@
     }
 
     async end() {
+      this._expireIfNeeded();
       if (!this._hostToken || !this._code) throw new SyncError("Only the timekeeper can end this session.", "READ_ONLY");
       if (this._pending) throw new SyncError("Wait for the current command to finish.", "BUSY");
       if (terminalStatuses.has(this._status)) throw this._lastError || new SyncError("This session is no longer available.", "UNAVAILABLE");
