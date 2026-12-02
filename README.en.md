@@ -17,7 +17,7 @@ Open **Help** in the app for the operating guide in English or Japanese. Help op
 
 | Setting | Input | Meaning |
 | --- | --- | --- |
-| Warning | 08:00 | Warn the speaker eight minutes after starting |
+| Reminder | 08:00 | Give the speaker a reminder eight minutes after starting |
 | Talk ends | 10:00 | Finish the presentation after ten minutes |
 | Q&A ends | 15:00 | Finish the session after fifteen minutes: ten minutes of presentation plus five minutes of Q&A |
 
@@ -25,14 +25,14 @@ The timer begins by counting down from the presentation duration. When the prese
 
 | Phase | Clock | Automatic bell at the milestone |
 | --- | --- | --- |
-| Presentation, before the warning | White countdown to the end of the talk | — |
-| Presentation, after the warning | Yellow countdown to the end of the talk | 1 strike at the warning |
+| Presentation, before the reminder | White countdown to the end of the talk | — |
+| Presentation, after the reminder | Yellow countdown to the end of the talk | 1 strike at the reminder |
 | Q&A | Orange countdown to the end of Q&A | 2 strikes when Q&A begins |
 | Overtime | Red count-up without a + sign: `00:00`, `00:01`, `00:02`… | 3 strikes when Q&A ends |
 
 The phase label remains visible as **PRESENTATION**, **Q&A**, or **OVERTIME**. The interface uses Arial/Helvetica sans-serif type with tabular, lining digits; it does not download custom fonts.
 
-**Pause** freezes the timer; **Resume** continues from the same point. **Reset** returns to the beginning and rearms automatic bells, with a confirmation before an active timer is reset. Choosing a different preset or pressing **Save** with a changed name or bell time automatically resets the timer to its stopped, ready state. This works during a presentation, pause, Q&A, or overtime; press **Start** to begin again. Invalid input or unchanged settings do not reset the timer.
+**Pause** freezes the timer; **Resume** continues from the same point. **Reset** stops timing, returns to the beginning, and rearms automatic bells without a confirmation dialog. Choosing a different preset or pressing **Save** with a changed name or bell time automatically resets the timer to its stopped, ready state. This works during a presentation, pause, Q&A, or overtime; press **Start** to begin again. Invalid input or unchanged settings do not reset the timer.
 
 ### Bells
 
@@ -44,7 +44,7 @@ In Settings, **Auto bells** controls scheduled bells. The volume slider applies 
 
 ### Presets and saved settings
 
-| Preset | Warning | Talk ends | Q&A ends | Presentation + Q&A |
+| Preset | Reminder | Talk ends | Q&A ends | Presentation + Q&A |
 | --- | --- | --- | --- | --- |
 | Short talk | 08:00 | 10:00 | 15:00 | 10 + 5 minutes |
 | Standard talk | 13:00 | 15:00 | 20:00 | 15 + 5 minutes |
@@ -57,7 +57,7 @@ All three preset names and times can be changed. Milestones must increase in ord
 | Key | Timekeeper or standalone timer |
 | --- | --- |
 | Space | Start, pause, or resume |
-| R | Request reset |
+| R | Reset directly |
 | B | Ring one manual bell |
 | F | Toggle full screen |
 | S | Toggle display view |
@@ -100,9 +100,9 @@ After the first connection, the display remembers an **immutable 128-bit session
 
 Displays calculate elapsed time locally between updates. Control changes still take time to travel, so synchronization is not frame-perfect. If disconnected, a display can continue its last confirmed timing state but cannot reflect a new pause or reset until it reconnects.
 
-Sessions expire **24 hours after creation** in both connection modes. Pausing, resetting, or reloading does not extend that deadline. **Reset** keeps the same connection code and prepares the timer for the next speaker. **End session**, followed by confirmation, ends sharing for everyone. **Leave** on a lectern disconnects only that display.
+Sessions expire **24 hours after creation** in both connection modes. Pausing, resetting, or reloading does not extend that deadline. **Reset** keeps the same connection code and prepares the timer for the next speaker. **End session** ends sharing for everyone directly, without a confirmation dialog. **Leave** on a lectern disconnects only that display.
 
-Refreshing attempts to restore the current session from that tab's session storage; closing a tab can discard its control information or interrupt peer connections. If restoration fails, create a new session and join with its new code.
+Reloading or closing the page does not show a confirmation dialog. Reloading a connected session attempts restoration from that tab's session storage; closing a tab can discard its control information or interrupt peer connections. If restoration fails, create a new session and join with its new code.
 
 A private ChatGPT Sites deployment requires the owner's ChatGPT sign-in on both devices. A connection code does not bypass site access. A GitHub Pages deployment does not require that ChatGPT sign-in.
 

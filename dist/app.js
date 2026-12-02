@@ -144,7 +144,7 @@
     text($("sync-overlay-status"), status);
     $("host-share-panel").hidden = isViewer() || !view.state || terminal;
     text($("leave-session-button"), isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
-    $("confirm-end-session").disabled = view.pending || syncOperation;
+    $("leave-session-button").disabled = syncOperation || (!isViewer() && view.pending);
     $("display-link-input").value = displayLink(view);
   }
 
@@ -284,7 +284,6 @@
     url.searchParams.delete("server");
     url.searchParams.delete("transport");
     window.history.replaceState(null, "", url);
-    $("end-session-confirm").hidden = true;
     $("sync-dialog").close();
     text($("sync-error"), "");
     setSpeakerView(false);
@@ -577,7 +576,7 @@
       lastEditingBlocked = blocked;
     }
     if (state.phase !== lastPhase) {
-      text($("phase-announcement"), state.phase === "warning" ? "Warning." : state.phase === "qa" ? "Q and A." : state.phase === "overtime" ? "Overtime." : "Presentation.");
+      text($("phase-announcement"), state.phase === "warning" ? "Reminder." : state.phase === "qa" ? "Q and A." : state.phase === "overtime" ? "Overtime." : "Presentation.");
       lastPhase = state.phase;
     }
     if (shared && TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)) {
@@ -631,8 +630,10 @@
   }
 
   async function resetTimer() {
-    if (controlBlocked()) return;
-    if (sharedView()) {
+    const view = sharedView();
+    if (controlBlocked(view)) return;
+    if (!isRunning() && (view ? view.elapsedMs : timer.getElapsedMs()) === 0) return;
+    if (view) {
       try { await syncClient.command("reset"); }
       catch (error) { notify(error.message); return; }
     }
@@ -641,16 +642,6 @@
     releaseWakeLock();
     paint(currentState());
     (document.body.classList.contains("speaker-mode") ? $("timer-panel") : $("start-button")).focus({ preventScroll: true });
-  }
-
-  function requestReset() {
-    if (controlBlocked()) return;
-    const view = sharedView();
-    if (!isRunning() && (view ? view.elapsedMs : timer.getElapsedMs()) === 0) return;
-    if (!$("reset-dialog").open) {
-      $("reset-dialog").returnValue = "";
-      $("reset-dialog").showModal();
-    }
   }
 
   function setSpeakerView(enabled) {
@@ -734,8 +725,7 @@
     });
   });
   $("start-button").addEventListener("click", toggleTimer);
-  $("reset-button").addEventListener("click", requestReset);
-  $("reset-dialog").addEventListener("close", () => { if ($("reset-dialog").returnValue === "reset") resetTimer(); });
+  $("reset-button").addEventListener("click", resetTimer);
   // Strike on press, not release. Keep a click path for assistive technology,
   // while suppressing the following pointer click so one press is one bell.
   $("bell-button").addEventListener("pointerdown", (event) => {
@@ -824,15 +814,16 @@
     setSpeakerView(true);
     toggleFullscreen();
   });
-  $("leave-session-button").addEventListener("click", () => {
+  $("leave-session-button").addEventListener("click", async () => {
+    if (syncOperation) return;
     const view = sharedView();
-    if (isViewer() || !view?.state || TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) leaveSession();
-    else $("end-session-confirm").hidden = false;
-  });
-  $("cancel-end-session").addEventListener("click", () => { $("end-session-confirm").hidden = true; });
-  $("confirm-end-session").addEventListener("click", async () => {
-    if (syncOperation || !syncClient || isViewer()) return;
+    if (isViewer() || !view?.state || TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+      leaveSession();
+      return;
+    }
+    if (view.pending) return;
     syncOperation = true;
+    renderSync();
     try { await syncClient.end(); leaveSession(); }
     catch (error) { text($("sync-error"), error.message); }
     finally { syncOperation = false; renderSync(); paint(currentState()); }
@@ -850,7 +841,7 @@
       event.preventDefault();
       toggleTimer();
     } else if (key === "b") { event.preventDefault(); soundBells(1); }
-    else if (key === "r") { event.preventDefault(); requestReset(); }
+    else if (key === "r") { event.preventDefault(); resetTimer(); }
     else if (key === "f") { event.preventDefault(); toggleFullscreen(); }
     else if (key === "s") { event.preventDefault(); setSpeakerView(!document.body.classList.contains("speaker-mode")); }
     else if (key === "escape" && document.body.classList.contains("speaker-mode")) setSpeakerView(false);
@@ -863,10 +854,6 @@
       requestWakeLock();
     }
     if (document.visibilityState === "visible") syncClient?.refresh().catch(() => {});
-  });
-  window.addEventListener("beforeunload", (event) => {
-    const elapsed = sharedView()?.elapsedMs ?? timer.getElapsedMs();
-    if (!isViewer() && (isRunning() || elapsed > 0)) { event.preventDefault(); event.returnValue = ""; }
   });
   window.addEventListener("resize", scheduleDisplayFit);
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(scheduleDisplayFit).observe($("timer-face"));

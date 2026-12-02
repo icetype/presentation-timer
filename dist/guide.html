@@ -59,18 +59,18 @@
           <div class="example">
             <h3>Example: a 10-minute talk + 5 minutes of Q&amp;A</h3>
             <dl class="time-example">
-              <div><dt>Warning · 1 bell</dt><dd>08:00</dd></div>
+              <div><dt>Reminder · 1 bell</dt><dd>08:00</dd></div>
               <div><dt>Talk ends · 2 bells</dt><dd>10:00</dd></div>
               <div><dt>Q&amp;A ends · 3 bells</dt><dd>15:00</dd></div>
             </dl>
             <p>Start at <b>10:00</b>. Turn yellow after eight minutes. At the end of the talk, start the orange Q&amp;A countdown at <b>05:00</b>.</p>
           </div>
-          <p>Enter the values in the separate <b>min</b> and <b>sec</b> fields. They must increase in this order: <b>Warning &lt; Talk ends &lt; Q&amp;A ends</b>. Each value may be from <b>00:01</b> to <b>999:59</b>; seconds must be from 00 to 59.</p>
+          <p>Enter the values in the separate <b>min</b> and <b>sec</b> fields. They must increase in this order: <b>Reminder &lt; Talk ends &lt; Q&amp;A ends</b>. Each value may be from <b>00:01</b> to <b>999:59</b>; seconds must be from 00 to 59.</p>
           <p>Choose a different preset, or edit its name or times and press <b>Save</b>; a valid change automatically resets and stops the timer, including during Q&amp;A or overtime. Press <b>Start</b> to begin again. Unchanged or invalid settings do not reset it. Each of the three presets has its own saved name and times. Presets, volume and Auto bells are saved in this browser; the active preset is also sent to a connected display.</p>
           <div class="table-scroll">
             <table>
               <caption>Default presets</caption>
-              <thead><tr><th scope="col">Preset</th><th scope="col">Warning</th><th scope="col">Talk ends</th><th scope="col">Q&amp;A ends</th></tr></thead>
+              <thead><tr><th scope="col">Preset</th><th scope="col">Reminder</th><th scope="col">Talk ends</th><th scope="col">Q&amp;A ends</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Short talk</th><td>08:00</td><td>10:00</td><td>15:00</td></tr>
                 <tr><th scope="row">Standard talk</th><td>13:00</td><td>15:00</td><td>20:00</td></tr>
@@ -85,11 +85,11 @@
           <div class="phase-grid">
             <article class="phase-card">
               <div class="clock-sample" aria-label="White presentation countdown example"><span>PRESENTATION</span><strong>09:30</strong></div>
-              <p><b>Before the warning</b>White countdown to the end of the presentation.</p>
+              <p><b>Before the reminder</b>White countdown to the end of the presentation.</p>
             </article>
             <article class="phase-card">
               <div class="clock-sample warning" aria-label="Yellow presentation countdown example"><span>PRESENTATION</span><strong>01:30</strong></div>
-              <p><b>Warning · 1 bell</b>The same countdown turns yellow.</p>
+              <p><b>Reminder · 1 bell</b>The same countdown turns yellow.</p>
             </article>
             <article class="phase-card">
               <div class="clock-sample qa" aria-label="Orange Q and A countdown example"><span>Q&amp;A</span><strong>04:30</strong></div>
@@ -102,7 +102,7 @@
           </div>
           <dl class="controls">
             <div><dt>Pause / Resume</dt><dd>Freeze the timer and continue from the same point, including in overtime.</dd></div>
-            <div><dt>Reset</dt><dd>Confirm to return to the beginning and rearm the scheduled bells. A connected session keeps the same code.</dd></div>
+            <div><dt>Reset</dt><dd>Return to the beginning, stop timing, and rearm the scheduled bells without a confirmation dialog. A connected session keeps the same code.</dd></div>
             <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It does not change the timer and works with Auto bells turned off.</dd></div>
             <div><dt>Auto bells</dt><dd>In Settings, turn the scheduled 1 / 2 / 3 strikes on or off. The volume slider controls both automatic and manual bells; its default is 100%. Sound settings and display changes do not reset the timer.</dd></div>
           </dl>
@@ -132,7 +132,7 @@
           </details>
           <p>Creating or joining a session automatically resets a standalone timer on that device. Invalid input does not reset it. Joining a session already in progress leaves the timekeeper's timer running.</p>
           <p><strong>The timekeeper controls the timer. The lectern only displays it.</strong> The lectern cannot start, pause, reset, edit presets, or ring bells.</p>
-          <p><b>Reset</b> prepares the next speaker using the same code. To end the shared session, select the six-digit code in the timekeeper's top toolbar, then <b>End session</b> and confirm. <b>Connection → Leave</b> on the lectern disconnects only that display. Sessions expire 24 hours after creation.</p>
+          <p><b>Reset</b> prepares the next speaker using the same code. To end the shared session, select the six-digit code in the timekeeper's top toolbar, then press <b>End session</b>. Sharing ends directly without a confirmation dialog. <b>Connection → Leave</b> on the lectern disconnects only that display. Sessions expire 24 hours after creation.</p>
         </section>
 
         <section id="connections" aria-labelledby="connections-title">
@@ -174,7 +174,7 @@
           </details>
           <details>
             <summary>“Reconnecting…” appears, or the screens disagree</summary>
-            <div><p>The lectern continues from its last confirmed state during a brief disconnection. A new pause or reset on the timekeeper cannot appear there until reconnection. Check the connection before relying on the display. If necessary, leave on the lectern and rejoin with the current code.</p><p>Keep the timekeeper tab open. Closing it interrupts a PeerJS session; reloading attempts restoration but can also interrupt the connection. If the session has ended or expired, create a new one.</p></div>
+            <div><p>The lectern continues from its last confirmed state during a brief disconnection. A new pause or reset on the timekeeper cannot appear there until reconnection. Check the connection before relying on the display. If necessary, leave on the lectern and rejoin with the current code.</p><p>Keep the timekeeper tab open. Closing it interrupts a PeerJS session; reloading attempts restoration but can also interrupt the connection. Reloading or closing the page does not show a confirmation dialog. If the session has ended or expired, create a new one.</p></div>
           </details>
           <details>
             <summary>“SESSION CHANGED” appears, or an old session cannot be restored</summary>
@@ -201,7 +201,7 @@
             <tbody>
               <tr><td><kbd>Space</kbd></td><td>Start, pause or resume</td></tr>
               <tr><td><kbd>B</kbd></td><td>Ring one bell</td></tr>
-              <tr><td><kbd>R</kbd></td><td>Reset, with confirmation</td></tr>
+              <tr><td><kbd>R</kbd></td><td>Reset directly</td></tr>
               <tr><td><kbd>F</kbd></td><td>Toggle full screen</td></tr>
               <tr><td><kbd>S</kbd></td><td>Toggle display view; open Connection on a lectern</td></tr>
               <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Select a preset; a different preset automatically resets the timer</td></tr>

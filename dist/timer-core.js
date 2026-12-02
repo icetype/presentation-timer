@@ -43,7 +43,7 @@
       }
     }
     if (!errors.warning && !errors.talkEnd && value.warning >= value.talkEnd) {
-      errors.warning = "The warning must come before the talk ends.";
+      errors.warning = "The reminder must come before the talk ends.";
     }
     if (!errors.talkEnd && !errors.sessionEnd && value.talkEnd >= value.sessionEnd) {
       errors.sessionEnd = "Q&A must end after the talk ends.";
