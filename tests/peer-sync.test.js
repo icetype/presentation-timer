@@ -248,7 +248,7 @@ test("preset changes atomically reset active, paused, Q&A and overtime sessions 
     const broadcasts = f.net.sent.slice(messages).filter(message => message.type === "state");
     assert.equal(broadcasts.length, 1, "one complete reset-and-preset snapshot is broadcast");
     const changed = viewer.updates.slice(updates).filter(view => view.state?.revision > before.revision);
-    assert.equal(changed.length, 1, "the lectern never receives an intermediate reset with the old preset");
+    assert.equal(changed.length, 1, "the presenter display never receives an intermediate reset with the old preset");
     assert.deepEqual(changed[0].state, next);
     host.advance(1000); viewer.advance(1000);
     assert.equal(host.client.getView().elapsedMs, 0);
@@ -573,7 +573,7 @@ test("a paused host restores without counting reload time", async (t) => {
   assert.equal(second.client.getView().state.status, "paused");
 });
 
-test("an existing lectern reconnects to a reloaded host without losing the run", async (t) => {
+test("an existing presenter display reconnects to a reloaded host without losing the run", async (t) => {
   const f = fixture(t);
   const first = f.make(3000); const viewer = f.make(900000);
   await first.client.create(PRESET); await viewer.client.join(first.client.code);
@@ -640,7 +640,7 @@ test("automatic expiry gives its end notice the same flush interval as explicit 
   assert.equal(host.client.getView().state, null);
 });
 
-test("an End notice received during signaling reconnection cannot restart an expired lectern", async (t) => {
+test("an End notice received during signaling reconnection cannot restart an expired presenter display", async (t) => {
   const f = fixture(t, { reconnectDelayMs: 1 });
   f.net.setReconnectLag(60);
   const host = f.make(); const viewer = f.make();
@@ -713,7 +713,7 @@ test("automatic host expiry remains terminal if it cancels an in-flight signalin
   assert.equal(host.client._state, null);
 });
 
-test("a disconnected lectern enforces expiry from its calibrated host clock", async (t) => {
+test("a disconnected presenter display enforces expiry from its calibrated host clock", async (t) => {
   const f = fixture(t, { sessionTtlMs: 60000 });
   const host = f.make(1000); const viewer = f.make(400000);
   await host.client.create(PRESET); await viewer.client.join(host.client.code);

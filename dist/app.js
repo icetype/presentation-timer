@@ -141,7 +141,7 @@
     if (!active) return;
     const status = sessionStatus(view);
     text($("connected-code"), prettyCode(syncClient.code));
-    text($("connected-role-caption"), isViewer() ? "LECTERN" : "TIMEKEEPER");
+    text($("connected-role-caption"), isViewer() ? "PRESENTER" : "TIMEKEEPER");
     text($("connected-state"), status);
     text($("sync-overlay-status"), status);
     $("host-share-panel").hidden = isViewer() || !view.state || terminal;
@@ -835,7 +835,7 @@
     } catch (_) {
       $("display-link-input").focus();
       $("display-link-input").select();
-      notify("Copy the selected link, then open it on the lectern computer.");
+      notify("Copy the selected link, then open it on the presenter device.");
     }
   });
   $("sync-fullscreen-button").addEventListener("click", () => {

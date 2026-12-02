@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080a0e">
-  <meta name="description" content="A clear conference timer for a timekeeper and a synchronized lectern display.">
+  <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="stylesheet" href="./style.css">
@@ -102,7 +102,7 @@
     <h2 id="sync-title">Connect displays</h2>
     <div id="sync-setup">
       <section class="sync-option"><h3>Timekeeper</h3><button class="button primary" id="create-session-button" type="button">Create session</button></section>
-      <section class="sync-option"><h3>Lectern</h3><form id="join-session-form"><label class="sr-only" for="join-code-input">6-digit code</label><input id="join-code-input" placeholder="000000" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="sync-error"><button class="button secondary" id="join-session-button" type="submit">Join</button></form></section>
+      <section class="sync-option"><h3>Presenter</h3><form id="join-session-form"><label class="sr-only" for="join-code-input">6-digit code</label><input id="join-code-input" placeholder="000000" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="sync-error"><button class="button secondary" id="join-session-button" type="submit">Join</button></form></section>
       <details class="sync-advanced"><summary>Server</summary><label class="sr-only" for="sync-server-input">Server URL</label><input id="sync-server-input" type="url" placeholder="Automatic" autocomplete="off"></details>
     </div>
     <div id="sync-connected" hidden>

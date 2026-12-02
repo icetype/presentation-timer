@@ -192,7 +192,7 @@ test("legacy or malformed saved identities fail closed without a network request
 });
 
 for (const hostToken of [null, TOKEN]) {
-  test(`saved ${hostToken ? "timekeeper" : "lectern"} credentials cannot restore into a reused code`, async (t) => {
+  test(`saved ${hostToken ? "timekeeper" : "presenter"} credentials cannot restore into a reused code`, async (t) => {
     const f = fixture(t, ({ answer }) => answer({ state: state({ sessionId: REPLACEMENT_ID, revision: 0 }) }));
     await assert.rejects(f.client.restore({ code: "012345", sessionId: SESSION_ID, hostToken }), { code: "SESSION_CHANGED" });
     assert.equal(f.client.getView().connectionStatus, "replaced");

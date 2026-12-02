@@ -8,7 +8,7 @@
 
 No installation or account is required. This public version is the recommended way to use the timer. To synchronize two devices, open this URL on both.
 
-A conference presentation timer for laptops and tablets. It shows a large countdown, a clear phase label, and one-, two-, and three-bell cues. Use one device, or connect a timekeeper to a read-only lectern display with a **six-digit numeric code**.
+A conference presentation timer for laptops and tablets. It shows a large countdown, a clear phase label, and one-, two-, and three-bell cues. Use one device, or connect a **Timekeeper** device to a read-only **Presenter** display with a **six-digit numeric code**.
 
 Open **Help** in the app for the operating guide in English or Japanese. Help opens inside the app without pausing or resetting the timer. It is also available from Settings and Connect; the latter opens the connection instructions directly. The guide files are included as `dist/guide.html` and `dist/guide.ja.html`.
 
@@ -17,13 +17,13 @@ Open **Help** in the app for the operating guide in English or Japanese. Help op
 1. Choose one of the three presets in the top toolbar.
 2. To change it, open **Settings**. Enter each bell milestone in the separate **min** and **sec** fields, then press **Save**.
 3. Press **Ring bell** to check the sound, then **Start**.
-4. Choose **Display** for a large speaker-facing view. Tap the **Full screen** icon to fill the screen where supported; the icon remains available in display mode.
+4. Choose **Display** to enlarge the timer for the presenter. Tap the **Full screen** icon to fill the screen where supported; the icon remains available in display mode.
 
 **All three bell times are elapsed times from the start.** For example:
 
 | Setting | Input | Meaning |
 | --- | --- | --- |
-| Reminder | 08:00 | Give the speaker a reminder eight minutes after starting |
+| Reminder | 08:00 | Give the presenter a reminder eight minutes after starting |
 | Talk ends | 10:00 | Finish the presentation after ten minutes |
 | Q&A ends | 15:00 | Finish the session after fifteen minutes: ten minutes of presentation plus five minutes of Q&A |
 
@@ -46,7 +46,7 @@ Each press of **Ring bell** produces **one strike**. Tap repeatedly for multiple
 
 The app includes a recording of a real desk bell. Automatic double and triple bells use 0.22-second spacing. Once audio is ready, manual playback is requested as soon as the button is pressed, without an added application delay. On touch devices, browser restrictions may require the first tap to be released before audio can be enabled. Actual output latency depends on the browser, operating system, and audio equipment. The recording is adapted from tonmayster's [“desk bell center.mp3”](https://freesound.org/people/tonmayster/sounds/685111/) under [CC0](https://creativecommons.org/publicdomain/zero/1.0/); see [third-party notices](THIRD_PARTY_NOTICES.md) for details.
 
-In Settings, **Auto bells** controls scheduled bells. The volume slider applies to both automatic and manual bells and defaults to 100%. The previous 65% default is upgraded to 100% once; mute and other saved volume settings are retained. **Changing volume, Auto bells, or display mode does not reset the timer.** A joined lectern display stays silent; only the timekeeper rings bells.
+In Settings, **Auto bells** controls scheduled bells. The volume slider applies to both automatic and manual bells and defaults to 100%. The previous 65% default is upgraded to 100% once; mute and other saved volume settings are retained. **Changing volume, Auto bells, or display mode does not reset the timer.** A joined presenter display stays silent; only the timekeeper rings bells.
 
 ### Presets and saved settings
 
@@ -58,7 +58,7 @@ In Settings, **Auto bells** controls scheduled bells. The volume slider applies 
 
 All three preset names and times can be changed. Milestones must increase in order and fall between `00:01` and `999:59`.
 
-Presets and sound preferences are saved on that device, in that browser's storage for this site. They normally survive closing the page, and **End session does not erase them**. They do not transfer automatically to another device, browser, or domain; clearing the browser's site data removes them. A connected lectern receives the **active preset and timer state**, so its times do not need to be entered separately. The complete set of three presets is not permanently copied to the lectern.
+Presets and sound preferences are saved on that device, in that browser's storage for this site. They normally survive closing the page, and **End session does not erase them**. They do not transfer automatically to another device, browser, or domain; clearing the browser's site data removes them. A connected presenter display receives the **active preset and timer state**, so its times do not need to be entered separately. The complete set of three presets is not permanently copied to the presenter display.
 
 ### Keyboard shortcuts
 
@@ -73,14 +73,14 @@ Presets and sound preferences are saved on that device, in that browser's storag
 
 Shortcuts are disabled while typing or while a dialog is open. A joined display cannot control the timer or ring bells. Its full-screen control remains available; its connection control lets you leave the display.
 
-## Connect a lectern display
+## Connect a presenter display
 
-For the initial setup, connect the devices before starting the talk. **An additional lectern display can join a running session without resetting the timekeeper.** If the connecting device has a standalone timer in progress, a valid **Create session** or **Join** action automatically resets that device's timer. Invalid input, such as an incorrectly formatted code, does not reset it.
+For the initial setup, connect the devices before starting the talk. **An additional presenter display can join a running session without resetting the timekeeper.** If the connecting device has a standalone timer in progress, a valid **Create session** or **Join** action automatically resets that device's timer. Invalid input, such as an incorrectly formatted code, does not reset it.
 
 1. Open the same app on both devices.
 2. On the timekeeper, choose **Connect → Create session**.
-3. On the lectern, choose **Connect**, enter the six digits, and press **Join**. A code displayed as `042 718` is entered as `042718`, preserving the leading zero. You can also open the copied display link.
-4. The lectern enters a large, read-only display. Start, pause, reset, and select presets on the timekeeper.
+3. On the presenter device, choose **Connect**, enter the six digits under **Presenter**, and press **Join**. A code displayed as `042 718` is entered as `042718`, preserving the leading zero. You can also open the copied display link.
+4. The presenter device switches to a large, read-only display. Start, pause, reset, and select presets on the timekeeper.
 
 Keep the timekeeper tab open and both devices awake. **Bells play only on the timekeeper**, including manual bells. A display link provides viewing, not control.
 
@@ -100,15 +100,15 @@ If creation selects a code already in use, the app tries another code. After eig
 
 After the first connection, the display remembers an **immutable 128-bit session identifier** in addition to the six-digit code. If reconnection or reloading finds a different session, the app shows **SESSION CHANGED** and stops synchronization without displaying that other session's timing. Reset and preset changes keep the same identifier.
 
-**A display link from Copy link includes this identifier.** If a code is reused after a session ends, an old link will not synchronize with or display the timing of its replacement. However, entering a different valid six-digit code on a first join displays that other timer. Use the copied link when practical and check both screens before starting. The lectern remains read-only. The identifier prevents accidental reassignment; it is not a secret password or authentication of the person hosting the timer.
+**A display link from Copy link includes this identifier.** If a code is reused after a session ends, an old link will not synchronize with or display the timing of its replacement. However, entering a different valid six-digit code on a first join displays that other timer. Use the copied link when practical and check both screens before starting. The presenter display remains read-only. The identifier prevents accidental reassignment; it is not a secret password or authentication of the person hosting the timer.
 
 **Updating from an older version that did not save session identifiers:** between talks, reload the app on both devices, create a new session, and reconnect. Old connection details cannot be restored. Do not update during a presentation.
 
 ### Connection behavior
 
-Displays calculate elapsed time locally between updates. Control changes still take time to travel, so synchronization is not frame-perfect. If disconnected, a display can continue its last confirmed timing state but cannot reflect a new pause or reset until it reconnects. In PeerJS mode, a disconnected lectern cannot receive an End session notice and may continue its last timing state until expiry.
+Displays calculate elapsed time locally between updates. Control changes still take time to travel, so synchronization is not frame-perfect. If disconnected, a display can continue its last confirmed timing state but cannot reflect a new pause or reset until it reconnects. In PeerJS mode, a disconnected presenter display cannot receive an End session notice and may continue its last timing state until expiry.
 
-Sessions expire **24 hours after creation** in both connection modes. Pausing, resetting, or reloading does not extend that deadline. **For the next speaker on the same two devices, Reset is enough; End session is unnecessary.** Reset keeps the connection code and returns the timer to its ready state. If you leave the tab open without ending the session, the connection remains active; a running timer continues counting overtime after Q&A. When sharing is finished, **End session** ends it directly, without a confirmation dialog. **Leave** on a lectern disconnects only that display.
+Sessions expire **24 hours after creation** in both connection modes. Pausing, resetting, or reloading does not extend that deadline. **For the next presenter on the same two devices, Reset is enough; End session is unnecessary.** Reset keeps the connection code and returns the timer to its ready state. If you leave the tab open without ending the session, the connection remains active; a running timer continues counting overtime after Q&A. When sharing is finished, **End session** ends it directly, without a confirmation dialog. **Leave** on a presenter display disconnects only that display.
 
 Reloading or closing the page does not show a confirmation dialog. Reloading a connected session attempts restoration from that tab's session storage; closing a tab can discard its control information or interrupt peer connections. If restoration fails, create a new session and join with its new code.
 
