@@ -4,6 +4,12 @@ Version 1.0.0
 
 [日本語](README.md) · **English**
 
+## Use the app now
+
+**[https://icetype.github.io/presentation-timer/](https://icetype.github.io/presentation-timer/)**
+
+No installation or account is required. This public version is the recommended way to use the timer. To synchronize two devices, open this URL on both.
+
 A conference presentation timer for laptops and tablets. It shows a large countdown, a clear phase label, and one-, two-, and three-bell cues. Use one device, or connect a timekeeper to a read-only lectern display with a **six-digit numeric code**.
 
 Open **Help** in the app for the operating guide in English or Japanese. Help opens inside the app without pausing or resetting the timer. It is also available from Settings and Connect; the latter opens the connection instructions directly. The guide files are included as `dist/guide.html` and `dist/guide.ja.html`.
@@ -32,7 +38,7 @@ The timer begins by counting down from the presentation duration. When the prese
 | Q&A | Orange countdown to the end of Q&A | 2 strikes when Q&A begins |
 | Overtime | Red count-up without a + sign: `00:00`, `00:01`, `00:02`… | 3 strikes when Q&A ends |
 
-The phase label remains visible as **PRESENTATION**, **Q&A**, or **OVERTIME**. The interface uses Arial/Helvetica sans-serif type with tabular, lining digits; it does not download custom fonts.
+The phase label is hidden before **Start** and after **Reset**. Once started, it shows **PRESENTATION**, then changes to **Q&A** and **OVERTIME**. The current phase label remains visible while paused. The interface uses Arial/Helvetica sans-serif type with tabular, lining digits; it does not download custom fonts.
 
 **Pause** freezes the timer; **Resume** continues from the same point. **Reset** stops timing, returns to the beginning, and rearms automatic bells without a confirmation dialog. Choosing a different preset or pressing **Save** with a changed name or bell time automatically resets the timer to its stopped, ready state. This works during a presentation, pause, Q&A, or overtime; press **Start** to begin again. Invalid input or unchanged settings do not reset the timer.
 
@@ -110,7 +116,7 @@ Reloading or closing the page does not show a confirmation dialog. Reloading a c
 
 A private ChatGPT Sites deployment requires the owner's ChatGPT sign-in on both devices. A connection code does not bypass site access. A GitHub Pages deployment does not require that ChatGPT sign-in.
 
-## Run locally or offline
+## Optional: run locally or offline
 
 ### One device
 
@@ -136,7 +142,7 @@ No `npm install` is needed for this runtime. Open the printed **LAN address**, s
 
 The devices must be able to communicate over the Wi-Fi or wired network. Guest networks that isolate devices can prevent this. Keep the server running: its in-memory sessions disappear when it stops. Screen wake lock may be unavailable on an HTTP LAN address.
 
-## Publish with GitHub Pages
+## Optional: publish your own copy with GitHub Pages
 
 1. Create a GitHub repository and upload the project, including `.github/`. If using the ZIP, extract it and place the **contents of the `presentation-timer` folder** at the repository root, including the hidden `.github/` directory. Use `main` as the branch name. If using another branch, update both the push trigger and deployment condition in `.github/workflows/pages.yml`.
 2. Open **Settings → Pages**. Under **Build and deployment → Source**, select **GitHub Actions**.

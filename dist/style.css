@@ -49,6 +49,7 @@ button:disabled, fieldset:disabled input { opacity: .4; cursor: default; }
 .timer-panel { display: flex; flex: 1 1 auto; min-height: 0; outline: none; }
 .timer-face { flex: 1; min-width: 0; min-height: 0; width: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 12px 0; }
 .phase-heading { font-family: var(--font); font-size: clamp(32px,7vw,110px); font-weight: 700; line-height: 1.15; letter-spacing: .025em; white-space: nowrap; }
+.phase-heading.phase-hidden { visibility: hidden; }
 .countdown { display: flex; align-items: baseline; justify-content: center; font-family: var(--font); font-size: clamp(80px,26vw,400px); font-weight: 700; font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "tnum" 1, "lnum" 1; line-height: 1.04; letter-spacing: -.025em; white-space: nowrap; margin: 16px 0 0; }
 body[data-phase="warning"] .phase-heading, body[data-phase="warning"] .countdown { color: var(--yellow); }
 body[data-phase="qa"] .phase-heading, body[data-phase="qa"] .countdown { color: var(--orange); }

@@ -40,7 +40,8 @@
   const fields = { name: $("preset-name"), warning: $("warning-input"), talkEnd: $("talk-input"), sessionEnd: $("qa-input") };
   const secondFields = { warning: $("warning-seconds"), talkEnd: $("talk-seconds"), sessionEnd: $("qa-seconds") };
   const tabs = [...document.querySelectorAll(".preset-tab")];
-  let lastPhase = "presentation";
+  let localTimerStarted = false;
+  let lastPhase = null;
   let lastEditingBlocked = null;
   let toastTimeout;
   let bellFlashTimeout;
@@ -169,6 +170,7 @@
         if (index >= 0) preferences.selectedIndex = index;
         preferences.presets[preferences.selectedIndex] = { ...view.state.preset };
         timer.setPreset(view.state.preset);
+        localTimerStarted = false;
         populateForm();
         if (!isViewer()) savePreferences();
       }
@@ -248,6 +250,7 @@
       makeSyncClient(baseUrl, role, transport);
       if (!restored) {
         timer.reset();
+        localTimerStarted = false;
         stopBells();
         releaseWakeLock();
       }
@@ -277,6 +280,7 @@
     viewerDisplayReady = false;
     stopBells();
     timer.setPreset(preferences.presets[preferences.selectedIndex]);
+    localTimerStarted = false;
     try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
     lastSessionSnapshot = "";
     const url = new URL(window.location.href);
@@ -474,6 +478,7 @@
         catch (error) { notify(error.message); return false; }
       }
       timer.setPreset(edited);
+      localTimerStarted = false;
       stopBells();
       releaseWakeLock();
     }
@@ -496,6 +501,7 @@
     }
     preferences.selectedIndex = index;
     timer.setPreset(preferences.presets[index]);
+    localTimerStarted = false;
     stopBells();
     releaseWakeLock();
     savePreferences();
@@ -559,9 +565,13 @@
 
   function paint(state) {
     const shared = sharedView();
-    const activeTime = state.running || state.elapsedMs > 0;
+    // A paused timer has started, even if it was paused within its first
+    // millisecond. Shared sessions already expose this distinction as status.
+    const activeTime = shared?.state ? shared.state.status !== "ready"
+      : localTimerStarted || state.running || state.elapsedMs > 0;
     const blocked = controlBlocked(shared);
     const runState = state.running ? "running" : activeTime ? "paused" : "ready";
+    const showPhase = activeTime || Boolean(shared && (!shared.state || TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)));
     if (state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
     renderSync(shared);
     const paintSignature = JSON.stringify([state.phase, state.displaySeconds, runState, blocked,
@@ -573,6 +583,8 @@
     text($("time-digits"), formatTime(state.displaySeconds));
     $("countdown").setAttribute("aria-label", `${formatTime(state.displaySeconds)} ${state.phase === "overtime" ? "over time" : "remaining"}`);
     text($("phase-heading"), state.label);
+    $("phase-heading").classList.toggle("phase-hidden", !showPhase);
+    $("phase-heading").setAttribute("aria-hidden", String(!showPhase));
     $("pause-indicator").hidden = !(activeTime && !state.running);
     text($("start-label"), shared?.pending ? "Syncing…" : state.running ? "Pause" : activeTime ? "Resume" : "Start");
     $("start-icon").querySelector("use").setAttribute("href", state.running ? "#i-pause" : "#i-play");
@@ -585,7 +597,10 @@
       tabs.forEach((tab) => { tab.disabled = blocked; });
       lastEditingBlocked = blocked;
     }
-    if (state.phase !== lastPhase) {
+    if (!activeTime) {
+      text($("phase-announcement"), "");
+      lastPhase = null;
+    } else if (state.phase !== lastPhase) {
       text($("phase-announcement"), state.phase === "warning" ? "Reminder." : state.phase === "qa" ? "Q and A." : state.phase === "overtime" ? "Overtime." : "Presentation.");
       lastPhase = state.phase;
     }
@@ -635,6 +650,7 @@
       // Start audio in the original user gesture, before any asynchronous work.
       bell.unlock();
       timer.start();
+      localTimerStarted = true;
       paint(currentState());
       requestWakeLock();
     }
@@ -643,12 +659,15 @@
   async function resetTimer() {
     const view = sharedView();
     if (controlBlocked(view)) return;
-    if (!isRunning() && (view ? view.elapsedMs : timer.getElapsedMs()) === 0) return;
+    const activeTime = view?.state ? view.state.status !== "ready"
+      : localTimerStarted || timer.running || timer.getElapsedMs() > 0;
+    if (!activeTime) return;
     if (view) {
       try { await withQuietBells(() => syncClient.command("reset")); }
       catch (error) { notify(error.message); return; }
     }
     timer.reset();
+    localTimerStarted = false;
     stopBells();
     releaseWakeLock();
     paint(currentState());
