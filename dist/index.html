@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./timer-core.js"></script>
   <script defer src="./browser-support.js"></script>
+  <script defer src="./bell-sample.js"></script>
   <script defer src="./bell-audio.js"></script>
   <script defer src="./session-sync.js"></script>
   <script defer src="./peerjs.min.js"></script>
@@ -89,7 +90,7 @@
     </form>
     <div class="sound-settings">
       <label class="toggle-row" for="auto-bells"><span>Auto bells</span><span class="toggle"><input id="auto-bells" type="checkbox" checked><span class="toggle-track"></span></span></label>
-      <div class="volume-row"><svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg><label class="sr-only" for="volume-input">Bell volume</label><input id="volume-input" type="range" min="0" max="100" value="65"><output id="volume-output" for="volume-input">65%</output></div>
+      <div class="volume-row"><svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg><label class="sr-only" for="volume-input">Bell volume</label><input id="volume-input" type="range" min="0" max="100" value="100"><output id="volume-output" for="volume-input">100%</output></div>
     </div>
     <div class="settings-footer"><button class="button quiet help-link" type="button" data-help="bell-times" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
   </dialog>

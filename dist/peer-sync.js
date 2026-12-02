@@ -776,7 +776,6 @@
       if (!["start", "pause", "reset", "set-preset"].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
       if (type === "start" && this._state.status === "running") throw new SyncError("The timer is already running.", "INVALID_ACTION");
       if (type === "pause" && this._state.status !== "running") throw new SyncError("Only a running timer can be paused.", "INVALID_ACTION");
-      if (type === "set-preset" && (this._state.status !== "ready" || this._state.elapsedAtAnchorMs !== 0)) throw new SyncError("Reset the timer before changing its preset.", "PRESET_LOCKED");
       if (type === "set-preset" && !this._presetValid(extra.preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       this._pending = true;
       this._emit();
@@ -786,6 +785,7 @@
         if (type === "start") { next.status = "running"; next.anchorServerMs = now; }
         if (type === "pause") { next.elapsedAtAnchorMs = this._elapsed(); next.anchorServerMs = now; next.status = "paused"; }
         if (type === "reset" || type === "set-preset") {
+          // Publish the new preset and its reset together in one revision.
           next.status = "ready"; next.elapsedAtAnchorMs = 0; next.anchorServerMs = now; next.runId = this._randomHex();
           if (type === "set-preset") next.preset = extra.preset;
         }

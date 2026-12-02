@@ -250,18 +250,14 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         state.elapsedAtAnchorMs += Math.max(0, actionAt - state.anchorServerMs);
         state.anchorServerMs = actionAt;
         state.status = 'paused';
-      } else if (type === 'reset') {
+      } else {
+        // Reset and preset edits share one atomic revision. A display cannot
+        // observe a reset with the previous preset between two requests.
         state.status = 'ready';
         state.elapsedAtAnchorMs = 0;
         state.anchorServerMs = actionAt;
         state.runId = randomHex(16);
-      } else {
-        if (state.status !== 'ready' || state.elapsedAtAnchorMs !== 0) {
-          throw new ClientError('preset_locked', 'Reset the timer before changing its preset.');
-        }
-        state.preset = preset;
-        state.anchorServerMs = actionAt;
-        state.runId = randomHex(16);
+        if (type === 'set-preset') state.preset = preset;
       }
       state.revision += 1;
       const nextRecord = { ...record, state, revision: state.revision, lastRequestId: requestId };

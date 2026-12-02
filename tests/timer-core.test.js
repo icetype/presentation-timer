@@ -184,14 +184,12 @@ test("repeated start and pause calls do not change the clock", () => {
   assert.equal(timer.getElapsedMs(), 2000);
 });
 
-test("reset re-arms bells and preset changes cannot alter an active or paused talk", () => {
+test("reset re-arms bells and restores the full countdown", () => {
   const { timer, advance } = clockTimer();
   timer.start();
-  assert.throws(() => timer.setPreset(DEFAULT_PRESETS[0]), /Reset/);
   advance(8000);
   assert.equal(timer.tick().bell, 1);
   timer.pause();
-  assert.throws(() => timer.setPreset(DEFAULT_PRESETS[0]), /Reset/);
   timer.reset();
   assert.equal(timer.tick().displaySeconds, 10);
   assert.equal(timer.tick().bell, null);
@@ -201,6 +199,51 @@ test("reset re-arms bells and preset changes cannot alter an active or paused ta
   timer.reset().setPreset(DEFAULT_PRESETS[1]);
   assert.equal(timer.tick().displaySeconds, 900);
   assert.equal(timer.running, false);
+});
+
+test("preset changes automatically reset running, paused, Q&A and overtime timers and re-arm all bells", () => {
+  const nextPreset = { id: "next", name: "Next talk", warning: 2, talkEnd: 4, sessionEnd: 6 };
+  for (const scenario of [
+    { name: "running", elapsed: 3000 },
+    { name: "paused", elapsed: 9000, paused: true },
+    { name: "Q&A", elapsed: 12000 },
+    { name: "overtime", elapsed: 19000 },
+  ]) {
+    const { timer, advance } = clockTimer();
+    timer.start();
+    advance(scenario.elapsed);
+    timer.tick();
+    if (scenario.paused) timer.pause();
+    assert.equal(timer.setPreset(nextPreset), timer);
+    assert.equal(timer.running, false, scenario.name);
+    assert.equal(timer.getElapsedMs(), 0, scenario.name);
+    assert.deepEqual(timer.preset, nextPreset);
+    assert.equal(timer.tick().displaySeconds, 4);
+    assert.equal(timer.tick().bell, null);
+    advance(5000);
+    assert.equal(timer.getElapsedMs(), 0, "the new preset waits for an explicit Start");
+    timer.start();
+    for (const bell of [1, 2, 3]) {
+      advance(2000);
+      assert.equal(timer.tick().bell, bell, `${scenario.name}: bell ${bell} is re-armed`);
+      assert.equal(timer.tick().bell, null);
+    }
+  }
+});
+
+test("invalid preset changes preserve an active timer and its bell state", () => {
+  const { timer, advance } = clockTimer();
+  timer.start();
+  advance(8500);
+  assert.equal(timer.tick().bell, 1);
+  const before = timer.preset;
+  assert.throws(() => timer.setPreset({ ...preset, warning: 11 }), RangeError);
+  assert.equal(timer.preset, before);
+  assert.equal(timer.running, true);
+  assert.equal(timer.getElapsedMs(), 8500);
+  assert.equal(timer.tick().bell, null, "an invalid edit cannot re-arm an already-fired bell");
+  advance(1500);
+  assert.equal(timer.tick().bell, 2);
 });
 
 test("a backward clock adjustment neither reverses the timer nor stalls future ticks", () => {

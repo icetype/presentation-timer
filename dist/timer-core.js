@@ -183,9 +183,8 @@
     }
 
     setPreset(preset) {
-      if (this.running || this._elapsedMs !== 0) {
-        throw new Error("Reset the timer before changing presets.");
-      }
+      // Validate before changing a running timer. A valid preset starts a
+      // fresh, stopped countdown with all automatic bells armed again.
       this.preset = checkedPreset(preset);
       return this.reset();
     }

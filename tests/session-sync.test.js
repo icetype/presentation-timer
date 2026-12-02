@@ -291,6 +291,49 @@ test("commands wait for acknowledgement, reject concurrent actions, and never pu
   assert.equal(JSON.parse(call.request.body).expectedRevision, 0);
 });
 
+test("preset changes use one POST and replace the active timer only after the atomic reset-and-apply acknowledgement", async (t) => {
+  const preset = { ...PRESET, name: "Next talk", warning: 120, talkEnd: 180, sessionEnd: 240 };
+  const running = state({ revision: 4, status: "running", elapsedAtAnchorMs: 920000 });
+  let finish;
+  const f = fixture(t, ({ request, answer }) => request.method === "POST"
+    ? new Promise(resolve => { finish = () => resolve(answer({ state: state({ revision: 5, runId: "next-run", preset }) })); })
+    : answer({ state: running }));
+  await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  const before = f.client.getView().state;
+  const changing = f.client.command("set-preset", { preset });
+  assert.equal(f.client.getView().state, before, "the old confirmed timer is retained while waiting");
+  assert.equal(f.client.getView().running, true);
+  assert.equal(f.client.getView().pending, true);
+  const posts = f.calls.filter(call => call.request.method === "POST");
+  assert.equal(posts.length, 1);
+  assert.deepEqual(JSON.parse(posts[0].request.body), {
+    type: "set-preset", preset, expectedRevision: 4, requestId: JSON.parse(posts[0].request.body).requestId,
+  });
+  finish();
+  const after = await changing;
+  assert.equal(after.state.status, "ready");
+  assert.equal(after.elapsedMs, 0);
+  assert.equal(after.running, false);
+  assert.equal(after.pending, false);
+  assert.notEqual(after.state.runId, before.runId);
+  assert.equal(after.state.sessionId, before.sessionId);
+  assert.deepEqual(after.state.preset, preset);
+  const accepted = f.changes.filter(view => view.state?.revision === 5);
+  assert.equal(accepted.length, 1);
+  assert.deepEqual(accepted[0].state, after.state);
+});
+
+test("an invalid preset cannot send a reset or stop a running shared timer", async (t) => {
+  const f = fixture(t, ({ answer }) => answer({ state: state({ revision: 1, status: "running" }) }));
+  await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  const before = f.client.getView().state;
+  const requests = f.calls.length;
+  await assert.rejects(f.client.command("set-preset", { preset: { ...PRESET, warning: 700 } }), { code: "INVALID_PRESET" });
+  assert.equal(f.calls.length, requests);
+  assert.equal(f.client.getView().state, before);
+  assert.equal(f.client.getView().running, true);
+});
+
 test("failed commands preserve authoritative running state and host credentials", async (t) => {
   const f = fixture(t, ({ request, answer }) => {
     if (request.method === "POST" || request.method === "DELETE") throw new Error("network lost");
@@ -298,6 +341,7 @@ test("failed commands preserve authoritative running state and host credentials"
   });
   await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
   await assert.rejects(f.client.command("pause"), { code: "NETWORK_ERROR" });
+  await assert.rejects(f.client.command("set-preset", { preset: { ...PRESET, name: "Another talk" } }), { code: "NETWORK_ERROR" });
   assert.equal(f.client.getView().running, true);
   assert.equal(f.client.getView().state.revision, 1);
   assert.equal(f.client.getView().pending, false);

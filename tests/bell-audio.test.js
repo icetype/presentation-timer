@@ -23,12 +23,15 @@ function audioEnvironment(t, { resume = "immediate" } = {}) {
       this.destination = {};
       this.sources = [];
       this.nodes = [];
+      this.buffers = [];
       this.pendingResumes = [];
       this.resumeCalls = 0;
       contexts.push(this);
     }
     node() {
-      const node = { disconnected: false, connect() {}, disconnect() { this.disconnected = true; } };
+      const node = { disconnected: false, connections: [],
+        connect(target) { this.connections.push(target); },
+        disconnect() { this.disconnected = true; this.connections = []; } };
       this.nodes.push(node);
       return node;
     }
@@ -36,8 +39,12 @@ function audioEnvironment(t, { resume = "immediate" } = {}) {
     createDynamicsCompressor() {
       return Object.assign(this.node(), { threshold: parameter(), knee: parameter(), ratio: parameter(), attack: parameter(), release: parameter() });
     }
+    createWaveShaper() { return Object.assign(this.node(), { curve: null, oversample: "none" }); }
     createBuffer(channels, length, sampleRate) {
-      return { duration: length / sampleRate, getChannelData: () => new Float32Array(length) };
+      const data = Array.from({ length: channels }, () => new Float32Array(length));
+      const buffer = { duration: length / sampleRate, sampleRate, length, getChannelData: (channel) => data[channel] };
+      this.buffers.push(buffer);
+      return buffer;
     }
     source(kind) {
       const node = Object.assign(this.node(), {
@@ -51,8 +58,7 @@ function audioEnvironment(t, { resume = "immediate" } = {}) {
       this.sources.push(node);
       return node;
     }
-    createOscillator() { return this.source("oscillator"); }
-    createBufferSource() { return this.source("transient"); }
+    createBufferSource() { return this.source("sample"); }
     resume() {
       this.resumeCalls += 1;
       if (resume === "reject") return Promise.reject(new Error("Audio unavailable"));
@@ -92,6 +98,30 @@ test("audio stays lazy and intentional zero volume does not initialize it", asyn
   assert.equal(bell.setVolume(-1), 0);
 });
 
+test("the bundled desk-bell recording starts promptly at full volume with guarded output", async (t) => {
+  const env = audioEnvironment(t);
+  const bell = new BellAudio();
+  assert.equal(bell.volume, 1);
+  assert.equal(await bell.unlock(), true);
+  const data = bell.sampleBuffer.getChannelData(0);
+  const peak = data.reduce((maximum, value) => Math.max(maximum, Math.abs(value)), 0);
+  assert.ok(peak > 0.85 && peak < 0.95, "the actual recording is normalized with headroom");
+  assert.ok(data.findIndex(value => Math.abs(value) > 0.05) < bell.sampleBuffer.sampleRate * 0.015,
+    "leading silence must not delay the bell attack");
+  assert.ok(bell.sampleBuffer.duration > 1 && bell.sampleBuffer.duration < 3, "keep the recorded natural decay");
+  assert.equal(bell.master.gain.value, 1);
+  assert.deepEqual(bell.compressor.connections, [bell.peakGuard]);
+  assert.deepEqual(bell.peakGuard.connections, [bell.master]);
+  assert.deepEqual(bell.master.connections, [env.context.destination]);
+  assert.ok(bell.peakGuard.curve.every(value => Number.isFinite(value) && Math.abs(value) < 0.98),
+    "even overlapping strikes remain below full scale at maximum volume");
+  assert.equal(await bell.ring(2, { automatic: true }), true);
+  assert.deepEqual(env.context.sources.map(source => source.starts[0]), [0, 0.22]);
+  assert.equal(await bell.unlock(), true);
+  assert.equal(env.context.buffers.length, 1, "reuse the decoded recording instead of decoding each strike");
+  env.context.advanceTo(3);
+});
+
 test("automatic bells never queue or request audio permission while blocked", async (t) => {
   const env = audioEnvironment(t, { resume: "pending" });
   const bell = new BellAudio({ resumeTimeoutMs: 20 });
@@ -127,9 +157,17 @@ test("rapid manual presses retain one distinct strike per press and clean their 
   const env = audioEnvironment(t);
   const bell = new BellAudio();
   assert.equal(await bell.unlock(), true);
-  await Promise.all([bell.ring(), bell.ring(), bell.ring()]);
+  const first = bell.ring();
+  assert.equal(env.context.sources.length, 1, "a ready bell starts before the returned promise is awaited");
+  env.context.currentTime = 0.03;
+  const second = bell.ring();
+  env.context.currentTime = 0.06;
+  const third = bell.ring();
   assert.equal(bell.voices.size, 3);
-  assert.equal(env.context.sources.filter(source => source.kind === "transient").length, 3);
+  assert.deepEqual(env.context.sources.map(source => source.starts[0]), [0, 0.03, 0.06],
+    "manual presses never queue behind the automatic bell rhythm or each other");
+  assert.ok(env.context.sources.every(source => source.kind === "sample" && source.buffer === bell.sampleBuffer));
+  assert.deepEqual(await Promise.all([first, second, third]), [true, true, true]);
   env.context.advanceTo(3);
   assert.equal(bell.voices.size, 0);
   assert.ok(env.context.sources.every(source => source.disconnected));
@@ -140,8 +178,9 @@ test("automatic three-bell sequence is spaced and Stop cancels its later strikes
   const bell = new BellAudio();
   await bell.unlock();
   assert.equal(await bell.ring(3, { automatic: true }), true);
-  const attacks = env.context.sources.filter(source => source.kind === "transient");
-  assert.deepEqual(attacks.map(source => source.starts[0]), [0.008, 0.808, 1.608]);
+  const attacks = env.context.sources;
+  assert.equal(BellAudio.STRIKE_INTERVAL_SECONDS, 0.22);
+  assert.deepEqual(attacks.map(source => source.starts[0]), [0, 0.22, 0.44]);
   env.context.advanceTo(0.1);
   bell.stop();
   assert.ok(attacks.slice(1).every(source => source.stops.at(-1) < source.starts[0]), "queued strikes must stop before their onset");

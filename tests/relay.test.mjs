@@ -260,23 +260,63 @@ test('an End authenticated before code reassignment cannot delete the new sessio
   assert.equal((await env.action(newOccupant, 'start')).response.status, 200);
 });
 
-test('preset edits are validated and locked until reset', async () => {
+test('preset changes atomically reset active, paused, Q&A and overtime sessions and keep retry idempotency', async () => {
+  for (const scenario of [
+    { name: 'running', elapsed: 3000 },
+    { name: 'paused', elapsed: 790000, paused: true },
+    { name: 'Q&A', elapsed: 950000 },
+    { name: 'overtime', elapsed: 1230000 },
+    { name: 'name-only edit', elapsed: 5000, nameOnly: true },
+  ]) {
+    const env = setup();
+    const room = await env.create();
+    await env.action(room, 'start');
+    env.advance(scenario.elapsed);
+    if (scenario.paused) await env.action(room, 'pause');
+    const before = await env.store.get(room.state.code);
+    const preset = scenario.nameOnly ? { ...PRESET, name: 'Renamed talk' }
+      : { id: 'short', name: 'Short talk', warning: 480, talkEnd: 600, sessionEnd: 900 };
+    const writes = [];
+    const compareAndSwap = env.store.compareAndSwap.bind(env.store);
+    env.store.compareAndSwap = async (...args) => {
+      writes.push(structuredClone(args[2]));
+      return compareAndSwap(...args);
+    };
+    const result = await env.action(room, 'set-preset', { preset, requestId: 'edit-once' });
+    assert.equal(result.response.status, 200, scenario.name);
+    assert.equal(writes.length, 1, 'reset and preset are committed by one CAS');
+    assert.equal(room.state.status, 'ready');
+    assert.equal(room.state.elapsedAtAnchorMs, 0);
+    assert.equal(room.state.anchorServerMs, env.now());
+    assert.equal(room.state.revision, before.revision + 1);
+    assert.notEqual(room.state.runId, before.state.runId);
+    assert.equal(room.state.sessionId, before.state.sessionId);
+    assert.equal(room.state.expiresAt, before.state.expiresAt);
+    assert.deepEqual(room.state.preset, preset);
+    const after = await env.store.get(room.state.code);
+    assert.equal(after.hostHash, before.hostHash);
+    assert.deepEqual(after.state, room.state);
+    assert.deepEqual(writes[0].state, room.state, 'no intermediate old-preset reset is persisted');
+    const runId = room.state.runId;
+    const retry = await env.action(room, 'set-preset', { preset, revision: before.revision, requestId: 'edit-once' });
+    assert.equal(retry.response.status, 200);
+    assert.equal(room.state.runId, runId, 'a retried save must not reset the timer a second time');
+    assert.equal(writes.length, 1);
+    env.advance(1000);
+    await env.action(room, 'start');
+    assert.equal(room.state.elapsedAtAnchorMs, 0);
+    assert.equal(room.state.anchorServerMs, env.now());
+  }
+});
+
+test('an invalid preset leaves the running relay timer untouched', async () => {
   const env = setup();
   const room = await env.create();
-  const preset = { id: 'short', name: 'Short talk', warning: 480, talkEnd: 600, sessionEnd: 900 };
-  const sessionId = room.state.sessionId;
-  assert.equal((await env.action(room, 'set-preset', { preset })).response.status, 200);
-  assert.deepEqual(room.state.preset, preset);
   await env.action(room, 'start');
-  assert.equal((await env.action(room, 'set-preset', { preset: PRESET })).response.status, 400);
-  await env.action(room, 'pause');
-  assert.equal((await env.action(room, 'set-preset', { preset: PRESET })).response.status, 400);
-  await env.action(room, 'reset');
-  assert.equal((await env.action(room, 'set-preset', { preset: PRESET })).response.status, 200);
-  assert.equal(room.state.sessionId, sessionId, 'preset edits preserve the original session identity');
-  const before = room.state.revision;
+  env.advance(5000);
+  const before = await env.store.get(room.state.code);
   assert.equal((await env.action(room, 'set-preset', { preset: { ...PRESET, warning: 950 } })).response.status, 400);
-  assert.equal((await env.store.get(room.state.code)).revision, before);
+  assert.deepEqual(await env.store.get(room.state.code), before);
 });
 
 test('sessions expire exactly at 24 hours and cannot be read or changed', async () => {

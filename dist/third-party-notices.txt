@@ -1,5 +1,20 @@
 # Third-party notices
 
+## Recorded desk bell
+
+The bell recording is distributed in `dist/bell-sample.js` and plays locally without an external audio request, including when the downloaded app is opened with `file://`.
+
+- Source: **“desk bell center.mp3”** by **tonmayster** — <https://freesound.org/people/tonmayster/sounds/685111/>
+- License: **CC0 1.0 Universal** — <https://creativecommons.org/publicdomain/zero/1.0/>
+- Downloaded source: official high-quality 192 kbps MP3 preview — <https://cdn.freesound.org/previews/685/685111_13673198-hq.mp3>
+- Source file: 65,330 bytes; SHA-256 `20a6ee14012a194a53107e5d07e233dd986d87b146474a782dce2f1b6869716e`
+- Processing: decoded to 44,100 Hz mono using an equal stereo mix; applied a second-order 80 Hz high-pass filter; removed 35,456 leading frames (0.803990930 seconds) before the bell attack; applied a 22-frame linear fade-in (about 0.5 ms) and a 3,528-frame fade-out (80 ms); peak-normalized to −1 dBFS and quantized to signed little-endian PCM16. Pitch and playback speed are unchanged.
+- Bundled audio: 82,932 mono frames at 44,100 Hz (1.880544218 seconds), embedded as base64 PCM16 in JavaScript.
+- PCM SHA-256: `8c4a2b632a9c8844317b609b7ee8dbc42d0cdfdf91af77cfd497875b700af132`
+- Bundled JavaScript: 221,809 bytes; SHA-256 `645d71164106df4ccc19727ed840c69d4c62d0a198faf2d18600b254b22ce88b`
+
+The source and processing information are retained for provenance. The app's MIT license does not replace the recording's CC0 dedication.
+
 ## PeerJS 1.5.5
 
 This project vendors the official standalone browser distribution of **PeerJS 1.5.5** in `dist/peerjs.min.js`.

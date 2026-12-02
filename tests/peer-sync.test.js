@@ -202,7 +202,6 @@ test("host pause, resume, reset, and preset changes propagate immediately", asyn
   host.advance(20000); viewer.advance(20000);
   assert.equal(viewer.client.getView().elapsedMs, 9500);
   assert.equal(viewer.client.getView().running, false);
-  await assert.rejects(host.client.command("set-preset", { preset: PRESET }), { code: "PRESET_LOCKED" });
   await host.client.command("start"); await settle();
   host.advance(750); viewer.advance(750);
   assert.equal(viewer.client.getView().elapsedMs, 10250);
@@ -214,6 +213,66 @@ test("host pause, resume, reset, and preset changes propagate immediately", asyn
   await settle();
   assert.equal(viewer.client.getView().state.preset.talkEnd, 200);
   assert.equal(viewer.client.getView().state.sessionId, firstSession, "preset changes keep the same session");
+});
+
+test("preset changes atomically reset active, paused, Q&A and overtime sessions on both peers", async (t) => {
+  const nextPreset = { ...PRESET, name: "Next talk", warning: 2, talkEnd: 4, sessionEnd: 6 };
+  for (const scenario of [
+    { name: "running", elapsed: 3000 },
+    { name: "paused", elapsed: 9000, paused: true },
+    { name: "Q&A", elapsed: 12000 },
+    { name: "overtime", elapsed: 19000 },
+  ]) {
+    const f = fixture(t);
+    const host = f.make(); const viewer = f.make(60000);
+    await host.client.create(PRESET); await viewer.client.join(host.client.code);
+    await host.client.command("start"); await settle();
+    host.advance(scenario.elapsed); viewer.advance(scenario.elapsed);
+    if (scenario.paused) { await host.client.command("pause"); await settle(); }
+    const before = host.client.getView().state;
+    const messages = f.net.sent.length;
+    const updates = viewer.updates.length;
+    await host.client.command("set-preset", { preset: nextPreset });
+    await settle();
+    const next = host.client.getView().state;
+    assert.equal(next.status, "ready", scenario.name);
+    assert.equal(next.elapsedAtAnchorMs, 0);
+    assert.equal(next.revision, before.revision + 1);
+    assert.notEqual(next.runId, before.runId);
+    assert.equal(next.sessionId, before.sessionId);
+    assert.equal(next.expiresAt, before.expiresAt);
+    assert.deepEqual(next.preset, nextPreset);
+    assert.equal(host.client.getView().running, false);
+    assert.deepEqual(viewer.client.getView().state, next);
+    assert.equal(viewer.client.getView().elapsedMs, 0);
+    const broadcasts = f.net.sent.slice(messages).filter(message => message.type === "state");
+    assert.equal(broadcasts.length, 1, "one complete reset-and-preset snapshot is broadcast");
+    const changed = viewer.updates.slice(updates).filter(view => view.state?.revision > before.revision);
+    assert.equal(changed.length, 1, "the lectern never receives an intermediate reset with the old preset");
+    assert.deepEqual(changed[0].state, next);
+    host.advance(1000); viewer.advance(1000);
+    assert.equal(host.client.getView().elapsedMs, 0);
+    assert.equal(viewer.client.getView().elapsedMs, 0);
+    await host.client.command("start"); await settle();
+    host.advance(500); viewer.advance(500);
+    assert.equal(viewer.client.getView().elapsedMs, 500, "Start begins the new preset from zero");
+  }
+});
+
+test("invalid preset changes do not reset or broadcast over an active peer timer", async (t) => {
+  const f = fixture(t);
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  await host.client.command("start"); await settle();
+  host.advance(9000); viewer.advance(9000);
+  const before = host.client.getView().state;
+  const messages = f.net.sent.length;
+  await assert.rejects(host.client.command("set-preset", { preset: { ...PRESET, warning: 11 } }), { code: "INVALID_PRESET" });
+  assert.equal(host.client.getView().state, before);
+  assert.equal(host.client.getView().running, true);
+  assert.equal(host.client.getView().elapsedMs, 9000);
+  assert.deepEqual(viewer.client.getView().state, before);
+  assert.equal(f.net.sent.length, messages);
 });
 
 test("viewer controls and arbitrary incoming mutation messages cannot change host state", async (t) => {

@@ -4,6 +4,7 @@
   const { DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, Timer } = window.PresentationTimerCore;
   const { readStoredJson, detectTransport } = window.PresentationTimerBrowser;
   const STORAGE_KEY = "presentation-timer.settings.v1";
+  const AUDIO_PROFILE = "recorded-desk-bell-v1";
   const $ = (id) => document.getElementById(id);
   let storageAvailable = true;
   const defaults = () => DEFAULT_PRESETS.map((preset) => ({ ...preset }));
@@ -19,11 +20,17 @@
         if (validatePreset(preset).valid) presets[index] = { ...preset, id: DEFAULT_PRESETS[index].id, name: preset.name.trim() };
       });
     }
+    const savedVolume = typeof saved?.volume === "number" && Number.isFinite(saved.volume)
+      ? Math.max(0, Math.min(1, saved.volume)) : 1;
+    // Raise the previous default once; preserve deliberate muting and other
+    // saved levels, including 65% selected after this sound update.
+    const volume = saved?.audioProfile !== AUDIO_PROFILE && savedVolume === 0.65 ? 1 : savedVolume;
     return {
       presets,
       selectedIndex: Number.isInteger(saved?.selectedIndex) && saved.selectedIndex >= 0 && saved.selectedIndex < 3 ? saved.selectedIndex : 1,
       autoBells: typeof saved?.autoBells === "boolean" ? saved.autoBells : true,
-      volume: typeof saved?.volume === "number" && Number.isFinite(saved.volume) ? Math.max(0, Math.min(1, saved.volume)) : 0.65,
+      volume,
+      audioProfile: AUDIO_PROFILE,
     };
   }
 
@@ -34,11 +41,12 @@
   const secondFields = { warning: $("warning-seconds"), talkEnd: $("talk-seconds"), sessionEnd: $("qa-seconds") };
   const tabs = [...document.querySelectorAll(".preset-tab")];
   let lastPhase = "presentation";
-  let lastLocked = null;
+  let lastEditingBlocked = null;
   let toastTimeout;
   let bellFlashTimeout;
   let audioWarningShown = false;
   let audioEpoch = 0;
+  let deferredBellPointer = null;
   let wakeLock = null;
   let wakePending = false;
   let fitFrame = null;
@@ -152,13 +160,14 @@
 
   function onSessionChange(view) {
     if (view.state) {
+      if (syncCueRun !== null && syncCueRun !== view.state.runId) stopBells();
       const signature = JSON.stringify(view.state.preset);
       if (signature !== remotePresetSignature) {
         remotePresetSignature = signature;
         const index = preferences.presets.findIndex((preset) => preset.id === view.state.preset.id);
         if (index >= 0) preferences.selectedIndex = index;
         preferences.presets[preferences.selectedIndex] = { ...view.state.preset };
-        timer.reset().setPreset(view.state.preset);
+        timer.setPreset(view.state.preset);
         populateForm();
         if (!isViewer()) savePreferences();
       }
@@ -224,9 +233,9 @@
   async function connectSession(role, code, restored = null, requestedTransport = null, sessionId = undefined) {
     if (syncOperation) return;
     text($("sync-error"), "");
-    if (!restored && (timer.running || timer.getElapsedMs() > 0)) {
-      text($("sync-error"), "Reset the timer before connecting.");
-      return;
+    if (!restored && role === "viewer") {
+      try { code = window.PresentationTimerSync.normalizeCode(code); }
+      catch (error) { text($("sync-error"), error.message); return; }
     }
     if (!restored && role === "host" && !(await applyDraft(false))) return;
     syncOperation = true;
@@ -236,6 +245,11 @@
       renderSync();
       const transport = await selectTransport(baseUrl, restored?.transport || requestedTransport || new URL(window.location.href).searchParams.get("transport"));
       makeSyncClient(baseUrl, role, transport);
+      if (!restored) {
+        timer.reset();
+        stopBells();
+        releaseWakeLock();
+      }
       renderSync();
       if (restored) await syncClient.restore(restored);
       else if (role === "host") await syncClient.create(preferences.presets[preferences.selectedIndex]);
@@ -261,7 +275,7 @@
     remotePresetSignature = "";
     viewerDisplayReady = false;
     stopBells();
-    timer.reset().setPreset(preferences.presets[preferences.selectedIndex]);
+    timer.setPreset(preferences.presets[preferences.selectedIndex]);
     try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
     lastSessionSnapshot = "";
     const url = new URL(window.location.href);
@@ -435,7 +449,7 @@
   }
 
   async function applyDraft(showMessage = false) {
-    if (isViewer()) return false;
+    if (controlBlocked()) return false;
     const edited = draft();
     const validation = validatePreset(edited);
     const errors = { ...validation.errors };
@@ -452,16 +466,18 @@
       return false;
     }
     const shared = sharedView();
-    if (shared) {
-      if (controlBlocked()) { notify("Wait for the connection."); return false; }
-      const changed = Object.keys(fields).some((key) => shared.state.preset[key] !== edited[key]);
-      if (changed) {
+    const current = shared?.state?.preset || preferences.presets[preferences.selectedIndex];
+    const changed = Object.keys(fields).some((key) => current[key] !== edited[key]);
+    if (changed) {
+      if (shared) {
         try { await syncClient.command("set-preset", { preset: edited }); }
         catch (error) { notify(error.message); return false; }
       }
+      timer.setPreset(edited);
+      stopBells();
+      releaseWakeLock();
     }
     preferences.presets[preferences.selectedIndex] = edited;
-    timer.setPreset(edited);
     savePreferences();
     populateForm();
     paint(currentState());
@@ -471,7 +487,7 @@
 
   async function choosePreset(index) {
     const state = sharedView();
-    if (controlBlocked() || isRunning() || (state ? state.elapsedMs : timer.getElapsedMs()) > 0) return;
+    if (controlBlocked()) return;
     if (index === preferences.selectedIndex) return;
     if (isDirty() && !(await applyDraft(false))) return;
     if (state) {
@@ -480,6 +496,8 @@
     }
     preferences.selectedIndex = index;
     timer.setPreset(preferences.presets[index]);
+    stopBells();
+    releaseWakeLock();
     savePreferences();
     populateForm();
     paint(currentState());
@@ -490,7 +508,7 @@
     const epoch = audioEpoch;
     clearTimeout(bellFlashTimeout);
     $("bell-button").classList.add("ringing");
-    bellFlashTimeout = setTimeout(() => $("bell-button").classList.remove("ringing"), 330 + (count - 1) * 800);
+    bellFlashTimeout = setTimeout(() => $("bell-button").classList.remove("ringing"), 180 + (count - 1) * window.PresentationTimerBell.STRIKE_INTERVAL_SECONDS * 1000);
     bell.ring(count, { automatic }).then((played) => {
       if (!played && epoch === audioEpoch && !audioWarningShown) {
         audioWarningShown = true;
@@ -501,6 +519,7 @@
 
   function stopBells() {
     audioEpoch += 1;
+    deferredBellPointer = null;
     bell.stop();
     clearTimeout(bellFlashTimeout);
     $("bell-button").classList.remove("ringing");
@@ -533,7 +552,6 @@
     const shared = sharedView();
     const activeTime = state.running || state.elapsedMs > 0;
     const blocked = controlBlocked(shared);
-    const locked = activeTime || blocked;
     const runState = state.running ? "running" : activeTime ? "paused" : "ready";
     if (state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
     renderSync(shared);
@@ -553,10 +571,10 @@
     $("start-button").disabled = blocked;
     $("reset-button").disabled = !activeTime || blocked;
     $("bell-button").disabled = isViewer();
-    if (locked !== lastLocked) {
-      $("preset-editor").disabled = locked;
-      tabs.forEach((tab) => { tab.disabled = locked; });
-      lastLocked = locked;
+    if (blocked !== lastEditingBlocked) {
+      $("preset-editor").disabled = blocked;
+      tabs.forEach((tab) => { tab.disabled = blocked; });
+      lastEditingBlocked = blocked;
     }
     if (state.phase !== lastPhase) {
       text($("phase-announcement"), state.phase === "warning" ? "Warning." : state.phase === "qa" ? "Q and A." : state.phase === "overtime" ? "Overtime." : "Presentation.");
@@ -718,7 +736,38 @@
   $("start-button").addEventListener("click", toggleTimer);
   $("reset-button").addEventListener("click", requestReset);
   $("reset-dialog").addEventListener("close", () => { if ($("reset-dialog").returnValue === "reset") resetTimer(); });
-  $("bell-button").addEventListener("click", () => soundBells(1));
+  // Strike on press, not release. Keep a click path for assistive technology,
+  // while suppressing the following pointer click so one press is one bell.
+  $("bell-button").addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.isPrimary === false || isViewer()) return;
+    event.preventDefault();
+    $("bell-button").focus({ preventScroll: true });
+    if (event.pointerType !== "mouse" && preferences.volume > 0 && bell.context?.state !== "running") {
+      // Touch/pen may unlock browser audio only on release. Prepare the
+      // recording now; subsequent presses use the immediate path below.
+      deferredBellPointer = event.pointerId;
+      bell.unlock();
+    } else {
+      deferredBellPointer = null;
+      soundBells(1);
+    }
+  });
+  $("bell-button").addEventListener("pointerup", (event) => {
+    if (deferredBellPointer !== event.pointerId) return;
+    deferredBellPointer = null;
+    soundBells(1);
+  });
+  $("bell-button").addEventListener("pointercancel", (event) => {
+    if (deferredBellPointer === event.pointerId) deferredBellPointer = null;
+  });
+  $("bell-button").addEventListener("keydown", (event) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    if (!event.repeat) soundBells(1);
+  });
+  $("bell-button").addEventListener("click", (event) => {
+    if ((!event.pointerType && event.detail === 0) || !window.PointerEvent) soundBells(1);
+  });
   $("auto-bells").checked = preferences.autoBells;
   $("auto-bells").addEventListener("change", (event) => {
     preferences.autoBells = event.target.checked;

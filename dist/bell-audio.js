@@ -1,17 +1,53 @@
-/* Synthesized handbell. No audio files, network requests, or dependencies. */
+/* Recorded desk bell. The CC0 sample is bundled in bell-sample.js. */
 (function (root, factory) {
-  const BellAudio = factory(root);
+  const sample = typeof module === 'object' && module.exports
+    ? require('./bell-sample.js') : root.PresentationTimerBellSample;
+  const BellAudio = factory(root, sample);
   if (typeof module === 'object' && module.exports) module.exports = BellAudio;
   root.PresentationTimerBell = BellAudio;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root, sample) {
   'use strict';
 
+  const STRIKE_INTERVAL_SECONDS = 0.22;
+
+  function sampleBuffer(context) {
+    if (!sample || !Number.isInteger(sample.sampleRate) || sample.sampleRate < 8000
+      || !Number.isInteger(sample.frameCount) || sample.frameCount < 1
+      || sample.frameCount > sample.sampleRate * 10 || typeof sample.pcm16 !== 'string') {
+      throw new Error('The bundled bell recording is unavailable.');
+    }
+    const bytes = root.atob(sample.pcm16);
+    if (bytes.length !== sample.frameCount * 2) throw new Error('The bell recording is incomplete.');
+    const buffer = context.createBuffer(1, sample.frameCount, sample.sampleRate);
+    const channel = buffer.getChannelData(0);
+    for (let frame = 0; frame < sample.frameCount; frame += 1) {
+      const word = bytes.charCodeAt(frame * 2) | (bytes.charCodeAt(frame * 2 + 1) << 8);
+      channel[frame] = (word >= 0x8000 ? word - 0x10000 : word) / 32768;
+    }
+    return buffer;
+  }
+
+  function peakGuardCurve() {
+    const curve = new Float32Array(4097);
+    for (let index = 0; index < curve.length; index += 1) {
+      const x = (index * 2) / (curve.length - 1) - 1;
+      const magnitude = Math.abs(x);
+      // Transparent below 0.9; a soft knee bounds extreme overlapping presses
+      // below full scale without turning the ordinary bell attack down.
+      curve[index] = magnitude <= 0.9 ? x
+        : Math.sign(x) * (0.9 + 0.08 * (1 - Math.exp(-(magnitude - 0.9) / 0.08)));
+    }
+    return curve;
+  }
+
   class BellAudio {
-    constructor({ volume = 0.65, resumeTimeoutMs = 1000 } = {}) {
+    constructor({ volume = 1, resumeTimeoutMs = 1000 } = {}) {
       this.context = null;
       this.master = null;
       this.compressor = null;
-      this.volume = 0.65;
+      this.peakGuard = null;
+      this.sampleBuffer = null;
+      this.volume = 1;
       this.voices = new Set();
       this.generation = 0;
       const timeout = Number(resumeTimeoutMs);
@@ -38,17 +74,29 @@
         if (!this.context || this.context.state === 'closed') {
           const AudioContext = root.AudioContext || root.webkitAudioContext;
           if (!AudioContext) return false;
-          this.context = new AudioContext({ latencyHint: 'interactive' });
-          this.master = this.context.createGain();
-          this.master.gain.value = this.volume;
-          this.compressor = this.context.createDynamicsCompressor();
-          this.compressor.threshold.value = -14;
-          this.compressor.knee.value = 16;
-          this.compressor.ratio.value = 5;
-          this.compressor.attack.value = 0.002;
-          this.compressor.release.value = 0.13;
-          this.compressor.connect(this.master);
-          this.master.connect(this.context.destination);
+          for (const voice of this.voices) voice.release();
+          const context = new AudioContext({ latencyHint: 'interactive' });
+          try {
+            const buffer = sampleBuffer(context);
+            const master = context.createGain();
+            master.gain.value = this.volume;
+            const compressor = context.createDynamicsCompressor();
+            compressor.threshold.value = -2;
+            compressor.knee.value = 2;
+            compressor.ratio.value = 12;
+            compressor.attack.value = 0.001;
+            compressor.release.value = 0.08;
+            const peakGuard = context.createWaveShaper();
+            peakGuard.curve = peakGuardCurve();
+            peakGuard.oversample = 'none';
+            compressor.connect(peakGuard);
+            peakGuard.connect(master);
+            master.connect(context.destination);
+            Object.assign(this, { context, sampleBuffer: buffer, master, compressor, peakGuard });
+          } catch (error) {
+            try { context.close()?.catch(() => {}); } catch (_) { /* Failed audio initialization. */ }
+            throw error;
+          }
         }
         const context = this.context;
         if (context.state === 'running') return true;
@@ -78,13 +126,16 @@
       // Scheduled cues are time-sensitive. Only a direct user action should
       // try to unlock audio; past automatic cues must never accumulate while
       // a browser is waiting for that action.
-      const ready = automatic ? this.context?.state === 'running' : await this.unlock();
+      // This fast path intentionally contains no await. Repeated button/key
+      // presses start independent sample sources in the same event turn.
+      let ready = this.context?.state === 'running' && Boolean(this.sampleBuffer);
+      if (!ready && !automatic) ready = await this.unlock();
       if (!ready || generation !== this.generation) return false;
       if (this.volume === 0) return true;
       try {
-        const start = this.context.currentTime + 0.008;
+        const start = this.context.currentTime;
         for (let index = 0; index < strikes; index += 1) {
-          this._strike(start + index * 0.8);
+          this._strike(start + index * STRIKE_INTERVAL_SECONDS);
         }
         return true;
       } catch (_) {
@@ -98,63 +149,18 @@
       const output = context.createGain();
       output.gain.value = 1;
       output.connect(this.compressor);
-      const voice = { output, sources: [], gains: [], finished: 0 };
-      this.voices.add(voice);
-
-      // Unequal modal ratios and faster decay of the higher partials provide
-      // the metallic attack and rounded tail of a small physical desk bell.
-      const partials = [
-        [0.5, 0.045, 1.35],
-        [1, 0.29, 1.65],
-        [1.49, 0.075, 1.14],
-        [2.71, 0.105, 0.9],
-        [4.06, 0.045, 0.6],
-        [5.43, 0.025, 0.42]
-      ];
-      const finishSource = () => {
-        voice.finished += 1;
-        if (voice.finished !== voice.sources.length) return;
-        voice.sources.forEach(source => source.disconnect());
-        voice.gains.forEach(gain => gain.disconnect());
+      const source = context.createBufferSource();
+      source.buffer = this.sampleBuffer;
+      source.connect(output);
+      const voice = { output, sources: [source], release: () => {
+        source.disconnect();
         output.disconnect();
         this.voices.delete(voice);
-      };
-
-      for (const [ratio, amplitude, decay] of partials) {
-        const source = context.createOscillator();
-        const envelope = context.createGain();
-        source.type = 'sine';
-        source.frequency.setValueAtTime(880 * ratio, start);
-        envelope.gain.setValueAtTime(0.00001, start);
-        envelope.gain.exponentialRampToValueAtTime(amplitude, start + 0.003);
-        envelope.gain.exponentialRampToValueAtTime(0.00001, start + decay);
-        source.connect(envelope);
-        envelope.connect(output);
-        source.onended = finishSource;
-        voice.sources.push(source);
-        voice.gains.push(envelope);
-        source.start(start);
-        source.stop(start + decay + 0.02);
-      }
-
-      // A quiet, short high-frequency impact gives each rapid manual press a
-      // distinct attack, even while earlier bells are still ringing.
-      const transientLength = Math.ceil(context.sampleRate * 0.018);
-      const transientBuffer = context.createBuffer(1, transientLength, context.sampleRate);
-      const data = transientBuffer.getChannelData(0);
-      for (let sample = 0; sample < data.length; sample += 1) {
-        data[sample] = (Math.random() * 2 - 1) * Math.exp(-sample / (context.sampleRate * 0.003));
-      }
-      const transient = context.createBufferSource();
-      const transientGain = context.createGain();
-      transient.buffer = transientBuffer;
-      transientGain.gain.value = 0.045;
-      transient.connect(transientGain);
-      transientGain.connect(output);
-      transient.onended = finishSource;
-      voice.sources.push(transient);
-      voice.gains.push(transientGain);
-      transient.start(start);
+      } };
+      this.voices.add(voice);
+      source.onended = voice.release;
+      try { source.start(start); }
+      catch (error) { voice.release(); throw error; }
     }
 
     stop() {
@@ -175,5 +181,6 @@
     }
   }
 
+  Object.defineProperty(BellAudio, 'STRIKE_INTERVAL_SECONDS', { value: STRIKE_INTERVAL_SECONDS });
   return BellAudio;
 });

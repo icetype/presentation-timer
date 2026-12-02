@@ -32,13 +32,15 @@ The timer begins by counting down from the presentation duration. When the prese
 
 The phase label remains visible as **PRESENTATION**, **Q&A**, or **OVERTIME**. The interface uses Arial/Helvetica sans-serif type with tabular, lining digits; it does not download custom fonts.
 
-**Pause** freezes the timer; **Resume** continues from the same point. **Reset** returns to the beginning and rearms automatic bells, with a confirmation before an active timer is reset. Once timing has started, reset before editing times or switching presets.
+**Pause** freezes the timer; **Resume** continues from the same point. **Reset** returns to the beginning and rearms automatic bells, with a confirmation before an active timer is reset. Choosing a different preset or pressing **Save** with a changed name or bell time automatically resets the timer to its stopped, ready state. This works during a presentation, pause, Q&A, or overtime; press **Start** to begin again. Invalid input or unchanged settings do not reset the timer.
 
 ### Bells
 
 Each press of **Ring bell** produces **one strike**. Tap repeatedly for multiple strikes. Manual bells work while stopped, running, or paused, and do not change the timer or its automatic cues.
 
-In Settings, **Auto bells** controls scheduled bells. The volume slider applies to both automatic and manual bells. A joined lectern display stays silent; only the timekeeper rings bells.
+The app includes a recording of a real desk bell. Automatic double and triple bells use 0.22-second spacing. Once audio is ready, manual playback is requested as soon as the button is pressed, without an added application delay. On touch devices, browser restrictions may require the first tap to be released before audio can be enabled. Actual output latency depends on the browser, operating system, and audio equipment. The recording is adapted from tonmayster's [“desk bell center.mp3”](https://freesound.org/people/tonmayster/sounds/685111/) under [CC0](https://creativecommons.org/publicdomain/zero/1.0/); see [third-party notices](THIRD_PARTY_NOTICES.md) for details.
+
+In Settings, **Auto bells** controls scheduled bells. The volume slider applies to both automatic and manual bells and defaults to 100%. The previous 65% default is upgraded to 100% once; mute and other saved volume settings are retained. **Changing volume, Auto bells, or display mode does not reset the timer.** A joined lectern display stays silent; only the timekeeper rings bells.
 
 ### Presets and saved settings
 
@@ -59,13 +61,13 @@ All three preset names and times can be changed. Milestones must increase in ord
 | B | Ring one manual bell |
 | F | Toggle full screen |
 | S | Toggle display view |
-| 1 / 2 / 3 | Choose a preset while reset |
+| 1 / 2 / 3 | Choose a preset; choosing a different one automatically resets the timer |
 
 Shortcuts are disabled while typing or while a dialog is open. A joined display cannot control the timer or ring bells. Its full-screen control remains available; its connection control lets you leave the display.
 
 ## Connect a lectern display
 
-For the initial setup, connect the devices before starting the talk. **An additional lectern display can join a running session without resetting the timekeeper.** If the device you are connecting has already run its own standalone timer, reset that device's timer before creating or joining a session.
+For the initial setup, connect the devices before starting the talk. **An additional lectern display can join a running session without resetting the timekeeper.** If the connecting device has a standalone timer in progress, a valid **Create session** or **Join** action automatically resets that device's timer. Invalid input, such as an incorrectly formatted code, does not reset it.
 
 1. Open the same app on both devices.
 2. On the timekeeper, choose **Connect → Create session**.
@@ -108,7 +110,7 @@ A private ChatGPT Sites deployment requires the owner's ChatGPT sign-in on both 
 
 ### One device
 
-Open `dist/index.html` in a modern browser. The downloaded standalone timer and synthesized bell sounds work without internet.
+Open `dist/index.html` in a modern browser. The downloaded standalone timer and included bell recording work without internet.
 
 A basic static server is another option:
 
@@ -178,7 +180,7 @@ Automated tests and browser checks cover the following:
 
 | Area | Verification record |
 | --- | --- |
-| Automated tests | **102 passed**, covering timing, bell control, saved-settings migration, connection-method detection, relay and peer synchronization logic, and rejection of reused codes that identify a different session |
+| Automated tests | **110 passed, 0 cancelled** on both Node.js **22.23.5 and 24.22.3**, covering timing, recorded bells at 0.22-second intervals and rapid manual presses, automatic reset on preset changes, saved-settings migration, connection-method detection, relay and peer synchronization logic, and rejection of reused codes that identify a different session |
 | Bilingual help | Checked names, narrow layouts, language switching, topic links, FAQs, Settings/Connect entry points, and continued timing while help is open |
 | Relay connection | Two-screen checks covered Start, Pause/Resume, Reset, preset changes, joining during a session, Leave and rejoin, and End session. Phase changes, overtime count-up, and numeric code entry were also checked |
 | Responsive layout | Checked at 1280×720, 1024×768, 768×1024, 390×844, and 1024×500. Three-digit minute values and the PAUSED indicator fit within the display |
@@ -190,7 +192,7 @@ Before a talk, check the bell through the actual speakers and test the connectio
 
 ## Development
 
-The top-level files in `dist/` are editable frontend source. `timer-core.js` handles timing, `bell-audio.js` synthesizes sound, and the synchronization modules handle relay and peer connections. PeerJS is pinned to **1.5.5**; retain the included third-party license when redistributing it. See the [PeerJS API](https://peerjs.com/client/api/peer) and [release history](https://github.com/peers/peerjs/releases).
+The top-level files in `dist/` are editable frontend source. `timer-core.js` handles timing, `bell-audio.js` plays the bell, `bell-sample.js` contains the bundled recording, and the synchronization modules handle relay and peer connections. PeerJS is pinned to **1.5.5**; retain the included third-party license when redistributing it. See the [PeerJS API](https://peerjs.com/client/api/peer) and [release history](https://github.com/peers/peerjs/releases).
 
 `server/local.mjs` serves the app and local relay. `server/relay.mjs` implements session operations and memory/D1 stores. `worker/index.mjs` is the hosted entry point.
 
