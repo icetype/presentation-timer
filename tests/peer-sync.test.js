@@ -24,7 +24,28 @@ class Emitter {
     this.listeners.get(name).push(callback);
     return this;
   }
+  off(name, callback) {
+    const remaining = (this.listeners.get(name) || []).filter((listener) => listener !== callback);
+    if (remaining.length) this.listeners.set(name, remaining);
+    else this.listeners.delete(name);
+    return this;
+  }
   emit(name, ...args) { for (const callback of this.listeners.get(name) || []) callback(...args); }
+}
+
+function waitForEvent(t, emitter, name, timeoutMs = 1000) {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => { clearTimeout(timer); emitter.off(name, onEvent); };
+    const onEvent = (...args) => { cleanup(); resolve(args); };
+    // Background reconnect timers are unref'd. Give each awaited event a
+    // referenced deadline that fails clearly if the event never arrives.
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error(`Timed out waiting for ${name} after ${timeoutMs} ms`));
+    }, timeoutMs);
+    emitter.on(name, onEvent);
+    t.after(cleanup);
+  });
 }
 
 function network() {
@@ -566,7 +587,7 @@ test("an End notice received during signaling reconnection cannot restart an exp
   const host = f.make(); const viewer = f.make();
   await host.client.create(PRESET); await viewer.client.join(host.client.code);
   const peer = viewer.client._peer;
-  const reconnectStarted = new Promise((resolve) => peer.on("reconnect-start", resolve));
+  const reconnectStarted = waitForEvent(t, peer, "reconnect-start");
   peer.disconnect();
   await reconnectStarted;
   assert.ok(viewer.client._signalingReconnect);
@@ -585,7 +606,7 @@ test("a replacement detected during signaling reconnect cannot revive from late 
   await host.client.create(PRESET); await viewer.client.join(host.client.code);
   const original = host.client.getView().state;
   const peer = viewer.client._peer;
-  const reconnectStarted = new Promise(resolve => peer.on("reconnect-start", resolve));
+  const reconnectStarted = waitForEvent(t, peer, "reconnect-start");
   peer.disconnect();
   await reconnectStarted;
   assert.ok(viewer.client._signalingReconnect);
@@ -621,7 +642,7 @@ test("automatic host expiry remains terminal if it cancels an in-flight signalin
   const host = f.make();
   await host.client.create(PRESET);
   const peer = host.client._peer;
-  const reconnectStarted = new Promise((resolve) => peer.on("reconnect-start", resolve));
+  const reconnectStarted = waitForEvent(t, peer, "reconnect-start");
   peer.disconnect();
   await reconnectStarted;
   assert.ok(host.client._signalingReconnect);
