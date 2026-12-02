@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <meta name="description" content="学会タイマー Presentation Timer のヘルプ。ベル時刻の設定、発表・質疑応答・超過時間の見方、6桁コードでの2台接続、困ったときの対処方法。">
+  <title>ヘルプ · Presentation Timer</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="stylesheet" href="./guide.css">
+  <link rel="alternate" hreflang="en" href="./guide.html">
+  <script defer src="./guide.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#quick-start">使い方へ移動</a>
+  <div class="guide-shell">
+    <div class="topbar">
+      <p class="brand">PRESENTATION TIMER</p>
+      <div class="topbar-actions">
+        <a class="open-timer" href="./index.html">タイマーを開く</a>
+        <nav class="language-switch" aria-label="言語">
+          <a href="./guide.html" lang="en" hreflang="en">English</a>
+          <a href="./guide.ja.html" lang="ja" hreflang="ja" aria-current="page">日本語</a>
+        </nav>
+      </div>
+    </div>
+    <header class="intro">
+      <h1>Presentation Timer ヘルプ</h1>
+      <p>ベル時刻の設定から、タイマーの操作、演台用画面の接続まで。</p>
+    </header>
+    <div class="guide-layout">
+      <nav class="contents" aria-label="ヘルプの目次">
+        <h2>目次</h2>
+        <ul>
+          <li><a href="#quick-start">まず使ってみる</a></li>
+          <li><a href="#bell-times">ベル時刻を設定する</a></li>
+          <li><a href="#timer-sound">表示とベルの使い方</a></li>
+          <li><a href="#two-screens">2台の画面を接続する</a></li>
+          <li><a href="#connections">接続方法について</a></li>
+          <li><a href="#troubleshooting">困ったときは</a></li>
+          <li><a href="#shortcuts">キーボード操作</a></li>
+        </ul>
+      </nav>
+      <main>
+        <section id="quick-start" aria-labelledby="quick-start-title">
+          <h2 id="quick-start-title">まず使ってみる</h2>
+          <ol class="steps">
+            <li><strong>プリセットを選ぶ</strong>画面上部の3種類から選びます。変更するときは <b>Settings</b> を開き、分・秒を入力して <b>Save</b> を押します。</li>
+            <li><strong>ベルの音を確かめる</strong><b>Ring bell</b> を1回押し、本番で使うスピーカーから音が出ることを確認します。</li>
+            <li><strong>発表を始める</strong><b>Start</b> を押します。発表から質疑応答、超過時間へ自動で切り替わります。必要に応じて <b>Pause</b> で一時停止し、<b>Resume</b> で再開します。</li>
+          </ol>
+          <p>2台で使う場合は、開始前に<a href="#two-screens">演台用画面を接続</a>してください。1台で講演者に見せるときは、<b>Display</b> を押すと操作ボタンが隠れ、時間が大きく表示されます。全画面アイコンはどちらの表示でも使えます。</p>
+          <p class="subtle">アプリからヘルプを開いても、タイマーは停止・リセットされません。×ボタンまたは <kbd>Esc</kbd> で元の画面に戻れます。</p>
+        </section>
+
+        <section id="bell-times" aria-labelledby="bell-times-title">
+          <h2 id="bell-times-title">ベル時刻を設定する</h2>
+          <p><strong>3つとも、発表開始からの経過時間を入力します。</strong>「Q&amp;A ends」は、発表時間も含めた全体の終了時刻です。</p>
+          <div class="example">
+            <h3>例：発表10分 ＋ 質疑応答5分</h3>
+            <dl class="time-example">
+              <div><dt>Warning · 予備鈴1回</dt><dd>08:00</dd></div>
+              <div><dt>Talk ends · 発表終了2回</dt><dd>10:00</dd></div>
+              <div><dt>Q&amp;A ends · 質疑終了3回</dt><dd>15:00</dd></div>
+            </dl>
+            <p><b>10:00</b> からカウントダウンを開始。8分経過すると黄色に変わり、発表終了後はオレンジ色で <b>05:00</b> から質疑応答をカウントダウンします。</p>
+          </div>
+          <p><b>min</b> に分、<b>sec</b> に秒を入力します。<b>Warning ＜ Talk ends ＜ Q&amp;A ends</b> の順になるように設定してください。各時刻は <b>00:01〜999:59</b>、秒の欄は 00〜59 です。</p>
+          <p>計測を始めた後にプリセットや時刻を変える場合は、先に <b>Reset</b> してください。3種類のプリセットには、それぞれ名前と時刻を保存できます。プリセット・音量・Auto bells の設定は使用中のブラウザーに保存され、選択中のプリセットは接続した演台にも送られます。</p>
+          <div class="table-scroll">
+            <table>
+              <caption>初期プリセット</caption>
+              <thead><tr><th scope="col">プリセット</th><th scope="col">予備鈴</th><th scope="col">発表終了</th><th scope="col">質疑終了</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Short talk</th><td>08:00</td><td>10:00</td><td>15:00</td></tr>
+                <tr><th scope="row">Standard talk</th><td>13:00</td><td>15:00</td><td>20:00</td></tr>
+                <tr><th scope="row">Long talk</th><td>25:00</td><td>30:00</td><td>40:00</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="timer-sound" aria-labelledby="timer-sound-title">
+          <h2 id="timer-sound-title">表示とベルの使い方</h2>
+          <div class="phase-grid">
+            <article class="phase-card">
+              <div class="clock-sample" aria-label="白文字の発表カウントダウン例"><span>PRESENTATION</span><strong>09:30</strong></div>
+              <p><b>予備鈴まで</b>白文字で、発表終了までの残り時間を表示。</p>
+            </article>
+            <article class="phase-card">
+              <div class="clock-sample warning" aria-label="黄文字の発表カウントダウン例"><span>PRESENTATION</span><strong>01:30</strong></div>
+              <p><b>予備鈴 · 1回</b>黄色に変わり、発表のカウントダウンを継続。</p>
+            </article>
+            <article class="phase-card">
+              <div class="clock-sample qa" aria-label="オレンジ文字の質疑応答カウントダウン例"><span>Q&amp;A</span><strong>04:30</strong></div>
+              <p><b>発表終了 · 2回</b>オレンジ色で、質疑応答の残り時間を表示。</p>
+            </article>
+            <article class="phase-card">
+              <div class="clock-sample overtime" aria-label="赤文字の超過時間カウントアップ例"><span>OVERTIME</span><strong>00:12</strong></div>
+              <p><b>質疑終了 · 3回</b>赤文字で 00:00 から超過時間をカウントアップ。「＋」は付きません。</p>
+            </article>
+          </div>
+          <dl class="controls">
+            <div><dt>Pause / Resume</dt><dd>一時停止し、同じ位置から再開します。超過時間中も使えます。</dd></div>
+            <div><dt>Reset</dt><dd>確認後、開始前に戻ります。自動ベルも再設定されます。2台接続中は同じコードを使い続けられます。</dd></div>
+            <div><dt>Ring bell</dt><dd><strong>1回押すと1回鳴ります。</strong>3回鳴らす場合は3回押してください。タイマーは変わりません。Auto bells がオフでも使えます。</dd></div>
+            <div><dt>Auto bells</dt><dd>Settings で、予定時刻に1・2・3回鳴る自動ベルをオン／オフにできます。音量スライダーは自動・手動の両方に適用されます。</dd></div>
+          </dl>
+          <p><strong>ベルが鳴るのはタイムキーパー側だけです。</strong>接続した演台側からは鳴りません。使用中はタイムキーパーのタブを表示したままにし、両方の端末がスリープしないようにしてください。</p>
+        </section>
+
+        <section id="two-screens" aria-labelledby="two-screens-title">
+          <h2 id="two-screens-title">2台の画面を接続する</h2>
+          <p>タイムキーパーと演台の両方で、<strong>同じアプリのURL</strong>を開きます。どちらもノートパソコン・タブレットで利用できます。</p>
+          <ol class="steps">
+            <li><strong>タイムキーパー側で接続を作る</strong><b>Connect</b> → <b>Create session</b> を押すと、数字6桁の接続コードが表示されます。</li>
+            <li><strong>演台側でコードを入力する</strong><b>Connect</b> を開き、6桁を入力して <b>Join</b> を押します。タイムキーパー側の <b>Copy link</b> でコピーしたリンクを演台側で開いても接続できます。</li>
+            <li><strong>両画面が連動するか確認する</strong>タイムキーパー側で開始・一時停止を試し、演台の表示を確認します。最初の発表前にリセットしてください。演台側では、対応していれば全画面アイコンを押して画面いっぱいに表示できます。</li>
+          </ol>
+          <div class="example">
+            <h3>先頭の0も含めて6桁</h3>
+            <p><span class="code">042 718</span> と表示されたら、<b>042718</b> と入力します。空白付きのコードを貼り付けても使えます。</p>
+          </div>
+          <details>
+            <summary>別のセッションと同じコードになったら？</summary>
+            <div>
+              <p>作成時に使用中のコードが選ばれた場合は、最大8回まで別のコードを試します。確保できなければ作成を中止し、他のセッションに参加することはありません。</p>
+              <p>一度接続すると、再接続・再読み込み後も同じセッションかどうかを確認します。コードが別のセッションに使われていた場合は、<b>SESSION CHANGED</b> と表示して同期を止め、その別のタイマーは表示しません。</p>
+              <p>この版の <b>Copy link</b> で取得したリンクにもセッションを識別する情報が含まれるので、古いリンクから再利用先のセッションと同期したり、その時刻を表示したりすることはありません。可能ならコピーしたリンクを使ってください。初回に6桁を入力し間違え、それが別の有効なコードだった場合は、そのタイマーを閲覧できます。演台からの操作はできません。開始前に両画面を確認してください。この仕組みは偶然のコード再利用による取り違えを防ぐもので、相手の本人確認ではありません。</p>
+            </div>
+          </details>
+          <p>接続する端末ですでに単独のタイマーを開始している場合は、その端末のタイマーをリセットしてから作成・参加してください。新しく開いた演台は、進行中のセッションにも参加できます。</p>
+          <p><strong>操作するのはタイムキーパー、演台は表示専用です。</strong>演台からは開始・一時停止・リセット・プリセット変更・ベル操作はできません。</p>
+          <p>次の発表へ進むときは <b>Reset</b> を使います。共有を終えるときは、タイムキーパーの画面上部の6桁コードを押し、<b>End session</b> を選んで確認すると、セッション全体が終了します。演台側の <b>Connection → Leave</b> はその画面だけを退出させます。接続は作成から24時間で期限切れになります。</p>
+        </section>
+
+        <section id="connections" aria-labelledby="connections-title">
+          <h2 id="connections-title">接続方法について</h2>
+          <p>通常は <b>Connect → Server</b> を空欄のままにしてください。「Automatic」は入力例の表示なので、文字を入力する必要はありません。</p>
+          <h3>GitHub Pages で使う場合</h3>
+          <p>追加のアカウント登録やサーバー設定は不要です。アプリが <b>PeerJS</b> と公開の接続サービスを自動で利用します。</p>
+          <p>「外部の接続サービス」とは、2つのブラウザーを引き合わせる<b>シグナリングサーバー</b>や、ネットワークを越えた接続を助ける <b>STUN／TURN サーバー</b>です。可能な場合は端末同士で直接通信し、必要に応じて TURN が通信を中継します。アプリのファイルは GitHub Pages に置けますが、接続には GitHub 以外のサービスも使います。</p>
+          <p>両方の端末にインターネット接続が必要です。公開サービスの状況や会場のネットワーク制限により、接続できない場合があります。本番と同じ端末・ネットワークで事前に確認してください。</p>
+          <p class="subtle">検証状況：公開サービスへの登録と接続情報の交換までは確認できましたが、検証環境では WebRTC のデータ通信が成立していません。この方式による2台同期の動作確認は残っています。同梱の中継サーバー方式は、ブラウザーで2画面の連動を確認済みです。</p>
+
+          <h3>中継サーバー付きの公開先で使う場合</h3>
+          <p>アプリに付属する中継サーバーを自動で使います。非公開の ChatGPT Sites 版では、両端末でサイトのログイン条件を満たす必要があります。接続コードだけではサイトにアクセスできません。</p>
+
+          <details>
+            <summary>インターネットなしで、同じLANの2台をつなぐ</summary>
+            <div>
+              <p>プロジェクトをダウンロードして展開します。<b>Node.js 22.13 以降</b>が入ったパソコンで、プロジェクトのフォルダーをターミナルで開き、次を実行します。</p>
+              <pre><code>npm start</code></pre>
+              <p>ローカル実行にパッケージのインストールは不要です。サーバーが表示する <b>同じLANアドレス</b>（例：<code>http://192.168.1.20:8787</code>）を両端末で開きます。Server は空欄のまま、接続を作成・参加してください。</p>
+              <p>サーバーを終了すると、その接続情報は消えます。使用中は起動したままにしてください。端末同士が通信できるWi-Fiや有線LANが必要です。ゲストWi-Fiなどでは遮断される場合があります。別の端末から <code>localhost</code> で接続することはできません。</p>
+            </div>
+          </details>
+          <details>
+            <summary>自分で用意した中継サーバーを使う</summary>
+            <div><p>両端末の <b>Connect → Server</b> に、中継サーバーのベースURLを入力します。これは別途サーバーを設定済みの場合の高度な設定です。公開手順とアクセス元の設定は、プロジェクトの README に記載しています。</p></div>
+          </details>
+        </section>
+
+        <section id="troubleshooting" aria-labelledby="troubleshooting-title">
+          <h2 id="troubleshooting-title">困ったときは</h2>
+          <details>
+            <summary>ベルの音が出ない</summary>
+            <div><p><b>タイムキーパー側</b>で <b>Ring bell</b> を押してください。端末の音量、ブラウザーのタブのミュート、音声の出力先、Settings の音量を確認します。ボタンを押すことで、ブラウザーの音声再生に必要な操作にもなります。自動ベルが鳴らない場合は <b>Auto bells</b> がオンか確認してください。演台側からは鳴りません。</p></div>
+          </details>
+          <details>
+            <summary>演台を接続できない</summary>
+            <div><p>先頭の0を含む6桁のコード、両端末のアプリURL、接続方法を確認してください。中継サーバーを自分で設定していなければ、Server は空欄にします。タイムキーパー側のタブは開いたままにしてください。</p><p>GitHub Pages では、インターネット接続と会場のネットワーク制限を確認します。ローカル版では両端末でサーバーのLANアドレスを開き、端末間通信が可能なネットワークを使います。非公開のサイトは、コード入力前にログインが必要な場合があります。</p></div>
+          </details>
+          <details>
+            <summary>「Reconnecting…」と表示される／時間が合わない</summary>
+            <div><p>通信が切れている間、演台は最後に確認できた状態から表示を続けます。タイムキーパー側で新たに一時停止やリセットをしても、再接続まで反映できません。接続状態を確認し、必要なら演台側で退出して現在のコードで入り直してください。</p><p>タイムキーパーのタブは開いたままにしてください。PeerJS 方式ではタブを閉じると接続が途切れます。再読み込み時は復元を試みますが、その間も切断する場合があります。セッションが終了・期限切れになった場合は、新しく作成します。</p></div>
+          </details>
+          <details>
+            <summary>「SESSION CHANGED」と表示される／古い接続を復元できない</summary>
+            <div><p>保存済みの接続先と、そのコードを現在使っているセッションが一致していません。演台側で退出し、目的のタイムキーパーから新しくコピーしたリンクを開いてください。元のセッションが終了している場合は、新しく作成します。</p><p>v1.3.0など、セッション識別子を保存しない旧版から更新する場合は、発表の合間に両端末でアプリを再読み込みし、新しいセッションを作成してください。古い接続情報は復元できません。発表中の更新は避けてください。</p></div>
+          </details>
+          <details>
+            <summary>時刻やプリセットを変更できない</summary>
+            <div><p>タイムキーパー側で <b>Reset</b> を押して確認し、開始前に戻してからプリセットを選び、<b>Settings</b> を開いてください。一時停止中もリセットが必要です。演台側は表示専用です。</p></div>
+          </details>
+          <details>
+            <summary>全画面にできない／画面がスリープする</summary>
+            <div><p>全画面表示とスリープ防止の対応状況は、ブラウザーや端末によって異なります。全画面にできなくても、<b>Display</b> で大きく表示できます。使用中はタブを手前に表示し、端末のスリープ設定も調整してください。スリープ中は、表示更新やベルを確実に実行できません。</p></div>
+          </details>
+          <details>
+            <summary>1台ならオフラインでも使える？</summary>
+            <div><p>使えます。展開したプロジェクトの <code>dist/index.html</code> をブラウザーで開いてください。計時、合成音のベル、日英のヘルプはローカルファイルに含まれています。別のパソコンとの同期には、上記のローカル中継サーバー、または PeerJS 用のインターネット接続が必要です。</p></div>
+          </details>
+        </section>
+
+        <section id="shortcuts" aria-labelledby="shortcuts-title">
+          <h2 id="shortcuts-title">キーボード操作</h2>
+          <table class="shortcut-table">
+            <thead><tr><th scope="col">キー</th><th scope="col">操作</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>Space</kbd></td><td>開始・一時停止・再開</td></tr>
+              <tr><td><kbd>B</kbd></td><td>ベルを1回鳴らす</td></tr>
+              <tr><td><kbd>R</kbd></td><td>確認後にリセット</td></tr>
+              <tr><td><kbd>F</kbd></td><td>全画面表示の切替</td></tr>
+              <tr><td><kbd>S</kbd></td><td>表示モードの切替。演台では接続画面を開く</td></tr>
+              <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>開始前にプリセットを選択</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>ダイアログを閉じる。タイムキーパーでは表示モードを終了、演台では接続画面を開く</td></tr>
+            </tbody>
+          </table>
+          <p class="subtle">文字入力中やダイアログ表示中は、タイマーのショートカットは無効です。ボタンを選択している場合は、そのボタンの通常のキーボード操作が優先されます。演台側で使えるのは表示関係の操作だけです。主要な操作はタッチでも行えます。</p>
+        </section>
+        <footer>
+          <p>Presentation Timer · ヘルプはダウンロードに含まれ、オフラインでも読めます。</p>
+          <nav class="reference-links" aria-label="技術情報の公式資料">
+            <a href="https://peerjs.com/server/cloud" target="_blank" rel="noopener">PeerServer Cloud</a>
+            <a href="https://webrtc.org/getting-started/turn-server" target="_blank" rel="noopener">WebRTC と TURN</a>
+            <a href="https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API" target="_blank" rel="noopener">バックグラウンド時のブラウザー動作</a>
+          </nav>
+        </footer>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

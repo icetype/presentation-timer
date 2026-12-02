@@ -1,0 +1,372 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRelayHandler, MemoryStore, D1Store } from '../server/relay.mjs';
+
+const PRESET = { id: 'standard', name: 'Standard talk', warning: 780, talkEnd: 900, sessionEnd: 1200 };
+const START_TIME = 1800000000000;
+
+function setup({ store = new MemoryStore(), allowedOrigins = [] } = {}) {
+  let clock = START_TIME;
+  let sequence = 0;
+  const handler = createRelayHandler(store, { now: () => clock, allowedOrigins });
+  async function request(path, { method = 'GET', body, token, origin, raw } = {}) {
+    const headers = {};
+    if (body !== undefined || raw !== undefined) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (origin) headers.Origin = origin;
+    const response = await handler(new Request(`https://timer.example${path}`, {
+      method,
+      headers,
+      ...(body !== undefined || raw !== undefined ? { body: raw ?? JSON.stringify(body) } : {})
+    }));
+    const data = response.status === 204 ? null : await response.json();
+    return { response, data };
+  }
+  async function create(preset = PRESET) {
+    const result = await request('/api/sessions', { method: 'POST', body: { preset } });
+    assert.equal(result.response.status, 201);
+    return result.data;
+  }
+  async function action(room, type, { revision = room.state.revision, requestId = `request-${++sequence}`, preset } = {}) {
+    const result = await request(`/api/sessions/${room.state.code}/actions`, {
+      method: 'POST', token: room.hostToken,
+      body: { type, expectedRevision: revision, requestId, ...(preset ? { preset } : {}) }
+    });
+    if (result.response.ok) room.state = result.data.state;
+    return result;
+  }
+  return { request, create, action, store, advance: ms => { clock += ms; }, setClock: value => { clock = value; }, now: () => clock };
+}
+
+test('create and read expose only viewer state, with no token/hash leakage', async () => {
+  const env = setup();
+  const room = await env.create();
+  assert.match(room.state.code, /^[0-9]{6}$/);
+  assert.match(room.state.sessionId, /^[a-f0-9]{32}$/);
+  assert.match(room.hostToken, /^[a-f0-9]{64}$/);
+  assert.equal(room.state.status, 'ready');
+  assert.equal(room.state.revision, 0);
+  assert.equal(room.state.expiresAt, START_TIME + 86400000);
+  const stored = await env.store.get(room.state.code);
+  assert.notEqual(stored.hostHash, room.hostToken);
+  assert.match(stored.hostHash, /^[a-f0-9]{64}$/);
+  assert.equal(stored.hostToken, undefined);
+  const result = await env.request(`/api/sessions/${room.state.code.replace(/(.{3})/, '$1-')}`);
+  assert.equal(result.response.status, 200);
+  assert.deepEqual(result.data.state, room.state);
+  assert.deepEqual(Object.keys(result.data).sort(), ['serverReceivedAt', 'serverSentAt', 'state']);
+  assert.equal(JSON.stringify(result.data).includes(room.hostToken), false);
+  assert.equal(JSON.stringify(result.data).includes(stored.hostHash), false);
+  assert.equal(result.response.headers.get('cache-control'), 'no-store');
+});
+
+test('six-digit codes preserve leading zeros, reject biased samples and retry collisions', async (t) => {
+  const actualRandom = crypto.getRandomValues.bind(crypto);
+  const samples = [0xffffffff, 12345, 12345, 654321];
+  t.mock.method(crypto, 'getRandomValues', (array) => {
+    if (array instanceof Uint32Array && array.length === 1) {
+      assert.ok(samples.length, 'unexpected code-generation call');
+      array[0] = samples.shift();
+      return array;
+    }
+    return actualRandom(array);
+  });
+  const env = setup();
+  const first = await env.create();
+  assert.equal(first.state.code, '012345');
+  const second = await env.create();
+  assert.equal(second.state.code, '654321');
+  assert.equal(samples.length, 0);
+  assert.equal(env.store.records.size, 2);
+  assert.equal((await env.request('/api/sessions/%EF%BC%90%EF%BC%91%EF%BC%92%20%EF%BC%93%EF%BC%94%EF%BC%95')).data.state.code, '012345');
+  assert.match(first.hostToken, /^[a-f0-9]{64}$/);
+  assert.notEqual(first.hostToken, second.hostToken);
+  assert.match(first.state.sessionId, /^[a-f0-9]{32}$/);
+  assert.match(second.state.sessionId, /^[a-f0-9]{32}$/);
+  assert.notEqual(first.state.sessionId, second.state.sessionId);
+});
+
+test('previous eight-character sessions remain readable until expiry', async () => {
+  const env = setup();
+  const room = await env.create();
+  const stored = await env.store.get(room.state.code);
+  const legacyCode = 'ABCD2345';
+  await env.store.insert({ ...stored, code: legacyCode, state: { ...stored.state, code: legacyCode } });
+  const legacy = await env.request('/api/sessions/abcd-2345');
+  assert.equal(legacy.response.status, 200);
+  assert.equal(legacy.data.state.code, legacyCode);
+});
+
+test('a reused six-digit code always gets a new immutable session identity', async (t) => {
+  const actualRandom = crypto.getRandomValues.bind(crypto);
+  t.mock.method(crypto, 'getRandomValues', array => {
+    if (array instanceof Uint32Array && array.length === 1) {
+      array[0] = 12345;
+      return array;
+    }
+    return actualRandom(array);
+  });
+  const env = setup();
+  const original = await env.create();
+  await env.request(`/api/sessions/${original.state.code}`, { method: 'DELETE', token: original.hostToken });
+  const replacement = await env.create();
+  assert.equal(replacement.state.code, original.state.code);
+  assert.equal(replacement.state.revision, original.state.revision);
+  assert.notEqual(replacement.state.sessionId, original.state.sessionId);
+  assert.match(replacement.state.sessionId, /^[a-f0-9]{32}$/);
+  assert.equal((await env.request(`/api/sessions/${original.state.code}`)).data.state.sessionId, replacement.state.sessionId);
+});
+
+test('start, pause, resume and reset retain authoritative elapsed time', async () => {
+  const env = setup();
+  const room = await env.create();
+  const firstRun = room.state.runId;
+  const sessionId = room.state.sessionId;
+  env.advance(1000);
+  let result = await env.action(room, 'start');
+  assert.equal(result.response.status, 200);
+  assert.equal(room.state.anchorServerMs, START_TIME + 1000);
+  assert.equal(room.state.status, 'running');
+  env.advance(12345);
+  result = await env.action(room, 'pause');
+  assert.equal(result.response.status, 200);
+  assert.equal(room.state.elapsedAtAnchorMs, 12345);
+  assert.equal(room.state.status, 'paused');
+  env.advance(50000);
+  await env.action(room, 'start');
+  assert.equal(room.state.elapsedAtAnchorMs, 12345);
+  assert.equal(room.state.anchorServerMs, env.now());
+  env.advance(7655);
+  await env.action(room, 'pause');
+  assert.equal(room.state.elapsedAtAnchorMs, 20000);
+  assert.equal(room.state.runId, firstRun);
+  await env.action(room, 'reset');
+  assert.equal(room.state.status, 'ready');
+  assert.equal(room.state.elapsedAtAnchorMs, 0);
+  assert.notEqual(room.state.runId, firstRun);
+  assert.equal(room.state.revision, 5);
+  assert.equal(room.state.sessionId, sessionId, 'reset changes the run, never the session identity');
+});
+
+test('viewer and invalid bearer token cannot mutate or delete a session', async () => {
+  const env = setup();
+  const room = await env.create();
+  const path = `/api/sessions/${room.state.code}`;
+  const body = { type: 'start', expectedRevision: 0, requestId: 'first' };
+  for (const token of [undefined, room.state.code, '0'.repeat(64), 'not-a-token']) {
+    const result = await env.request(`${path}/actions`, { method: 'POST', body, token });
+    assert.equal(result.response.status, 401);
+    assert.equal(result.data.state, undefined);
+    const deleted = await env.request(path, { method: 'DELETE', token });
+    assert.equal(deleted.response.status, 401);
+  }
+  assert.equal((await env.request(path)).data.state.revision, 0);
+  assert.equal((await env.request(path, { method: 'DELETE', token: room.hostToken })).response.status, 200);
+  assert.equal((await env.request(path)).response.status, 404);
+});
+
+test('stale revision returns current state; duplicate requests do not apply twice', async () => {
+  const env = setup();
+  const room = await env.create();
+  await env.action(room, 'start', { requestId: 'start-once' });
+  env.advance(5000);
+  const duplicate = await env.action(room, 'start', { revision: 0, requestId: 'start-once' });
+  assert.equal(duplicate.response.status, 200);
+  assert.equal(duplicate.data.state.revision, 1);
+  assert.equal(duplicate.data.state.anchorServerMs, START_TIME);
+  const stale = await env.action(room, 'pause', { revision: 0, requestId: 'stale-pause' });
+  assert.equal(stale.response.status, 409);
+  assert.equal(stale.data.error, 'revision_conflict');
+  assert.equal(stale.data.state.status, 'running');
+  assert.equal(stale.data.state.revision, 1);
+});
+
+test('simultaneous commands use atomic CAS, including simultaneous retries', async () => {
+  const env = setup();
+  const room = await env.create();
+  const path = `/api/sessions/${room.state.code}/actions`;
+  const post = (requestId, type = 'start') => env.request(path, {
+    method: 'POST', token: room.hostToken,
+    body: { type, expectedRevision: 0, requestId }
+  });
+  const results = await Promise.all([post('writer-a'), post('writer-b', 'reset')]);
+  assert.deepEqual(results.map(result => result.response.status).sort(), [200, 409]);
+  assert.equal((await env.store.get(room.state.code)).revision, 1);
+
+  const other = await env.create();
+  const retry = () => env.request(`/api/sessions/${other.state.code}/actions`, {
+    method: 'POST', token: other.hostToken,
+    body: { type: 'start', expectedRevision: 0, requestId: 'same-command' }
+  });
+  const duplicates = await Promise.all([retry(), retry()]);
+  assert.deepEqual(duplicates.map(result => result.response.status), [200, 200]);
+  assert.deepEqual(duplicates[0].data.state, duplicates[1].data.state);
+  assert.equal((await env.store.get(other.state.code)).revision, 1);
+});
+
+test('a command authenticated before code reassignment cannot change the new session or its owner', async () => {
+  const env = setup();
+  const oldRoom = await env.create();
+  const newRoom = await env.create();
+  const replacementRecord = await env.store.get(newRoom.state.code);
+  const replacement = { ...replacementRecord, code: oldRoom.state.code,
+    state: { ...replacementRecord.state, code: oldRoom.state.code } };
+  await env.store.delete(newRoom.state.code, replacement.hostHash);
+  const compareAndSwap = env.store.compareAndSwap.bind(env.store);
+  let reassigned = false;
+  env.store.compareAndSwap = async (...args) => {
+    // The old command has read the room and passed authentication. Between
+    // that read and the atomic update, another request reuses the short code.
+    if (!reassigned) {
+      reassigned = true;
+      env.store.records.set(oldRoom.state.code, structuredClone(replacement));
+    }
+    return compareAndSwap(...args);
+  };
+  const result = await env.action(oldRoom, 'start');
+  assert.equal(result.response.status, 401);
+  assert.equal(result.data.state, undefined, 'do not install the replacement as the old host session');
+  const after = await env.store.get(oldRoom.state.code);
+  assert.equal(after.hostHash, replacement.hostHash);
+  assert.equal(after.state.runId, replacement.state.runId);
+  assert.equal(after.revision, 0);
+  assert.equal(after.state.status, 'ready');
+  const newOccupant = { hostToken: newRoom.hostToken, state: replacement.state };
+  assert.equal((await env.action(newOccupant, 'start')).response.status, 200);
+  assert.equal((await env.action(oldRoom, 'reset')).response.status, 401);
+});
+
+test('an End authenticated before code reassignment cannot delete the new session', async () => {
+  const env = setup();
+  const oldRoom = await env.create();
+  const newRoom = await env.create();
+  const newRecord = await env.store.get(newRoom.state.code);
+  const replacement = { ...newRecord, code: oldRoom.state.code,
+    state: { ...newRecord.state, code: oldRoom.state.code } };
+  const remove = env.store.delete.bind(env.store);
+  await remove(newRoom.state.code, replacement.hostHash);
+  env.store.delete = async (code, hostHash) => {
+    // The End request has authenticated against the old room, but its code
+    // now belongs to another room when the atomic deletion takes place.
+    env.store.records.set(code, structuredClone(replacement));
+    return remove(code, hostHash);
+  };
+  const result = await env.request(`/api/sessions/${oldRoom.state.code}`, {
+    method: 'DELETE', token: oldRoom.hostToken
+  });
+  assert.equal(result.response.status, 200, 'the old session is already gone');
+  assert.deepEqual(await env.store.get(oldRoom.state.code), replacement);
+  const newOccupant = { hostToken: newRoom.hostToken, state: replacement.state };
+  assert.equal((await env.action(newOccupant, 'start')).response.status, 200);
+});
+
+test('preset edits are validated and locked until reset', async () => {
+  const env = setup();
+  const room = await env.create();
+  const preset = { id: 'short', name: 'Short talk', warning: 480, talkEnd: 600, sessionEnd: 900 };
+  const sessionId = room.state.sessionId;
+  assert.equal((await env.action(room, 'set-preset', { preset })).response.status, 200);
+  assert.deepEqual(room.state.preset, preset);
+  await env.action(room, 'start');
+  assert.equal((await env.action(room, 'set-preset', { preset: PRESET })).response.status, 400);
+  await env.action(room, 'pause');
+  assert.equal((await env.action(room, 'set-preset', { preset: PRESET })).response.status, 400);
+  await env.action(room, 'reset');
+  assert.equal((await env.action(room, 'set-preset', { preset: PRESET })).response.status, 200);
+  assert.equal(room.state.sessionId, sessionId, 'preset edits preserve the original session identity');
+  const before = room.state.revision;
+  assert.equal((await env.action(room, 'set-preset', { preset: { ...PRESET, warning: 950 } })).response.status, 400);
+  assert.equal((await env.store.get(room.state.code)).revision, before);
+});
+
+test('sessions expire exactly at 24 hours and cannot be read or changed', async () => {
+  const env = setup();
+  const room = await env.create();
+  env.advance(86400000 - 1);
+  assert.equal((await env.request(`/api/sessions/${room.state.code}`)).response.status, 200);
+  env.advance(1);
+  assert.equal((await env.request(`/api/sessions/${room.state.code}`)).response.status, 404);
+  assert.equal((await env.action(room, 'start')).response.status, 404);
+  await env.create();
+  assert.equal(await env.store.get(room.state.code), null, 'creation prunes expired rooms');
+});
+
+test('invalid input and oversized streamed bodies are rejected before mutation', async () => {
+  const env = setup();
+  for (const preset of [null, {}, { ...PRESET, warning: 0 }, { ...PRESET, talkEnd: 1.5 }, { ...PRESET, sessionEnd: 60000 }, { ...PRESET, name: '' }, { ...PRESET, name: 'x'.repeat(49) }]) {
+    const result = await env.request('/api/sessions', { method: 'POST', body: { preset } });
+    assert.equal(result.response.status, 400);
+  }
+  for (const raw of ['{', '[]', 'null', JSON.stringify({ padding: 'x'.repeat(8193), preset: PRESET })]) {
+    assert.equal((await env.request('/api/sessions', { method: 'POST', raw })).response.status, 400);
+  }
+  assert.equal(env.store.records.size, 0);
+  const room = await env.create();
+  for (const body of [
+    { type: 'anything', requestId: 'bad', expectedRevision: 0 },
+    { type: 'start', requestId: 'bad', expectedRevision: -1 },
+    { type: 'start', requestId: '', expectedRevision: 0 },
+    { type: 'start', expectedRevision: 0 }
+  ]) {
+    const result = await env.request(`/api/sessions/${room.state.code}/actions`, { method: 'POST', token: room.hostToken, body });
+    assert.equal(result.response.status, 400);
+  }
+  assert.equal((await env.store.get(room.state.code)).revision, 0);
+});
+
+test('CORS permits only same-origin and explicitly configured exact origins', async () => {
+  const env = setup({ allowedOrigins: 'https://example.github.io,https://another.example' });
+  const allowed = await env.request('/api/health', { origin: 'https://example.github.io' });
+  assert.equal(allowed.response.status, 200);
+  assert.equal(allowed.response.headers.get('access-control-allow-origin'), 'https://example.github.io');
+  const same = await env.request('/api/health', { origin: 'https://timer.example' });
+  assert.equal(same.response.status, 200);
+  const blocked = await env.request('/api/health', { origin: 'https://attacker.example' });
+  assert.equal(blocked.response.status, 403);
+  assert.equal(blocked.response.headers.get('access-control-allow-origin'), null);
+  const preflight = await env.request('/api/sessions', { method: 'OPTIONS', origin: 'https://example.github.io' });
+  assert.equal(preflight.response.status, 204);
+  assert.match(preflight.response.headers.get('access-control-allow-headers'), /Authorization/);
+  const closed = setup();
+  assert.equal((await closed.request('/api/health', { origin: 'https://example.github.io' })).response.status, 403);
+});
+
+test('response timestamps encompass database work, and clock regression cannot reduce elapsed', async () => {
+  const env = setup();
+  const room = await env.create();
+  await env.action(room, 'start');
+  env.setClock(START_TIME - 1000);
+  await env.action(room, 'pause');
+  assert.equal(room.state.elapsedAtAnchorMs, 0);
+  env.setClock(START_TIME + 1000);
+  const originalGet = env.store.get.bind(env.store);
+  env.store.get = async code => { const record = await originalGet(code); env.advance(125); return record; };
+  const response = await env.request(`/api/sessions/${room.state.code}`);
+  assert.equal(response.data.serverReceivedAt, START_TIME + 1000);
+  assert.equal(response.data.serverSentAt, START_TIME + 1125);
+});
+
+test('D1 adapter binds CAS owner/revision/expiry in SQL and keeps credential columns private', async () => {
+  const calls = [];
+  const state = { code: '012345', sessionId: 'a'.repeat(32), revision: 2, runId: 'run', status: 'ready', elapsedAtAnchorMs: 0, anchorServerMs: START_TIME, preset: PRESET, expiresAt: START_TIME + 1000 };
+  const record = { code: state.code, hostHash: 'h'.repeat(64), revision: 2, lastRequestId: 'request', state, expiresAt: state.expiresAt };
+  const db = { prepare(sql) {
+    return { bind(...values) {
+      calls.push({ sql, values });
+      return {
+        run: async () => ({ meta: { changes: 1 } }),
+        first: async () => ({ code: record.code, host_hash: record.hostHash, revision: record.revision, last_request_id: record.lastRequestId, state_json: JSON.stringify(state), expires_at: record.expiresAt })
+      };
+    } };
+  } };
+  const store = new D1Store(db);
+  assert.deepEqual(await store.get(record.code), record);
+  assert.equal(await store.insert(record), true);
+  assert.equal(await store.compareAndSwap(record.code, 1, record, START_TIME), true);
+  assert.match(calls[2].sql, /WHERE code = \? AND host_hash = \? AND revision = \? AND expires_at > \?/);
+  assert.deepEqual(calls[2].values.slice(-4), [record.code, record.hostHash, 1, START_TIME]);
+  assert.equal(await store.delete(record.code, record.hostHash), true);
+  assert.match(calls[3].sql, /host_hash = \?/);
+  await store.deleteExpired(START_TIME);
+  assert.equal(calls[4].values[0], START_TIME);
+});

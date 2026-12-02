@@ -1,0 +1,16 @@
+{
+  "name": "presentation-timer",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-12-02",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "presentation-timer",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": ""
+  }
+}

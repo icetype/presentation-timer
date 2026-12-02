@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <meta name="description" content="Presentation Timer help: bell times, presentation and Q&A, six-digit display pairing, and troubleshooting.">
+  <title>Help · Presentation Timer</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="stylesheet" href="./guide.css">
+  <link rel="alternate" hreflang="ja" href="./guide.ja.html">
+  <script defer src="./guide.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#quick-start">Skip to instructions</a>
+  <div class="guide-shell">
+    <div class="topbar">
+      <p class="brand">PRESENTATION TIMER</p>
+      <div class="topbar-actions">
+        <a class="open-timer" href="./index.html">Open timer</a>
+        <nav class="language-switch" aria-label="Language">
+          <a href="./guide.html" lang="en" hreflang="en" aria-current="page">English</a>
+          <a href="./guide.ja.html" lang="ja" hreflang="ja">日本語</a>
+        </nav>
+      </div>
+    </div>
+    <header class="intro">
+      <h1>Presentation Timer help</h1>
+      <p>Set the bell times, start the timer, and connect a screen for the speaker.</p>
+    </header>
+    <div class="guide-layout">
+      <nav class="contents" aria-label="Help topics">
+        <h2>ON THIS PAGE</h2>
+        <ul>
+          <li><a href="#quick-start">Quick start</a></li>
+          <li><a href="#bell-times">Set the bell times</a></li>
+          <li><a href="#timer-sound">Timer &amp; sound</a></li>
+          <li><a href="#two-screens">Connect two screens</a></li>
+          <li><a href="#connections">Connection options</a></li>
+          <li><a href="#troubleshooting">Troubleshooting</a></li>
+          <li><a href="#shortcuts">Keyboard shortcuts</a></li>
+        </ul>
+      </nav>
+      <main>
+        <section id="quick-start" aria-labelledby="quick-start-title">
+          <h2 id="quick-start-title">Quick start</h2>
+          <ol class="steps">
+            <li><strong>Choose a preset.</strong>Use the three presets at the top. To change the selected preset, open <b>Settings</b>, enter minutes and seconds, then press <b>Save</b>.</li>
+            <li><strong>Check the bell.</strong>Press <b>Ring bell</b> once and listen through the speakers you will use.</li>
+            <li><strong>Start the presentation.</strong>Press <b>Start</b>. The timer changes to Q&amp;A and then overtime automatically. Use <b>Pause</b> and <b>Resume</b> as needed.</li>
+          </ol>
+          <p>For a second device, <a href="#two-screens">connect the lectern display</a> before the session. For one device, <b>Display</b> hides the controls and enlarges the clock. The full-screen icon is available in both views.</p>
+          <p class="subtle">Help opens over the app without pausing or resetting the timer. Close it with the × button or <kbd>Esc</kbd> to return.</p>
+        </section>
+
+        <section id="bell-times" aria-labelledby="bell-times-title">
+          <h2 id="bell-times-title">Set the bell times</h2>
+          <p><strong>All three times are measured from the start of the presentation.</strong> “Q&amp;A ends” is the total session time, including the presentation.</p>
+          <div class="example">
+            <h3>Example: a 10-minute talk + 5 minutes of Q&amp;A</h3>
+            <dl class="time-example">
+              <div><dt>Warning · 1 bell</dt><dd>08:00</dd></div>
+              <div><dt>Talk ends · 2 bells</dt><dd>10:00</dd></div>
+              <div><dt>Q&amp;A ends · 3 bells</dt><dd>15:00</dd></div>
+            </dl>
+            <p>Start at <b>10:00</b>. Turn yellow after eight minutes. At the end of the talk, start the orange Q&amp;A countdown at <b>05:00</b>.</p>
+          </div>
+          <p>Enter the values in the separate <b>min</b> and <b>sec</b> fields. They must increase in this order: <b>Warning &lt; Talk ends &lt; Q&amp;A ends</b>. Each value may be from <b>00:01</b> to <b>999:59</b>; seconds must be from 00 to 59.</p>
+          <p>Once timing has started, use <b>Reset</b> before changing a preset or its times. Each of the three presets has its own saved name and times. Presets, volume and Auto bells are saved in this browser; the active preset is also sent to a connected display.</p>
+          <div class="table-scroll">
+            <table>
+              <caption>Default presets</caption>
+              <thead><tr><th scope="col">Preset</th><th scope="col">Warning</th><th scope="col">Talk ends</th><th scope="col">Q&amp;A ends</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Short talk</th><td>08:00</td><td>10:00</td><td>15:00</td></tr>
+                <tr><th scope="row">Standard talk</th><td>13:00</td><td>15:00</td><td>20:00</td></tr>
+                <tr><th scope="row">Long talk</th><td>25:00</td><td>30:00</td><td>40:00</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="timer-sound" aria-labelledby="timer-sound-title">
+          <h2 id="timer-sound-title">Read the clock and use the bell</h2>
+          <div class="phase-grid">
+            <article class="phase-card">
+              <div class="clock-sample" aria-label="White presentation countdown example"><span>PRESENTATION</span><strong>09:30</strong></div>
+              <p><b>Before the warning</b>White countdown to the end of the presentation.</p>
+            </article>
+            <article class="phase-card">
+              <div class="clock-sample warning" aria-label="Yellow presentation countdown example"><span>PRESENTATION</span><strong>01:30</strong></div>
+              <p><b>Warning · 1 bell</b>The same countdown turns yellow.</p>
+            </article>
+            <article class="phase-card">
+              <div class="clock-sample qa" aria-label="Orange Q and A countdown example"><span>Q&amp;A</span><strong>04:30</strong></div>
+              <p><b>Talk ends · 2 bells</b>Orange countdown for the Q&amp;A portion.</p>
+            </article>
+            <article class="phase-card">
+              <div class="clock-sample overtime" aria-label="Red overtime count-up example"><span>OVERTIME</span><strong>00:12</strong></div>
+              <p><b>Q&amp;A ends · 3 bells</b>Red time counts up from 00:00, without a + sign.</p>
+            </article>
+          </div>
+          <dl class="controls">
+            <div><dt>Pause / Resume</dt><dd>Freeze the timer and continue from the same point, including in overtime.</dd></div>
+            <div><dt>Reset</dt><dd>Confirm to return to the beginning and rearm the scheduled bells. A connected session keeps the same code.</dd></div>
+            <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It does not change the timer and works with Auto bells turned off.</dd></div>
+            <div><dt>Auto bells</dt><dd>In Settings, turn the scheduled 1 / 2 / 3 strikes on or off. The volume slider controls both automatic and manual bells.</dd></div>
+          </dl>
+          <p><strong>Bells play only on the timekeeper.</strong> A connected lectern display stays silent. Keep the timekeeper tab visible and both devices awake throughout the session.</p>
+        </section>
+
+        <section id="two-screens" aria-labelledby="two-screens-title">
+          <h2 id="two-screens-title">Connect two screens</h2>
+          <p>Open the <strong>same app URL</strong> on the timekeeper and the lectern. A laptop or tablet can serve either role.</p>
+          <ol class="steps">
+            <li><strong>Timekeeper: create the session.</strong>Choose <b>Connect</b>, then <b>Create session</b>. A six-digit code appears.</li>
+            <li><strong>Lectern: enter the code.</strong>Choose <b>Connect</b>, enter the six digits, then press <b>Join</b>. Alternatively, use <b>Copy link</b> on the timekeeper and open that link on the lectern.</li>
+            <li><strong>Check both screens.</strong>Start and pause on the timekeeper to check that the lectern follows. Reset before the first speaker. On the lectern, tap the full-screen icon if supported.</li>
+          </ol>
+          <div class="example">
+            <h3>Six digits, including the first zero</h3>
+            <p>A code shown as <span class="code">042 718</span> is entered as <b>042718</b>. Pasting a code with a space is also accepted.</p>
+          </div>
+          <details>
+            <summary>What if two sessions get the same code?</summary>
+            <div>
+              <p>Creation retries codes already in use, up to eight attempts. If none is available, creation fails; it never joins another session.</p>
+              <p>After joining, the display remembers that specific session across reconnection and reloading. If the code now belongs to a different session, <b>SESSION CHANGED</b> appears and synchronization stops without showing the other timer.</p>
+              <p>Links created with <b>Copy link</b> in this version also identify the specific session, so an old link will not display the timing of a different session that reuses its code. Use the copied link when practical. A mistyped six-digit code can still join a different active timer on the first connection, as a read-only display. Check both screens before starting. This protects against accidental code reuse; it does not authenticate the person hosting the timer.</p>
+            </div>
+          </details>
+          <p>If that device has already started a standalone timer, reset it before creating or joining a session. A newly opened lectern can join a session that is already running.</p>
+          <p><strong>The timekeeper controls the timer. The lectern only displays it.</strong> The lectern cannot start, pause, reset, edit presets, or ring bells.</p>
+          <p><b>Reset</b> prepares the next speaker using the same code. To end the shared session, select the six-digit code in the timekeeper's top toolbar, then <b>End session</b> and confirm. <b>Connection → Leave</b> on the lectern disconnects only that display. Sessions expire 24 hours after creation.</p>
+        </section>
+
+        <section id="connections" aria-labelledby="connections-title">
+          <h2 id="connections-title">Connection options</h2>
+          <p>Normally, leave <b>Connect → Server</b> empty. “Automatic” is the placeholder, not a value you need to enter.</p>
+          <h3>GitHub Pages</h3>
+          <p>No additional account or server setup is required. The app uses <b>PeerJS</b> and public connection services automatically.</p>
+          <p>“External connection services” means a public <b>signaling server</b> that introduces the two browsers and <b>STUN/TURN servers</b> that help them connect across networks. Data is sent directly when possible; a TURN server may relay it. The app files live on GitHub Pages, but this pairing uses services outside GitHub.</p>
+          <p>Both devices need internet access. Public services or venue network restrictions can prevent a connection. Test with the actual devices and network before use.</p>
+          <p class="subtle">Verification: the release test reached PeerServer Cloud and completed signaling, but the test environment did not establish a WebRTC data channel. End-to-end two-device operation with this method remains unverified. Two-screen operation with the included relay has been checked in a browser.</p>
+
+          <h3>A hosted copy with its built-in relay</h3>
+          <p>The app uses that relay automatically. For a private ChatGPT Sites copy, both devices must also pass the site's sign-in requirement; the code does not grant access to the site.</p>
+
+          <details>
+            <summary>Two devices on a local network, without internet</summary>
+            <div>
+              <p>Download and extract the project. On a computer with <b>Node.js 22.13 or later</b>, open a terminal in the project folder and run:</p>
+              <pre><code>npm start</code></pre>
+              <p>No package installation is needed for this local runtime. Open the <b>same LAN address printed by the server</b>, for example <code>http://192.168.1.20:8787</code>, on both devices. Leave Server URL empty, then create and join a session.</p>
+              <p>Keep the server running. Its sessions disappear when it stops. The Wi-Fi or wired network must allow the devices to communicate; guest Wi-Fi can block this. The other device cannot reach the server using <code>localhost</code>.</p>
+            </div>
+          </details>
+          <details>
+            <summary>Use an explicitly configured relay</summary>
+            <div><p>Enter the relay's base URL in <b>Connect → Server</b> on both devices. This is an advanced setting for a relay you have already configured. Deployment and allowed-origin settings are described in the project README.</p></div>
+          </details>
+        </section>
+
+        <section id="troubleshooting" aria-labelledby="troubleshooting-title">
+          <h2 id="troubleshooting-title">Troubleshooting</h2>
+          <details>
+            <summary>The bell is silent</summary>
+            <div><p>Test <b>Ring bell</b> on the <b>timekeeper</b>. Check the device volume, browser-tab mute state, audio output, and the volume slider in Settings. Pressing the button also gives the browser the interaction it may need to enable audio. For scheduled bells, check that <b>Auto bells</b> is on. The lectern is always silent.</p></div>
+          </details>
+          <details>
+            <summary>The lectern will not connect</summary>
+            <div><p>Check all six digits, including leading zeros, and use the same app URL and connection method on both devices. Leave Server URL empty unless you configured a relay. Keep the timekeeper tab open.</p><p>For GitHub Pages, check internet access and the venue's network restrictions. For a local relay, use the server's LAN address on both devices and a network that permits communication between them. A private hosted site may require sign-in before the code can be used.</p></div>
+          </details>
+          <details>
+            <summary>“Reconnecting…” appears, or the screens disagree</summary>
+            <div><p>The lectern continues from its last confirmed state during a brief disconnection. A new pause or reset on the timekeeper cannot appear there until reconnection. Check the connection before relying on the display. If necessary, leave on the lectern and rejoin with the current code.</p><p>Keep the timekeeper tab open. Closing it interrupts a PeerJS session; reloading attempts restoration but can also interrupt the connection. If the session has ended or expired, create a new one.</p></div>
+          </details>
+          <details>
+            <summary>“SESSION CHANGED” appears, or an old session cannot be restored</summary>
+            <div><p>The saved connection no longer matches the session using that code. Leave on the lectern, then open a new link copied from the intended timekeeper. Create a new session if the old one has ended.</p><p>When updating from v1.3.0 or another version without saved session identifiers, reload the app on both devices and create a new session between talks. Old connection details cannot be restored. Do not update during a presentation.</p></div>
+          </details>
+          <details>
+            <summary>I cannot edit times or switch presets</summary>
+            <div><p>On the timekeeper, press <b>Reset</b> and confirm, then choose a preset and open <b>Settings</b>. A paused timer still needs a reset before editing. The lectern is read-only.</p></div>
+          </details>
+          <details>
+            <summary>Full screen is unavailable, or the device sleeps</summary>
+            <div><p>Full-screen and screen wake-lock support depend on the browser and device. <b>Display</b> still provides the large clock when full screen is unavailable. Keep the tab in the foreground and adjust the device's sleep settings for the session. A sleeping device cannot reliably send updates or ring bells.</p></div>
+          </details>
+          <details>
+            <summary>Can I use one computer offline?</summary>
+            <div><p>Yes. From the extracted project, open <code>dist/index.html</code> in a browser. Timing, the synthesized bell sound, and both help languages are included locally. Synchronizing a second computer requires either the local relay described above or an internet connection for PeerJS.</p></div>
+          </details>
+        </section>
+
+        <section id="shortcuts" aria-labelledby="shortcuts-title">
+          <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+          <table class="shortcut-table">
+            <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>Space</kbd></td><td>Start, pause or resume</td></tr>
+              <tr><td><kbd>B</kbd></td><td>Ring one bell</td></tr>
+              <tr><td><kbd>R</kbd></td><td>Reset, with confirmation</td></tr>
+              <tr><td><kbd>F</kbd></td><td>Toggle full screen</td></tr>
+              <tr><td><kbd>S</kbd></td><td>Toggle display view; open Connection on a lectern</td></tr>
+              <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Select a preset while reset</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Close a dialog; leave display view on the timekeeper or open Connection on a lectern</td></tr>
+            </tbody>
+          </table>
+          <p class="subtle">Timer shortcuts are disabled while typing or while a dialog is open. A focused button keeps its normal keyboard behavior. On a lectern, only view controls are available. All essential actions also have touch controls.</p>
+        </section>
+        <footer>
+          <p>Presentation Timer · Help is included in the download and works offline.</p>
+          <nav class="reference-links" aria-label="Official technical references">
+            <a href="https://peerjs.com/server/cloud" target="_blank" rel="noopener">PeerServer Cloud</a>
+            <a href="https://webrtc.org/getting-started/turn-server" target="_blank" rel="noopener">WebRTC &amp; TURN</a>
+            <a href="https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API" target="_blank" rel="noopener">Browser background behavior</a>
+          </nav>
+        </footer>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

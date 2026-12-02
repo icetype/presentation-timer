@@ -1,0 +1,664 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { webcrypto } = require("node:crypto");
+const { SessionClient, PROTOCOL, PEER_ID_PREFIX } = require("../dist/peer-sync.js");
+
+const PRESET = { id: "standard", name: "Standard talk", warning: 8, talkEnd: 10, sessionEnd: 15 };
+const EPOCH = 1700000000000;
+const differentSessionId = (id) => `${id[0] === "0" ? "1" : "0"}${id.slice(1)}`;
+
+function cryptoForCode(code) {
+  return { getRandomValues(array) {
+    webcrypto.getRandomValues(array);
+    if (array instanceof Uint32Array && array.length === 1) array[0] = Number(code);
+    return array;
+  } };
+}
+
+class Emitter {
+  constructor() { this.listeners = new Map(); }
+  on(name, callback) {
+    if (!this.listeners.has(name)) this.listeners.set(name, []);
+    this.listeners.get(name).push(callback);
+    return this;
+  }
+  emit(name, ...args) { for (const callback of this.listeners.get(name) || []) callback(...args); }
+}
+
+function network() {
+  const registered = new Map();
+  const peers = [];
+  const sent = [];
+  let sequence = 0;
+  let rejectHosts = 0;
+  let blackhole = false;
+  let reconnectLagMs = 0;
+
+  class Connection extends Emitter {
+    constructor(owner, peer, metadata) {
+      super(); this.owner = owner; this.peer = peer; this.metadata = metadata; this.open = false; this.partner = null;
+      owner.connections.add(this);
+    }
+    send(message) {
+      if (!this.open) throw new Error("closed");
+      const copy = JSON.parse(JSON.stringify(message));
+      sent.push(copy);
+      if (blackhole) return;
+      const partner = this.partner;
+      queueMicrotask(() => { if (partner?.open) partner.emit("data", copy); });
+    }
+    close() {
+      const wasOpen = this.open;
+      this.open = false;
+      this.owner.connections.delete(this);
+      if (wasOpen) this.emit("close");
+      if (this.partner?.open) {
+        this.partner.open = false;
+        this.partner.owner.connections.delete(this.partner);
+        this.partner.emit("close");
+      }
+    }
+  }
+
+  class Peer extends Emitter {
+    constructor(id, options) {
+      super(); this.id = id || `viewer-${++sequence}`; this.options = options;
+      this.open = false; this.disconnected = false; this.destroyed = false; this.connections = new Set();
+      this.signalGeneration = 0;
+      peers.push(this);
+      queueMicrotask(() => {
+        if (this.destroyed) return;
+        if (registered.has(this.id) || (this.id.startsWith(PEER_ID_PREFIX) && rejectHosts-- > 0)) {
+          this.emit("error", { type: "unavailable-id" }); return;
+        }
+        registered.set(this.id, this); this.open = true; this.emit("open", this.id);
+      });
+    }
+    connect(id, options) {
+      const outbound = new Connection(this, id, options.metadata);
+      queueMicrotask(() => {
+        if (this.destroyed) return;
+        const target = registered.get(id);
+        if (!target) { this.emit("error", { type: "peer-unavailable" }); return; }
+        const inbound = new Connection(target, this.id, options.metadata);
+        outbound.partner = inbound; inbound.partner = outbound;
+        target.emit("connection", inbound);
+        outbound.open = inbound.open = true;
+        inbound.emit("open"); outbound.emit("open");
+      });
+      return outbound;
+    }
+    disconnect() {
+      this.signalGeneration += 1;
+      this.open = false; this.disconnected = true;
+      if (registered.get(this.id) === this) registered.delete(this.id);
+      this.emit("disconnected");
+    }
+    reconnect() {
+      if (this.destroyed || !this.disconnected) throw new Error("invalid reconnect");
+      this.disconnected = false;
+      this.emit("reconnect-start");
+      const generation = this.signalGeneration;
+      const finish = () => {
+        if (this.destroyed || generation !== this.signalGeneration) return;
+        if (registered.has(this.id)) { this.emit("error", { type: "unavailable-id" }); return; }
+        this.open = true; registered.set(this.id, this); this.emit("open", this.id);
+      };
+      if (reconnectLagMs) setTimeout(finish, reconnectLagMs); else finish();
+    }
+    destroy() {
+      this.signalGeneration += 1;
+      this.destroyed = true; this.open = false;
+      if (registered.get(this.id) === this) registered.delete(this.id);
+      for (const connection of [...this.connections]) connection.close();
+      this.emit("close");
+    }
+  }
+  return { Peer, peers, registered, sent, rejectHostAttempts: (count) => { rejectHosts = count; },
+    setBlackhole: (value) => { blackhole = value; }, setReconnectLag: (value) => { reconnectLagMs = value; } };
+}
+
+function fixture(t, options = {}) {
+  const net = network();
+  const clients = [];
+  const make = (offset = 0, extra = {}) => {
+    let mono = offset;
+    let wall = EPOCH;
+    const updates = [];
+    const client = new SessionClient({ PeerClass: net.Peer, cryptoImpl: webcrypto, now: () => mono,
+      wallNow: () => wall, onChange: (view) => updates.push(view), pollIntervalMs: 100000,
+      reconnectDelayMs: 100000, openTimeoutMs: 1000, requestTimeoutMs: 300,
+      restoreRetryDelaysMs: [1, 1], endDelayMs: 5, diagnostics: false, ...options, ...extra });
+    clients.push(client);
+    return { client, updates, advance: (ms) => { mono += ms; wall += ms; }, setWall: (value) => { wall = value; } };
+  };
+  t.after(() => clients.forEach((client) => client.leave()));
+  return { net, make };
+}
+
+const settle = async () => { for (let index = 0; index < 12; index += 1) await Promise.resolve(); };
+
+test("creates a six-digit room and joins with skewed device clocks", async (t) => {
+  const f = fixture(t);
+  const host = f.make(500);
+  const viewer = f.make(800000);
+  const created = await host.client.create(PRESET);
+  assert.match(host.client.code, /^\d{6}$/);
+  assert.equal(PROTOCOL, "presentation-timer-v3");
+  assert.equal(PEER_ID_PREFIX, "presentation-timer-v3-");
+  assert.match(created.state.sessionId, /^[0-9a-f]{32}$/);
+  assert.equal(created.pending, false);
+  assert.equal(created.role, "host");
+  assert.equal(created.connected, true);
+  const joined = await viewer.client.join(host.client.code);
+  assert.equal(joined.connected, true);
+  assert.equal(joined.pending, false);
+  assert.equal(joined.role, "viewer");
+  assert.equal(viewer.client.exportCredentials().sessionId, created.state.sessionId);
+  assert.equal(joined.elapsedMs, 0);
+  assert.equal(host.client.getView().viewerCount, 1);
+  await host.client.command("start");
+  await settle();
+  host.advance(1234); viewer.advance(1234);
+  assert.equal(host.client.getView().elapsedMs, 1234);
+  assert.equal(viewer.client.getView().elapsedMs, 1234);
+  assert.equal(f.net.peers[0].options.config, undefined, "preserve PeerJS STUN/TURN defaults");
+});
+
+test("host pause, resume, reset, and preset changes propagate immediately", async (t) => {
+  const f = fixture(t);
+  const host = f.make();
+  const viewer = f.make(60000);
+  await host.client.create(PRESET);
+  await viewer.client.join(host.client.code);
+  const firstRun = host.client.getView().state.runId;
+  const firstSession = host.client.getView().state.sessionId;
+  await host.client.command("start");
+  host.advance(9500); viewer.advance(9500);
+  await host.client.command("pause"); await settle();
+  host.advance(20000); viewer.advance(20000);
+  assert.equal(viewer.client.getView().elapsedMs, 9500);
+  assert.equal(viewer.client.getView().running, false);
+  await assert.rejects(host.client.command("set-preset", { preset: PRESET }), { code: "PRESET_LOCKED" });
+  await host.client.command("start"); await settle();
+  host.advance(750); viewer.advance(750);
+  assert.equal(viewer.client.getView().elapsedMs, 10250);
+  await host.client.command("reset"); await settle();
+  assert.equal(viewer.client.getView().elapsedMs, 0);
+  assert.notEqual(viewer.client.getView().state.runId, firstRun);
+  assert.equal(viewer.client.getView().state.sessionId, firstSession, "Reset keeps the session identity");
+  await host.client.command("set-preset", { preset: { ...PRESET, name: "Long", warning: 100, talkEnd: 200, sessionEnd: 300 } });
+  await settle();
+  assert.equal(viewer.client.getView().state.preset.talkEnd, 200);
+  assert.equal(viewer.client.getView().state.sessionId, firstSession, "preset changes keep the same session");
+});
+
+test("viewer controls and arbitrary incoming mutation messages cannot change host state", async (t) => {
+  const f = fixture(t);
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  await assert.rejects(viewer.client.command("start"), { code: "READ_ONLY" });
+  await assert.rejects(viewer.client.end(), { code: "READ_ONLY" });
+  viewer.client._connection.send({ protocol: PROTOCOL, type: "command", action: "start" });
+  await settle();
+  assert.equal(host.client.getView().state.revision, 0);
+  assert.equal(host.client.getView().running, false);
+  const secret = host.client.exportCredentials().hostToken;
+  assert.ok(secret.length >= 32);
+  assert.equal(JSON.stringify(f.net.sent).includes(secret), false);
+  assert.equal(f.net.peers.some((peer) => peer.id.includes(secret)), false);
+});
+
+test("room-code collisions retry with a new cryptographic numeric code", async (t) => {
+  const f = fixture(t);
+  f.net.rejectHostAttempts(2);
+  const host = f.make();
+  await host.client.create(PRESET);
+  const attempts = f.net.peers.filter((peer) => peer.id.startsWith(PEER_ID_PREFIX));
+  assert.equal(attempts.length, 3);
+  assert.equal(attempts[0].destroyed, true);
+  assert.equal(attempts[1].destroyed, true);
+  assert.equal(attempts[2].open, true);
+  assert.match(host.client.code, /^\d{6}$/);
+});
+
+test("exhausted code collisions stop cleanly without creating an authoritative timer", async (t) => {
+  const f = fixture(t);
+  f.net.rejectHostAttempts(8);
+  const host = f.make();
+  await assert.rejects(host.client.create(PRESET), { code: "CODE_IN_USE" });
+  const attempts = f.net.peers.filter(peer => peer.id.startsWith(PEER_ID_PREFIX));
+  assert.equal(attempts.length, 8);
+  assert.ok(attempts.every(peer => peer.destroyed));
+  assert.equal(host.client.getView().connectionStatus, "unavailable");
+  assert.equal(host.client.getView().state, null);
+  assert.equal(host.client.pending, false);
+  assert.equal(host.client._timers.size, 0);
+  await assert.rejects(host.client.command("start"), { code: "READ_ONLY" });
+});
+
+test("signaling disconnection leaves an established host and data channel usable", async (t) => {
+  const f = fixture(t);
+  const host = f.make(); const viewer = f.make(10000);
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  host.client._peer.disconnect();
+  assert.equal(host.client.getView().signalingConnected, false);
+  assert.equal(host.client.getView().connectionStatus, "reconnecting");
+  assert.equal(host.client.getView().connected, true, "local host controls remain available");
+  await host.client.command("start"); await settle();
+  host.advance(1000); viewer.advance(1000);
+  await viewer.client.refresh();
+  assert.equal(viewer.client.getView().connected, true);
+  assert.equal(viewer.client.getView().elapsedMs, 1000);
+  await host.client.command("pause"); await settle();
+  assert.equal(viewer.client.getView().running, false);
+});
+
+test("an asynchronous signaling reconnect does not destroy a healthy data channel", async (t) => {
+  const f = fixture(t, { reconnectDelayMs: 1 });
+  f.net.setReconnectLag(35);
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const originalPeer = host.client._peer;
+  const originalChannel = [...host.client._channels][0];
+  originalPeer.disconnect();
+  await new Promise((resolve) => setTimeout(resolve, 12));
+  assert.equal(originalPeer.disconnected, false, "real PeerJS clears this before open");
+  assert.equal(originalPeer.open, false, "socket is still reconnecting");
+  assert.equal(host.client._peerOpening, true);
+  assert.equal(originalPeer.destroyed, false);
+  assert.equal(originalChannel.open, true);
+  await host.client.command("start"); await settle();
+  assert.equal(viewer.client.getView().running, true);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(host.client._peer, originalPeer);
+  assert.equal(originalPeer.destroyed, false);
+  assert.equal(originalChannel.open, true);
+  assert.equal(host.client.getView().signalingConnected, true);
+  assert.equal(host.client._signalingReconnect, null);
+  assert.equal(host.client._peerOpening, false);
+});
+
+test("a bounded signaling reconnect timeout retries only signaling and preserves existing transport", async (t) => {
+  const f = fixture(t, { reconnectDelayMs: 1, openTimeoutMs: 12 });
+  f.net.setReconnectLag(100);
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const peer = host.client._peer;
+  const channel = [...host.client._channels][0];
+  peer.disconnect();
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(host.client._peer, peer);
+  assert.equal(peer.destroyed, false);
+  assert.equal(channel.open, true);
+  assert.ok(peer.signalGeneration >= 2, "a timed-out signaling handshake was reset without destroy");
+  await host.client.command("start"); await settle();
+  assert.equal(viewer.client.getView().running, true);
+});
+
+test("a missing room reports a clear terminal error instead of infinite connecting", async (t) => {
+  const f = fixture(t);
+  const viewer = f.make();
+  await assert.rejects(viewer.client.join("012-345"), { code: "ROOM_NOT_FOUND" });
+  assert.equal(viewer.client.code, "012345");
+  assert.equal(viewer.client.getView().connectionStatus, "unavailable");
+  assert.equal(viewer.client.getView().pending, false);
+  assert.match(viewer.client.getView().error, /No timekeeper/);
+});
+
+test("a broken display connection keeps time and accepts a fresh connection", async (t) => {
+  const f = fixture(t);
+  const host = f.make(); const viewer = f.make(1000000);
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  await host.client.command("start"); await settle();
+  host.advance(2000); viewer.advance(2000);
+  viewer.client._connection.close();
+  assert.equal(viewer.client.getView().connectionStatus, "reconnecting");
+  host.advance(1000); viewer.advance(1000);
+  assert.equal(viewer.client.getView().elapsedMs, 3000);
+  await viewer.client.refresh();
+  assert.equal(viewer.client.getView().connected, true);
+  assert.equal(viewer.client.getView().elapsedMs, 3000);
+  assert.equal(host.client.getView().viewerCount, 1);
+});
+
+test("refresh is single-flight and stale/no-response status does not freeze elapsed time", async (t) => {
+  const f = fixture(t, { requestTimeoutMs: 25 });
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  await host.client.command("start"); await settle();
+  host.advance(4000); viewer.advance(4000);
+  assert.equal(viewer.client.getView().connected, false);
+  f.net.setBlackhole(true);
+  const one = viewer.client.refresh(); const two = viewer.client.refresh();
+  assert.equal(one, two);
+  await assert.rejects(one, { code: "TIMEOUT" });
+  assert.equal(viewer.client.getView().connectionStatus, "reconnecting");
+  assert.equal(viewer.client.getView().elapsedMs, 4000);
+});
+
+test("older or invalid snapshots cannot replace a newer confirmed state", async (t) => {
+  const f = fixture(t);
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const old = host.client.getView().state;
+  await host.client.command("start"); await settle();
+  const channel = [...host.client._channels][0];
+  channel.send({ protocol: PROTOCOL, type: "state", state: old, requestId: null });
+  await settle();
+  assert.equal(viewer.client.getView().state.revision, 1);
+  assert.equal(viewer.client.getView().running, true);
+  channel.send({ protocol: PROTOCOL, type: "state", state: { ...old, code: "999999", revision: 50 }, requestId: null });
+  await settle();
+  assert.equal(viewer.client.getView().state.revision, 1);
+  assert.equal(viewer.client.getView().connectionStatus, "reconnecting");
+});
+
+test("a different session identity is rejected before clock or lower/equal/higher revision updates", async (t) => {
+  const f = fixture(t);
+  for (const revision of [0, 1, 10]) {
+    const host = f.make(); const viewer = f.make();
+    await host.client.create(PRESET); await viewer.client.join(host.client.code);
+    await host.client.command("start"); await settle();
+    const original = viewer.client.getView().state;
+    const oldClock = structuredClone(viewer.client._clock.best);
+    const foreignId = differentSessionId(original.sessionId);
+    f.net.setBlackhole(true);
+    const refreshing = viewer.client.refresh();
+    const rejected = assert.rejects(refreshing, { code: "SESSION_CHANGED" });
+    viewer.client._connection.emit("data", {
+      protocol: PROTOCOL, type: "state", requestId: viewer.client._ping.id,
+      state: { ...original, sessionId: foreignId, revision },
+      serverReceivedAt: EPOCH + 999000, serverSentAt: EPOCH + 999000,
+    });
+    await rejected; await settle();
+    assert.equal(viewer.client.getView().connectionStatus, "replaced");
+    assert.equal(viewer.client.getView().state, null);
+    assert.equal(viewer.client.getView().running, false);
+    assert.equal(viewer.client.exportCredentials().sessionId, original.sessionId);
+    assert.deepEqual(viewer.client._clock.best, oldClock, "foreign clock samples must not be applied");
+    assert.equal(viewer.updates.some(view => view.state?.sessionId === foreignId), false);
+    assert.equal(viewer.client._peer, null);
+    assert.equal(viewer.client._timers.size, 0);
+    f.net.setBlackhole(false);
+  }
+});
+
+test("a missed End followed by code reuse stays terminal until an explicit fresh join", async (t) => {
+  const f = fixture(t);
+  const original = f.make(); const viewer = f.make();
+  await original.client.create(PRESET); await viewer.client.join(original.client.code);
+  await original.client.command("start"); await settle();
+  const code = original.client.code;
+  const originalId = original.client.sessionId;
+  f.net.setBlackhole(true);
+  await original.client.end(); await settle();
+  assert.equal(viewer.client.getView().connectionStatus, "reconnecting");
+  f.net.setBlackhole(false);
+  const replacement = f.make(0, { cryptoImpl: cryptoForCode(code) });
+  await replacement.client.create(PRESET);
+  assert.equal(replacement.client.code, code);
+  assert.notEqual(replacement.client.sessionId, originalId);
+  await assert.rejects(viewer.client.refresh(), { code: "SESSION_CHANGED" });
+  await settle();
+  assert.equal(viewer.client.getView().connectionStatus, "replaced");
+  assert.equal(viewer.client.getView().state, null);
+  assert.equal(viewer.client.exportCredentials().sessionId, originalId);
+  assert.equal(viewer.client.exportCredentials().code, code);
+  const peerCount = f.net.peers.length;
+  await viewer.client.refresh();
+  await replacement.client.command("start"); await settle();
+  assert.equal(f.net.peers.length, peerCount, "terminal refresh must not create another connection");
+  assert.equal(viewer.client.getView().connectionStatus, "replaced");
+  assert.equal(viewer.client._retryTimer, null);
+  viewer.client.leave();
+  await viewer.client.join(code);
+  assert.equal(viewer.client.getView().state.sessionId, replacement.client.sessionId, "explicit manual Join may select the new session");
+});
+
+test("pinned display links and restored viewers reject a different session on their first response", async (t) => {
+  const f = fixture(t);
+  const host = f.make();
+  await host.client.create(PRESET);
+  const wrongId = differentSessionId(host.client.sessionId);
+  for (const restore of [false, true]) {
+    const viewer = f.make();
+    const operation = restore
+      ? viewer.client.restore({ code: host.client.code, sessionId: wrongId, hostToken: null })
+      : viewer.client.join(host.client.code, { sessionId: wrongId });
+    await assert.rejects(operation, { code: "SESSION_CHANGED" });
+    assert.equal(viewer.client.getView().connectionStatus, "replaced");
+    assert.equal(viewer.client.getView().state, null);
+    assert.equal(viewer.client._clock.best, null);
+    assert.equal(viewer.client.exportCredentials().sessionId, wrongId);
+  }
+});
+
+test("restoration requires a valid instance identity and a matching host snapshot", async (t) => {
+  const f = fixture(t);
+  const host = f.make(); await host.client.create(PRESET);
+  const saved = host.client.exportCredentials();
+  const viewer = f.make();
+  const before = f.net.peers.length;
+  for (const credentials of [
+    { code: saved.code },
+    { ...saved, sessionId: undefined },
+    { ...saved, sessionId: "bad" },
+    { ...saved, state: { ...saved.state, sessionId: differentSessionId(saved.sessionId) } },
+  ]) {
+    await assert.rejects(viewer.client.restore(credentials), { code: "INVALID_RESTORE" });
+  }
+  await assert.rejects(viewer.client.join(saved.code, { sessionId: "bad" }), { code: "INVALID_SESSION_ID" });
+  assert.equal(f.net.peers.length, before, "invalid restoration must fail before opening a peer");
+});
+
+test("host export and restore preserve running time across reload and an ID-reclaim retry", async (t) => {
+  const f = fixture(t);
+  const original = f.make(500);
+  await original.client.create(PRESET); await original.client.command("start");
+  original.advance(5000);
+  const saved = original.client.exportCredentials();
+  const oldRun = saved.state.runId;
+  assert.equal(saved.transport, "peer");
+  assert.equal(saved.sessionId, saved.state.sessionId);
+  original.client.leave();
+  f.net.rejectHostAttempts(1);
+  const restored = f.make(10);
+  restored.setWall(EPOCH + 8000);
+  const view = await restored.client.restore(saved);
+  assert.equal(view.elapsedMs, 8000);
+  assert.equal(view.state.runId, oldRun);
+  assert.equal(view.state.sessionId, saved.sessionId);
+  assert.equal(view.state.revision, saved.state.revision + 1);
+  assert.equal(restored.client.code, saved.code);
+  assert.equal(view.pending, false);
+  const viewer = f.make(90000);
+  viewer.setWall(EPOCH + 8000);
+  await viewer.client.join(saved.code);
+  assert.equal(viewer.client.getView().elapsedMs, 8000);
+});
+
+test("a paused host restores without counting reload time", async (t) => {
+  const f = fixture(t);
+  const first = f.make();
+  await first.client.create(PRESET); await first.client.command("start");
+  first.advance(1234); await first.client.command("pause");
+  const saved = first.client.exportCredentials(); first.client.leave();
+  const second = f.make(); second.setWall(EPOCH + 60000);
+  await second.client.restore(saved);
+  assert.equal(second.client.getView().elapsedMs, 1234);
+  assert.equal(second.client.getView().running, false);
+  assert.equal(second.client.getView().state.status, "paused");
+});
+
+test("an existing lectern reconnects to a reloaded host without losing the run", async (t) => {
+  const f = fixture(t);
+  const first = f.make(3000); const viewer = f.make(900000);
+  await first.client.create(PRESET); await viewer.client.join(first.client.code);
+  await first.client.command("start"); await settle();
+  first.advance(5000); viewer.advance(5000);
+  const saved = first.client.exportCredentials();
+  first.client.leave();
+  viewer.advance(3000);
+  assert.equal(viewer.client.getView().elapsedMs, 8000);
+  const second = f.make(20); second.setWall(EPOCH + 8000);
+  await second.client.restore(saved);
+  await viewer.client.refresh();
+  assert.equal(viewer.client.getView().elapsedMs, 8000);
+  assert.equal(viewer.client.getView().state.runId, saved.state.runId);
+  assert.equal(viewer.client.getView().state.sessionId, saved.sessionId);
+  assert.equal(viewer.client.getView().connected, true);
+  await second.client.command("pause"); await settle();
+  viewer.advance(1000);
+  assert.equal(viewer.client.getView().elapsedMs, 8000);
+});
+
+test("restoring while the original timekeeper owns the ID cannot create a second authority", async (t) => {
+  const f = fixture(t);
+  const first = f.make();
+  await first.client.create(PRESET);
+  const second = f.make();
+  await assert.rejects(second.client.restore(first.client.exportCredentials()), { code: "CODE_IN_USE" });
+  assert.equal(second.client.getView().connected, false);
+  assert.equal(second.client.getView().state, null);
+  assert.equal(second.client.getView().pending, false);
+  assert.equal(second.client._peer, null);
+  await assert.rejects(second.client.command("start"), { code: "READ_ONLY" });
+  assert.equal(first.client.getView().connected, true);
+});
+
+test("end sends an explicit terminal notice before cleanup and clears authoritative state", async (t) => {
+  const f = fixture(t);
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const sessionId = host.client.sessionId;
+  const code = host.client.code;
+  await host.client.end(); await settle();
+  assert.ok(f.net.sent.some(message => message.type === "ended" && message.code === code && message.sessionId === sessionId));
+  assert.equal(host.client.getView().state, null);
+  assert.equal(host.client.getView().connectionStatus, "idle");
+  assert.equal(host.client.exportCredentials().hostToken, null);
+  assert.equal(viewer.client.getView().state, null);
+  assert.equal(viewer.client.getView().connectionStatus, "expired");
+  assert.equal(viewer.client.getView().connected, false);
+});
+
+test("automatic expiry gives its end notice the same flush interval as explicit End", async (t) => {
+  const f = fixture(t, { endDelayMs: 30 });
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const peer = host.client._peer;
+  const expiring = host.client._expireGracefully();
+  await settle();
+  assert.equal(viewer.client.getView().connectionStatus, "expired");
+  assert.equal(peer.destroyed, false, "signaling/transport remain alive during the flush interval");
+  await expiring;
+  assert.equal(peer.destroyed, true);
+  assert.equal(host.client.getView().connectionStatus, "expired");
+  assert.equal(host.client.getView().state, null);
+});
+
+test("an End notice received during signaling reconnection cannot restart an expired lectern", async (t) => {
+  const f = fixture(t, { reconnectDelayMs: 1 });
+  f.net.setReconnectLag(60);
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const peer = viewer.client._peer;
+  const reconnectStarted = new Promise((resolve) => peer.on("reconnect-start", resolve));
+  peer.disconnect();
+  await reconnectStarted;
+  assert.ok(viewer.client._signalingReconnect);
+  await host.client.end();
+  await settle();
+  assert.equal(viewer.client.getView().connectionStatus, "expired");
+  assert.equal(viewer.client._retryTimer, null);
+  assert.equal(viewer.client._peer, null);
+  assert.equal(viewer.client._state, null);
+});
+
+test("a replacement detected during signaling reconnect cannot revive from late callbacks", async (t) => {
+  const f = fixture(t, { reconnectDelayMs: 1 });
+  f.net.setReconnectLag(35);
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const original = host.client.getView().state;
+  const peer = viewer.client._peer;
+  const reconnectStarted = new Promise(resolve => peer.on("reconnect-start", resolve));
+  peer.disconnect();
+  await reconnectStarted;
+  assert.ok(viewer.client._signalingReconnect);
+  const channel = [...host.client._channels][0];
+  channel.send({ protocol: PROTOCOL, type: "state", requestId: null,
+    state: { ...original, sessionId: differentSessionId(original.sessionId) } });
+  await settle();
+  await new Promise(resolve => setTimeout(resolve, 45));
+  assert.equal(viewer.client.getView().connectionStatus, "replaced");
+  assert.equal(viewer.client._peer, null);
+  assert.equal(viewer.client._state, null);
+  assert.equal(viewer.client._retryTimer, null);
+  assert.equal(viewer.client._timers.size, 0);
+  assert.equal(viewer.client.exportCredentials().sessionId, original.sessionId);
+});
+
+test("an End notice from another instance terminates with SESSION_CHANGED", async (t) => {
+  const f = fixture(t);
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const originalId = host.client.sessionId;
+  const channel = [...host.client._channels][0];
+  channel.send({ protocol: PROTOCOL, type: "ended", code: host.client.code, sessionId: differentSessionId(originalId) });
+  await settle();
+  assert.equal(viewer.client.getView().connectionStatus, "replaced");
+  assert.equal(viewer.client._error.code, "SESSION_CHANGED");
+  assert.equal(viewer.client.exportCredentials().sessionId, originalId);
+});
+
+test("automatic host expiry remains terminal if it cancels an in-flight signaling reconnect", async (t) => {
+  const f = fixture(t, { reconnectDelayMs: 1 });
+  f.net.setReconnectLag(60);
+  const host = f.make();
+  await host.client.create(PRESET);
+  const peer = host.client._peer;
+  const reconnectStarted = new Promise((resolve) => peer.on("reconnect-start", resolve));
+  peer.disconnect();
+  await reconnectStarted;
+  assert.ok(host.client._signalingReconnect);
+  await host.client._expireGracefully();
+  await settle();
+  assert.equal(host.client.getView().connectionStatus, "expired");
+  assert.equal(host.client._retryTimer, null);
+  assert.equal(host.client._peer, null);
+  assert.equal(host.client._state, null);
+});
+
+test("a disconnected lectern enforces expiry from its calibrated host clock", async (t) => {
+  const f = fixture(t, { sessionTtlMs: 60000 });
+  const host = f.make(1000); const viewer = f.make(400000);
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  await host.client.command("start"); await settle();
+  viewer.client._connection.close();
+  viewer.advance(60001);
+  assert.equal(viewer.client.getView().connectionStatus, "expired");
+  assert.equal(viewer.client.getView().state, null);
+  assert.equal(viewer.client.getView().running, false);
+  await viewer.client.refresh();
+  assert.equal(viewer.client._peer, null);
+  assert.equal(viewer.client._state, null);
+  assert.equal(viewer.client.getView().connectionStatus, "expired");
+});
+
+test("leaving during a connection attempt prevents late callbacks from reviving it", async (t) => {
+  const f = fixture(t);
+  const host = f.make();
+  const creating = host.client.create(PRESET);
+  host.client.leave();
+  await assert.rejects(creating, { code: "CANCELLED" });
+  await settle();
+  assert.equal(host.client.getView().state, null);
+  assert.equal(host.client.code, "");
+  assert.equal(host.client.getView().connectionStatus, "idle");
+  assert.equal(host.client._timers.size, 0);
+  assert.equal(host.client._cancelers.size, 0);
+});

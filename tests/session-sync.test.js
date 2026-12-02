@@ -1,0 +1,430 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { SessionClient, ClockEstimator, normalizeCode, validateState, isValidSessionId } = require("../dist/session-sync.js");
+
+const EPOCH = 1700000000000;
+const TOKEN = "0123456789abcdef0123456789abcdef";
+const SESSION_ID = "12ab".repeat(8);
+const REPLACEMENT_ID = "34cd".repeat(8);
+const PRESET = { id: "short", name: "Short talk", warning: 480, talkEnd: 600, sessionEnd: 900 };
+const state = (extra = {}) => ({ code: "012345", sessionId: SESSION_ID, revision: 0, runId: "run-1", status: "ready", elapsedAtAnchorMs: 0, anchorServerMs: EPOCH, preset: { ...PRESET }, expiresAt: EPOCH + 86400000, ...extra });
+
+function fixture(t, handler, options = {}) {
+  let now = 0;
+  const calls = [];
+  const changes = [];
+  const answer = (payload, status = 200, roundTrip = 20, serverOffset = 0) => {
+    const received = EPOCH + now + roundTrip / 2 + serverOffset;
+    now += roundTrip;
+    return new Response(JSON.stringify({ ...payload, serverReceivedAt: received, serverSentAt: received }), {
+      status, headers: { "Content-Type": "application/json" },
+    });
+  };
+  const client = new SessionClient({
+    baseUrl: "https://timer.example",
+    now: () => now,
+    pollIntervalMs: 100000,
+    onChange: (view) => changes.push(view),
+    fetchImpl: (url, request) => {
+      calls.push({ url, request });
+      return handler({ url, request, answer, now, calls });
+    },
+    ...options,
+  });
+  t.after(() => client.leave());
+  return { client, calls, changes, advance: (ms) => { now += ms; }, answer };
+}
+
+test("normalizes human room codes and rejects malformed state", () => {
+  assert.equal(normalizeCode(" 012-345 "), "012345");
+  assert.equal(normalizeCode("０１２ ３４５"), "012345");
+  assert.equal(normalizeCode("000000"), "000000");
+  assert.equal(normalizeCode(" abcd-2345 "), "ABCD2345", "old sessions remain usable");
+  assert.throws(() => normalizeCode("short"), { code: "INVALID_CODE" });
+  assert.throws(() => normalizeCode("../abcde"), { code: "INVALID_CODE" });
+  for (const code of ["12345", "1234567", "12345678", "ABC123", 123456, "O1234567"]) {
+    assert.throws(() => normalizeCode(code), { code: "INVALID_CODE" });
+  }
+  assert.equal(validateState(state()).valid, true);
+  assert.equal(isValidSessionId(SESSION_ID), true);
+  for (const sessionId of [undefined, null, "", "a".repeat(31), "a".repeat(33), "g".repeat(32), SESSION_ID.toUpperCase(), 123]) {
+    assert.equal(isValidSessionId(sessionId), false);
+    assert.equal(validateState(state({ sessionId })).valid, false);
+  }
+  assert.equal(validateState(state({ code: "ABCD2345" })).valid, true);
+  for (const code of ["012-345", "０１２３４５", "12345", "1234567", 123456]) {
+    assert.equal(validateState(state({ code })).valid, false, "state codes must already be canonical");
+  }
+  assert.equal(validateState(state({ expiresAt: new Date(EPOCH + 1000).toISOString() })).valid, true);
+  for (const value of [null, [], state({ revision: -1 }), state({ status: "stopped" }), state({ elapsedAtAnchorMs: NaN }), state({ anchorServerMs: -1 }), state({ preset: { ...PRESET, warning: 900 } })]) {
+    assert.equal(validateState(value).valid, false);
+  }
+});
+
+test("clock estimate is independent of device wall clock and excludes server processing", () => {
+  let clientNow = 240;
+  const clock = new ClockEstimator(() => clientNow);
+  assert.equal(clock.serverNow(), null);
+  clock.observe({ clientSentAt: 100, clientReceivedAt: 240, serverReceivedAt: EPOCH + 20, serverSentAt: EPOCH + 120 });
+  assert.equal(clock.serverNow(), EPOCH + 140);
+  assert.equal(clock.uncertaintyMs, 20);
+  clientNow += 500;
+  assert.equal(clock.serverNow(), EPOCH + 640);
+  assert.throws(() => clock.observe({ clientSentAt: 2, clientReceivedAt: 1, serverReceivedAt: EPOCH, serverSentAt: EPOCH }), { code: "INVALID_RESPONSE" });
+});
+
+test("clock uses recent low-RTT samples instead of a noisy newest sample", () => {
+  const clock = new ClockEstimator(() => 400);
+  clock.observe({ clientSentAt: 0, clientReceivedAt: 20, serverReceivedAt: EPOCH + 10, serverSentAt: EPOCH + 10 });
+  clock.observe({ clientSentAt: 100, clientReceivedAt: 300, serverReceivedAt: EPOCH + 120, serverSentAt: EPOCH + 120 });
+  assert.equal(clock.serverNow(400), EPOCH + 400);
+  clock.observe({ clientSentAt: 31000, clientReceivedAt: 31010, serverReceivedAt: EPOCH + 32005, serverSentAt: EPOCH + 32005 });
+  assert.equal(clock.serverNow(31100), EPOCH + 32100);
+  clock.reset();
+  assert.equal(clock.serverNow(), null);
+});
+
+test("create preserves host credentials, verifies immediately, and finishes pending state", async (t) => {
+  const f = fixture(t, ({ request, answer }) => answer({ state: state(), ...(request.method === "POST" ? { hostToken: TOKEN } : {}) }));
+  const view = await f.client.create(PRESET);
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.calls[0].request.method, "POST");
+  assert.equal(f.calls[1].request.method, "GET");
+  assert.equal(view.role, "host");
+  assert.equal(view.pending, false);
+  assert.equal(view.connected, true);
+  assert.deepEqual(f.client.exportCredentials(), { code: "012345", sessionId: SESSION_ID, hostToken: TOKEN, baseUrl: "https://timer.example" });
+  assert.ok(f.changes.filter(change => change.state).every(change => change.state.sessionId === SESSION_ID));
+  assert.equal(f.calls.some(({ url }) => url.includes(TOKEN)), false);
+  assert.equal(f.calls[1].request.headers.Authorization, undefined);
+});
+
+test("a lost verification response retains the already-created room and key", async (t) => {
+  const f = fixture(t, ({ request, answer }) => {
+    if (request.method === "POST") return answer({ state: state(), hostToken: TOKEN });
+    throw new Error("offline");
+  });
+  const view = await f.client.create(PRESET);
+  assert.equal(view.connectionStatus, "reconnecting");
+  assert.equal(view.state.code, "012345");
+  assert.equal(f.client.exportCredentials().hostToken, TOKEN);
+});
+
+test("creation verification cannot replace the new room before create returns", async (t) => {
+  const f = fixture(t, ({ request, answer }) => request.method === "POST"
+    ? answer({ state: state(), hostToken: TOKEN })
+    : answer({ state: state({ sessionId: REPLACEMENT_ID, revision: 1 }) }));
+  await assert.rejects(f.client.create(PRESET), { code: "SESSION_CHANGED" });
+  assert.equal(f.client.getView().connectionStatus, "replaced");
+  assert.equal(f.client.getView().state.sessionId, SESSION_ID);
+  assert.equal(f.client.exportCredentials().sessionId, SESSION_ID);
+  assert.equal(f.client.exportCredentials().hostToken, TOKEN);
+  assert.ok(f.changes.filter(change => change.state).every(change => change.state.sessionId === SESSION_ID));
+  assert.equal(f.client._pollTimer, null);
+});
+
+test("viewer joins read-only and extrapolates continuously through connection loss", async (t) => {
+  let fail = false;
+  const f = fixture(t, ({ answer }) => {
+    if (fail) throw new Error("offline");
+    return answer({ state: state({ status: "running", revision: 1 }) });
+  });
+  const joined = await f.client.join("012-345");
+  assert.equal(joined.pending, false);
+  assert.equal(joined.role, "viewer");
+  assert.equal(joined.elapsedMs, 20);
+  await assert.rejects(f.client.command("pause"), { code: "READ_ONLY" });
+  f.advance(1000);
+  assert.equal(f.client.getView().elapsedMs, 1020);
+  fail = true;
+  await assert.rejects(f.client.refresh(), { code: "NETWORK_ERROR" });
+  f.advance(2000);
+  assert.equal(f.client.getView().elapsedMs, 3020);
+  assert.equal(f.client.getView().connectionStatus, "reconnecting");
+  assert.equal(f.client.getView().running, true);
+});
+
+test("a display-link identity is pinned before the first pending notification or snapshot", async (t) => {
+  let finish;
+  const exported = [];
+  const f = fixture(t, ({ answer }) => new Promise(resolve => {
+    finish = () => resolve(answer({ state: state() }));
+  }), { onChange() { exported.push(f.client.exportCredentials()); } });
+  const joining = f.client.join("012345", { sessionId: SESSION_ID });
+  assert.equal(f.client.exportCredentials().sessionId, SESSION_ID);
+  assert.equal(exported[0].sessionId, SESSION_ID);
+  finish();
+  const joined = await joining;
+  assert.equal(joined.state.sessionId, SESSION_ID);
+  assert.ok(exported.every(credentials => credentials.sessionId === SESSION_ID));
+});
+
+test("a mismatched pinned link rejects the first snapshot and can only rebind through an explicit fresh join", async (t) => {
+  const f = fixture(t, ({ answer }) => answer({ state: state({ sessionId: REPLACEMENT_ID }) }));
+  await assert.rejects(f.client.join("012345", { sessionId: SESSION_ID }), { code: "SESSION_CHANGED" });
+  assert.equal(f.client.getView().connectionStatus, "replaced");
+  assert.equal(f.client.getView().state, null);
+  assert.equal(f.client.exportCredentials().sessionId, SESSION_ID);
+  assert.equal(f.client._clock.best, null, "a different session cannot calibrate the saved session clock");
+  assert.equal(f.client._pollTimer, null);
+  await f.client.refresh();
+  assert.equal(f.calls.length, 1);
+  const joined = await f.client.join("012345");
+  assert.equal(joined.state.sessionId, REPLACEMENT_ID);
+  assert.equal(f.client.exportCredentials().sessionId, REPLACEMENT_ID);
+  assert.equal(joined.connected, true);
+});
+
+test("legacy or malformed saved identities fail closed without a network request", async (t) => {
+  const f = fixture(t, ({ answer }) => answer({ state: state() }));
+  for (const sessionId of [undefined, null, "", "a".repeat(31), SESSION_ID.toUpperCase()]) {
+    await assert.rejects(f.client.restore({ code: "012345", hostToken: TOKEN, sessionId }), { code: "INVALID_RESTORE" });
+  }
+  for (const sessionId of [null, "", "a".repeat(31), SESSION_ID.toUpperCase()]) {
+    await assert.rejects(f.client.join("012345", { sessionId }), { code: "INVALID_SESSION_ID" });
+  }
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.client.getView().connectionStatus, "idle");
+  const joined = await f.client.join("012345");
+  assert.equal(joined.state.sessionId, SESSION_ID, "a deliberate first join may learn the current identity");
+});
+
+for (const hostToken of [null, TOKEN]) {
+  test(`saved ${hostToken ? "timekeeper" : "lectern"} credentials cannot restore into a reused code`, async (t) => {
+    const f = fixture(t, ({ answer }) => answer({ state: state({ sessionId: REPLACEMENT_ID, revision: 0 }) }));
+    await assert.rejects(f.client.restore({ code: "012345", sessionId: SESSION_ID, hostToken }), { code: "SESSION_CHANGED" });
+    assert.equal(f.client.getView().connectionStatus, "replaced");
+    assert.equal(f.client.getView().state, null);
+    assert.equal(f.client.getView().connected, false);
+    assert.equal(f.client.exportCredentials().sessionId, SESSION_ID);
+    assert.equal(f.client._pollTimer, null);
+  });
+}
+
+for (const replacementRevision of [0, 5, 6]) {
+  test(`a missed End and code reuse cannot install replacement revision ${replacementRevision} or change the clock`, async (t) => {
+    let current = state({ revision: 5, status: "running" });
+    let offline = false;
+    let offset = 0;
+    const f = fixture(t, ({ answer }) => {
+      if (offline) throw new Error("the display missed the End and temporary 404");
+      return answer({ state: current }, 200, 20, offset);
+    });
+    await f.client.join("012345");
+    const confirmed = f.client.getView().state;
+    const clockSamples = structuredClone(f.client._clock.samples);
+    offline = true;
+    await assert.rejects(f.client.refresh(), { code: "NETWORK_ERROR" });
+    f.advance(1000);
+    offline = false;
+    offset = 600000;
+    current = state({ sessionId: REPLACEMENT_ID, revision: replacementRevision, runId: "new-session-run" });
+    await assert.rejects(f.client.refresh(), { code: "SESSION_CHANGED" });
+    assert.equal(f.client.getView().connectionStatus, "replaced");
+    assert.equal(f.client.getView().state, confirmed);
+    assert.equal(f.client.exportCredentials().sessionId, SESSION_ID);
+    assert.deepEqual(f.client._clock.samples, clockSamples);
+    assert.equal(f.client._pollTimer, null);
+    const requestCount = f.calls.length;
+    await f.client.refresh();
+    assert.equal(f.calls.length, requestCount, "replacement is terminal until a deliberate join/create");
+  });
+}
+
+test("unanswered polls become stale and lower revisions cannot replace confirmed state", async (t) => {
+  let current = state({ revision: 2, status: "running" });
+  const f = fixture(t, ({ answer }) => answer({ state: current }));
+  await f.client.join("012345");
+  f.advance(4000);
+  assert.equal(f.client.getView().connected, false);
+  assert.equal(f.client.getView().connectionStatus, "reconnecting");
+  current = state({ revision: 1, status: "paused", elapsedAtAnchorMs: 5 });
+  await f.client.refresh();
+  assert.equal(f.client.getView().state.revision, 2);
+  assert.equal(f.client.getView().running, true);
+  assert.equal(f.client.getView().connected, true);
+  current = state({ revision: 3, status: "paused", elapsedAtAnchorMs: 1350 });
+  await f.client.refresh();
+  f.advance(5000);
+  assert.equal(f.client.getView().elapsedMs, 1350);
+  current = state({ revision: 4, runId: "run-2" });
+  await f.client.refresh();
+  assert.equal(f.client.getView().elapsedMs, 0);
+  assert.equal(f.client.getView().state.runId, "run-2");
+});
+
+test("a revised clock estimate cannot make elapsed time go backward within a running revision", async (t) => {
+  let offset = 0;
+  let rtt = 20;
+  const f = fixture(t, ({ answer }) => answer({ state: state({ revision: 1, status: "running" }) }, 200, rtt, offset));
+  await f.client.join("012345");
+  f.advance(1000);
+  const before = f.client.getView().elapsedMs;
+  offset = -800;
+  rtt = 2;
+  await f.client.refresh();
+  assert.equal(f.client.getView().elapsedMs, before);
+  f.advance(1000);
+  assert.ok(f.client.getView().elapsedMs > before);
+});
+
+test("commands wait for acknowledgement, reject concurrent actions, and never put credentials in URLs", async (t) => {
+  let finish;
+  const f = fixture(t, ({ request, answer }) => request.method === "POST"
+    ? new Promise((resolve) => { finish = () => resolve(answer({ state: state({ revision: 1, status: "running" }) })); })
+    : answer({ state: state() }));
+  await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  const starting = f.client.command("start");
+  assert.equal(f.client.getView().pending, true);
+  assert.equal(f.client.getView().running, false);
+  await assert.rejects(f.client.command("pause"), { code: "BUSY" });
+  finish();
+  const result = await starting;
+  assert.equal(result.running, true);
+  assert.equal(result.pending, false);
+  const call = f.calls.at(-1);
+  assert.equal(call.request.headers.Authorization, `Bearer ${TOKEN}`);
+  assert.equal(call.url.includes(TOKEN), false);
+  assert.deepEqual(Object.keys(JSON.parse(call.request.body)).sort(), ["expectedRevision", "requestId", "type"]);
+  assert.equal(JSON.parse(call.request.body).expectedRevision, 0);
+});
+
+test("failed commands preserve authoritative running state and host credentials", async (t) => {
+  const f = fixture(t, ({ request, answer }) => {
+    if (request.method === "POST" || request.method === "DELETE") throw new Error("network lost");
+    return answer({ state: state({ revision: 1, status: "running" }) });
+  });
+  await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  await assert.rejects(f.client.command("pause"), { code: "NETWORK_ERROR" });
+  assert.equal(f.client.getView().running, true);
+  assert.equal(f.client.getView().state.revision, 1);
+  assert.equal(f.client.getView().pending, false);
+  await assert.rejects(f.client.end(), { code: "NETWORK_ERROR" });
+  assert.equal(f.client.exportCredentials().hostToken, TOKEN);
+  assert.equal(f.client.code, "012345");
+});
+
+for (const terminal of [
+  { status: 401, expected: "unauthorized" },
+  { status: 404, expected: "expired" },
+  { status: 200, expected: "unavailable", html: true },
+  { status: 200, expected: "replaced", replacement: true },
+]) {
+  test(`a late failed poll cannot revive terminal ${terminal.expected} state`, async (t) => {
+    let deferPoll = false;
+    let rejectPoll;
+    const f = fixture(t, ({ request, answer }) => {
+      if (request.method === "POST") return terminal.html
+        ? new Response("<html>Backend unavailable</html>")
+        : answer(terminal.replacement ? { state: state({ sessionId: REPLACEMENT_ID }) } : { error: "terminal" }, terminal.status);
+      if (deferPoll) return new Promise((_, reject) => { rejectPoll = reject; });
+      return answer({ state: state({ status: "running", revision: 1 }) });
+    });
+    await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+    deferPoll = true;
+    const poll = f.client.refresh();
+    await assert.rejects(f.client.command("pause"));
+    assert.equal(f.client.getView().connectionStatus, terminal.expected);
+    rejectPoll(new Error("an older request failed after the terminal response"));
+    await assert.rejects(poll, { code: "NETWORK_ERROR" });
+    assert.equal(f.client.getView().connectionStatus, terminal.expected);
+    assert.equal(f.client.getView().connected, false);
+    assert.equal(f.client._pollTimer, null, "terminal rooms must not start polling again");
+  });
+}
+
+test("conflict responses install the latest state and ask the caller to retry", async (t) => {
+  const f = fixture(t, ({ request, answer }) => request.method === "POST"
+    ? answer({ state: state({ revision: 3, status: "paused", elapsedAtAnchorMs: 1234 }) }, 409)
+    : answer({ state: state({ revision: 1, status: "running" }) }));
+  await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  await assert.rejects(f.client.command("pause"), { status: 409, code: "CONFLICT" });
+  assert.equal(f.client.getView().state.revision, 3);
+  assert.equal(f.client.getView().elapsedMs, 1234);
+  assert.equal(f.client.getView().connected, true);
+  assert.equal(f.client.getView().pending, false);
+});
+
+for (const responseStatus of [200, 409]) {
+  test(`an action response with status ${responseStatus} cannot adopt another session identity`, async (t) => {
+    const f = fixture(t, ({ request, answer }) => answer({ state: request.method === "POST"
+      ? state({ sessionId: REPLACEMENT_ID, revision: 4, status: "running" }) : state() }, request.method === "POST" ? responseStatus : 200));
+    await f.client.restore({ code: "012345", sessionId: SESSION_ID, hostToken: TOKEN });
+    const confirmed = f.client.getView().state;
+    const samples = structuredClone(f.client._clock.samples);
+    await assert.rejects(f.client.command("start"), { code: "SESSION_CHANGED" });
+    assert.equal(f.client.getView().connectionStatus, "replaced");
+    assert.equal(f.client.getView().state, confirmed);
+    assert.equal(f.client.getView().pending, false);
+    assert.deepEqual(f.client._clock.samples, samples);
+    const requests = f.calls.length;
+    await assert.rejects(f.client.command("start"), { code: "SESSION_CHANGED" });
+    await assert.rejects(f.client.end(), { code: "SESSION_CHANGED" });
+    assert.equal(f.calls.length, requests, "no further controls are sent after identity replacement");
+  });
+}
+
+test("refresh is single-flight even when called repeatedly", async (t) => {
+  let delayed = false;
+  let finish;
+  const f = fixture(t, ({ answer }) => delayed
+    ? new Promise((resolve) => { finish = () => resolve(answer({ state: state() })); })
+    : answer({ state: state() }));
+  await f.client.join("012345");
+  delayed = true;
+  const one = f.client.refresh();
+  const two = f.client.refresh();
+  assert.equal(one, two);
+  assert.equal(f.calls.length, 2);
+  finish();
+  await one;
+});
+
+test("expired sessions stop polling and successful End clears only after acknowledgement", async (t) => {
+  let expired = false;
+  const f = fixture(t, ({ request, answer }) => {
+    if (request.method === "DELETE") return new Response(null, { status: 204 });
+    return expired ? answer({ error: "gone" }, 404) : answer({ state: state() });
+  });
+  await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  expired = true;
+  await assert.rejects(f.client.refresh(), { status: 404 });
+  assert.equal(f.client.getView().connectionStatus, "expired");
+  const count = f.calls.length;
+  await f.client.refresh();
+  assert.equal(f.calls.length, count);
+  expired = false;
+  await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  await f.client.end();
+  assert.equal(f.client.getView().connectionStatus, "idle");
+  assert.equal(f.client.getView().state, null);
+  assert.equal(f.client.exportCredentials().hostToken, null);
+});
+
+test("standalone HTML is reported as a missing backend, not accepted as a session", async (t) => {
+  const f = fixture(t, () => new Response("<!doctype html><title>Presentation Timer</title>", { headers: { "Content-Type": "text/html" } }));
+  await assert.rejects(f.client.join("012345"), { code: "BACKEND_UNAVAILABLE" });
+  assert.equal(f.client.getView().connectionStatus, "unavailable");
+  assert.match(f.client.getView().error, /hosted timer|backend/);
+});
+
+test("timeouts work even if fetch ignores AbortSignal", async (t) => {
+  const f = fixture(t, () => new Promise(() => {}), { requestTimeoutMs: 25 });
+  await assert.rejects(f.client.join("012345"), { code: "TIMEOUT" });
+  assert.equal(f.client.getView().pending, false);
+  assert.equal(f.client.getView().connectionStatus, "reconnecting");
+});
+
+test("leaving aborts in-flight work and prevents late responses from reviving a session", async (t) => {
+  let finish;
+  const f = fixture(t, ({ answer }) => new Promise((resolve) => { finish = () => resolve(answer({ state: state() })); }));
+  const joining = f.client.join("012345");
+  f.client.leave();
+  await assert.rejects(joining, { code: "CANCELLED" });
+  finish();
+  await Promise.resolve();
+  assert.equal(f.client.getView().state, null);
+  assert.equal(f.client.getView().connectionStatus, "idle");
+});

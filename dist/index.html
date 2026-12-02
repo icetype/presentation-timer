@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a0e">
+  <meta name="description" content="A clear conference timer for a timekeeper and a synchronized lectern display.">
+  <title>Presentation Timer</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./timer-core.js"></script>
+  <script defer src="./browser-support.js"></script>
+  <script defer src="./bell-audio.js"></script>
+  <script defer src="./session-sync.js"></script>
+  <script defer src="./peerjs.min.js"></script>
+  <script defer src="./peer-sync.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body data-phase="presentation" data-state="ready">
+  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M9 2h6M12 2v2.5M12 8v5l3 2"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4M12 1v1"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 4 13 8-13 8Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="m11 4-6 5H2v6h3l6 5ZM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r="3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4M8 15l-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M14 9l2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 -1)"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-1.2.8-1.7 1.2-1.7 2.7M12 17h.01"/></symbol>
+  </svg>
+
+
+  <main class="app-shell">
+    <header class="app-header">
+      <div id="preset-tabs" class="preset-tabs" role="tablist" aria-label="Presets">
+        <button class="preset-tab" id="preset-tab-0" role="tab" aria-selected="false" type="button" data-index="0"><span class="preset-tab-name">Short talk</span><span class="preset-tab-duration">10 + 5 min</span></button>
+        <button class="preset-tab selected" id="preset-tab-1" role="tab" aria-selected="true" type="button" data-index="1"><span class="preset-tab-name">Standard talk</span><span class="preset-tab-duration">15 + 5 min</span></button>
+        <button class="preset-tab" id="preset-tab-2" role="tab" aria-selected="false" type="button" data-index="2"><span class="preset-tab-name">Long talk</span><span class="preset-tab-duration">30 + 10 min</span></button>
+      </div>
+      <nav class="header-actions" aria-label="Timer options">
+        <button id="sync-button" class="button quiet" type="button" title="Connect displays"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span id="sync-button-label">Connect</span></button>
+        <button id="settings-button" class="button quiet" type="button" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
+        <button id="speaker-button" class="button quiet" type="button" title="Display mode (S)"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Display</span></button>
+        <button id="help-button" class="button quiet" type="button" data-help aria-label="Help" aria-haspopup="dialog" aria-controls="help-dialog" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>
+        <button id="fullscreen-button" class="button quiet icon-button" type="button" aria-label="Full screen" title="Full screen (F)"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+      </nav>
+    </header>
+
+    <section class="timer-panel" id="timer-panel" tabindex="-1" aria-label="Presentation Timer">
+      <div class="timer-face" id="timer-face">
+        <div class="phase-heading" id="phase-heading">PRESENTATION</div>
+        <div class="countdown" id="countdown" role="timer" aria-live="off" aria-label="15 minutes remaining"><span id="time-digits">15:00</span></div>
+        <div class="pause-indicator" id="pause-indicator" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>PAUSED</div>
+      </div>
+    </section>
+
+    <div class="timer-controls">
+      <button id="reset-button" class="button control reset-control" type="button" title="Reset (R)" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
+      <button id="start-button" class="button control start-control" type="button"><svg class="icon" id="start-icon" aria-hidden="true"><use href="#i-play"/></svg><span id="start-label">Start</span></button>
+      <button id="bell-button" class="button control bell-control" type="button" title="Ring once (B)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Ring bell</span></button>
+    </div>
+  </main>
+
+  <div class="display-toolbar">
+    <button id="display-fullscreen-button" class="button quiet icon-button" type="button" aria-label="Full screen" title="Full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+    <button id="exit-speaker-button" class="button quiet" type="button"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span id="exit-speaker-label">Exit display</span></button>
+  </div>
+  <div id="sync-overlay-status" class="sync-overlay-status" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="phase-announcement" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <dialog id="settings-dialog" class="app-dialog" aria-labelledby="settings-title">
+    <button class="button quiet icon-button dialog-close" id="close-settings" type="button" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    <h2 id="settings-title">Settings</h2>
+    <form id="preset-form" novalidate>
+      <fieldset id="preset-editor">
+        <div class="name-field"><label for="preset-name">Preset name</label><input id="preset-name" name="name" maxlength="40" autocomplete="off" value="Standard talk" aria-describedby="name-error"><span class="field-error" id="name-error"></span></div>
+        <div class="time-unit-labels" aria-hidden="true"><span>From start</span><span>min</span><span></span><span>sec</span></div>
+        <div class="time-setting"><div class="time-setting-label">Warning<span class="bell-count" aria-label="1 bell"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>1</span></div><div class="time-inputs"><input id="warning-input" name="warningMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="13" autocomplete="off" aria-label="Warning minutes from start" aria-describedby="warning-error"><span aria-hidden="true">:</span><input id="warning-seconds" name="warningSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Warning seconds from start" aria-describedby="warning-error"></div><span class="field-error" id="warning-error"></span></div>
+        <div class="time-setting"><div class="time-setting-label">Talk ends<span class="bell-count" aria-label="2 bells"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>2</span></div><div class="time-inputs"><input id="talk-input" name="talkEndMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="15" autocomplete="off" aria-label="Talk ends minutes from start" aria-describedby="talkEnd-error"><span aria-hidden="true">:</span><input id="talk-seconds" name="talkEndSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Talk ends seconds from start" aria-describedby="talkEnd-error"></div><span class="field-error" id="talkEnd-error"></span></div>
+        <div class="time-setting"><div class="time-setting-label">Q&A ends<span class="bell-count" aria-label="3 bells"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>3</span></div><div class="time-inputs"><input id="qa-input" name="sessionEndMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="20" autocomplete="off" aria-label="Q&A ends minutes from start" aria-describedby="sessionEnd-error"><span aria-hidden="true">:</span><input id="qa-seconds" name="sessionEndSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Q&A ends seconds from start" aria-describedby="sessionEnd-error"></div><span class="field-error" id="sessionEnd-error"></span></div>
+        <button class="button primary save-preset" id="save-preset-button" type="submit" disabled>Save</button>
+      </fieldset>
+    </form>
+    <div class="sound-settings">
+      <label class="toggle-row" for="auto-bells"><span>Auto bells</span><span class="toggle"><input id="auto-bells" type="checkbox" checked><span class="toggle-track"></span></span></label>
+      <div class="volume-row"><svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg><label class="sr-only" for="volume-input">Bell volume</label><input id="volume-input" type="range" min="0" max="100" value="65"><output id="volume-output" for="volume-input">65%</output></div>
+    </div>
+    <div class="settings-footer"><button class="button quiet help-link" type="button" data-help="bell-times" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
+  </dialog>
+
+  <dialog id="reset-dialog" class="app-dialog" aria-labelledby="reset-title"><form method="dialog"><h2 id="reset-title">Reset timer?</h2><div class="dialog-actions"><button class="button secondary" value="cancel" autofocus>Cancel</button><button class="button primary" id="confirm-reset" value="reset">Reset</button></div></form></dialog>
+  <dialog id="sync-dialog" class="app-dialog sync-dialog" aria-labelledby="sync-title">
+    <button class="button quiet icon-button dialog-close" id="close-sync" type="button" aria-label="Close connection"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    <h2 id="sync-title">Connect displays</h2>
+    <div id="sync-setup">
+      <section class="sync-option"><h3>Timekeeper</h3><button class="button primary" id="create-session-button" type="button">Create session</button></section>
+      <section class="sync-option"><h3>Lectern</h3><form id="join-session-form"><label class="sr-only" for="join-code-input">6-digit code</label><input id="join-code-input" placeholder="000000" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="sync-error"><button class="button secondary" id="join-session-button" type="submit">Join</button></form></section>
+      <details class="sync-advanced"><summary>Server</summary><label class="sr-only" for="sync-server-input">Server URL</label><input id="sync-server-input" type="url" placeholder="Automatic" autocomplete="off"></details>
+    </div>
+    <div id="sync-connected" hidden>
+      <div class="session-code-card"><span id="connected-role-caption">TIMEKEEPER</span><strong id="connected-code">000 000</strong><span id="connected-state">Connected</span></div>
+      <div id="host-share-panel" class="share-link-row"><label class="sr-only" for="display-link-input">Display link</label><input id="display-link-input" readonly><button class="button secondary" id="copy-display-link" type="button">Copy link</button></div>
+      <div class="sync-connected-actions"><button class="button secondary" id="sync-fullscreen-button" type="button">Full screen</button><button class="button quiet" id="leave-session-button" type="button">Leave</button></div>
+      <div class="end-session-confirm" id="end-session-confirm" hidden><p>End session?</p><div class="dialog-actions"><button class="button secondary" id="cancel-end-session" type="button">Cancel</button><button class="button danger" id="confirm-end-session" type="button">End</button></div></div>
+    </div>
+    <p id="sync-error" class="field-error" role="alert"></p>
+    <div class="settings-footer"><button class="button quiet help-link" type="button" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
+  </dialog>
+  <dialog id="help-dialog" class="app-dialog help-dialog" aria-labelledby="help-title">
+    <div class="help-dialog-header"><h2 id="help-title">Help</h2><button id="close-help" class="button quiet icon-button" type="button" aria-label="Close help" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <iframe id="help-frame" title="Presentation Timer help — English / 日本語"></iframe>
+  </dialog>
+  <noscript><div class="noscript">JavaScript is required.</div></noscript>
+</body>
+</html>

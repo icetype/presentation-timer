@@ -1,0 +1,79 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { readStoredJson, detectTransport } = require("../dist/browser-support.js");
+
+const options = (fetchImpl) => ({
+  baseUrl: "", protocol: "https:", hostname: "timer.example",
+  href: "https://timer.example/conference/", fetchImpl, timeoutMs: 30,
+});
+
+function storage(entries = []) {
+  const values = new Map(entries);
+  return {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+}
+
+test("renaming migrates saved presets once and keeps newer preferences", () => {
+  const oldKey = "stage-timer.settings.v1";
+  const newKey = "presentation-timer.settings.v1";
+  const original = { selectedIndex: 2, volume: 0.3, presets: [{ name: "Conference" }] };
+  const saved = storage([[oldKey, JSON.stringify(original)]]);
+  assert.deepEqual(readStoredJson(saved, newKey, [oldKey]), original);
+  assert.equal(saved.getItem(oldKey), null);
+  assert.deepEqual(JSON.parse(saved.getItem(newKey)), original);
+  saved.setItem(oldKey, JSON.stringify({ volume: 1 }));
+  assert.deepEqual(readStoredJson(saved, newKey, [oldKey]), original);
+});
+
+test("a failed storage migration keeps the original data available", () => {
+  const saved = storage([["old", '{"volume":0.5}']]);
+  saved.setItem = () => { throw new Error("Quota"); };
+  assert.deepEqual(readStoredJson(saved, "new", ["old"]), { volume: 0.5 });
+  assert.equal(saved.getItem("old"), '{"volume":0.5}');
+  const denied = { getItem() { throw new Error("Blocked"); } };
+  assert.equal(readStoredJson(denied, "new", ["old"]), null);
+});
+
+test("explicit relay, GitHub Pages and downloaded files need no service probe", async () => {
+  const forbidden = async () => { throw new Error("Should not fetch"); };
+  assert.equal(await detectTransport({ ...options(forbidden), baseUrl: "https://relay.example", requested: "peer" }), "relay");
+  assert.equal(await detectTransport({ ...options(forbidden), requested: "relay" }), "relay");
+  assert.equal(await detectTransport({ ...options(forbidden), hostname: "person.github.io" }), "peer");
+  assert.equal(await detectTransport({ ...options(forbidden), protocol: "file:" }), "peer");
+});
+
+test("only a confirmed relay or static-host response determines automatic transport", async () => {
+  const relay = async (url) => {
+    assert.equal(String(url), "https://timer.example/conference/api/health");
+    return Response.json({ ok: true, serverSentAt: 1000 });
+  };
+  assert.equal(await detectTransport(options(relay)), "relay");
+  assert.equal(await detectTransport(options(async () => new Response("Not found", { status: 404 }))), "peer");
+  assert.equal(await detectTransport(options(async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }))), "peer");
+  await assert.rejects(detectTransport(options(async () => Response.json({ unexpected: true }))), /try again/);
+});
+
+test("temporary service errors do not silently select peer mode and retry can recover", async () => {
+  let count = 0;
+  const fetchImpl = async () => ++count === 1
+    ? new Response("Temporarily unavailable", { status: 503 })
+    : Response.json({ ok: true, serverSentAt: 1000 });
+  await assert.rejects(detectTransport(options(fetchImpl)), /try again/);
+  assert.equal(await detectTransport(options(fetchImpl)), "relay");
+  await assert.rejects(detectTransport(options(async () => { throw new TypeError("Offline"); })), /try again/);
+});
+
+test("a service probe times out even when fetch ignores cancellation", async () => {
+  let signal;
+  const fetchImpl = async (_, init) => {
+    signal = init.signal;
+    return new Promise(() => {});
+  };
+  await assert.rejects(detectTransport({ ...options(fetchImpl), timeoutMs: 5 }), /try again/);
+  assert.equal(signal.aborted, true);
+});

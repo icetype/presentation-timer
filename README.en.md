@@ -1,0 +1,205 @@
+# Presentation Timer
+
+[日本語](README.md) · **English**
+
+A conference presentation timer for laptops and tablets. It shows a large countdown, a clear phase label, and one-, two-, and three-bell cues. Use one device, or connect a timekeeper to a read-only lectern display with a **six-digit numeric code**.
+
+Open **Help** in the app for the operating guide in English or Japanese. Help opens inside the app without pausing or resetting the timer. It is also available from Settings and Connect; the latter opens the connection instructions directly. The guide files are included as `dist/guide.html` and `dist/guide.ja.html`.
+
+## Quick start
+
+1. Choose one of the three presets in the top toolbar.
+2. To change it, open **Settings**. Enter each bell milestone in the separate **min** and **sec** fields, then press **Save**.
+3. Press **Ring bell** to check the sound, then **Start**.
+4. Choose **Display** for a large speaker-facing view. Tap the **Full screen** icon to fill the screen where supported; the icon remains available in display mode.
+
+**All three bell times are elapsed times from the start.** For example:
+
+| Setting | Input | Meaning |
+| --- | --- | --- |
+| Warning | 08:00 | Warn the speaker eight minutes after starting |
+| Talk ends | 10:00 | Finish the presentation after ten minutes |
+| Q&A ends | 15:00 | Finish the session after fifteen minutes: ten minutes of presentation plus five minutes of Q&A |
+
+The timer begins by counting down from the presentation duration. When the presentation ends, it automatically starts counting down the Q&A duration.
+
+| Phase | Clock | Automatic bell at the milestone |
+| --- | --- | --- |
+| Presentation, before the warning | White countdown to the end of the talk | — |
+| Presentation, after the warning | Yellow countdown to the end of the talk | 1 strike at the warning |
+| Q&A | Orange countdown to the end of Q&A | 2 strikes when Q&A begins |
+| Overtime | Red count-up without a + sign: `00:00`, `00:01`, `00:02`… | 3 strikes when Q&A ends |
+
+The phase label remains visible as **PRESENTATION**, **Q&A**, or **OVERTIME**. The interface uses Arial/Helvetica sans-serif type with tabular, lining digits; it does not download custom fonts.
+
+**Pause** freezes the timer; **Resume** continues from the same point. **Reset** returns to the beginning and rearms automatic bells, with a confirmation before an active timer is reset. Once timing has started, reset before editing times or switching presets.
+
+### Bells
+
+Each press of **Ring bell** produces **one strike**. Tap repeatedly for multiple strikes. Manual bells work while stopped, running, or paused, and do not change the timer or its automatic cues.
+
+In Settings, **Auto bells** controls scheduled bells. The volume slider applies to both automatic and manual bells. A joined lectern display stays silent; only the timekeeper rings bells.
+
+### Presets and saved settings
+
+| Preset | Warning | Talk ends | Q&A ends | Presentation + Q&A |
+| --- | --- | --- | --- | --- |
+| Short talk | 08:00 | 10:00 | 15:00 | 10 + 5 minutes |
+| Standard talk | 13:00 | 15:00 | 20:00 | 15 + 5 minutes |
+| Long talk | 25:00 | 30:00 | 40:00 | 30 + 10 minutes |
+
+All three preset names and times can be changed. Milestones must increase in order and fall between `00:01` and `999:59`. Saved presets and sound preferences are local to the browser. Connected displays receive the active preset and timer state.
+
+### Keyboard shortcuts
+
+| Key | Timekeeper or standalone timer |
+| --- | --- |
+| Space | Start, pause, or resume |
+| R | Request reset |
+| B | Ring one manual bell |
+| F | Toggle full screen |
+| S | Toggle display view |
+| 1 / 2 / 3 | Choose a preset while reset |
+
+Shortcuts are disabled while typing or while a dialog is open. A joined display cannot control the timer or ring bells. Its full-screen control remains available; its connection control lets you leave the display.
+
+## Connect a lectern display
+
+For the initial setup, connect the devices before starting the talk. **An additional lectern display can join a running session without resetting the timekeeper.** If the device you are connecting has already run its own standalone timer, reset that device's timer before creating or joining a session.
+
+1. Open the same app on both devices.
+2. On the timekeeper, choose **Connect → Create session**.
+3. On the lectern, choose **Connect**, enter the six digits, and press **Join**. A code displayed as `042 718` is entered as `042718`, preserving the leading zero. You can also open the copied display link.
+4. The lectern enters a large, read-only display. Start, pause, reset, and select presets on the timekeeper.
+
+Keep the timekeeper tab open and both devices awake. **Bells play only on the timekeeper**, including manual bells. A display link provides viewing, not control.
+
+Leave **Connect → Server** empty for normal use; the Server URL field shows **Automatic**. The app selects the connection method:
+
+| How the app is served | Connection method | Requirements |
+| --- | --- | --- |
+| Hosted app with its built-in relay | Included relay | Both devices can reach that website |
+| Local server started with `npm start` | Local relay | Devices can reach the server over the LAN; internet is unnecessary |
+| GitHub Pages or another static host | PeerJS 1.5.5 and public PeerServer Cloud | Internet and network rules that permit the connection |
+
+**GitHub Pages peer mode is implemented, but successful end-to-end operation has not yet been verified in the available browser test environment.** The relay path has been tested. See [Verification and limits](#verification-and-limits) before choosing a setup for a meeting.
+
+### Code collisions and reconnection
+
+If creation selects a code already in use, the app tries another code. After eight unsuccessful attempts, creation fails; it never joins the existing session.
+
+After the first connection, the display remembers an **immutable 128-bit session identifier** in addition to the six-digit code. If reconnection or reloading finds a different session, the app shows **SESSION CHANGED** and stops synchronization without displaying that other session's timing. Reset and preset changes keep the same identifier.
+
+**A display link from Copy link in this version includes this identifier.** If a code is reused after a session ends, an old link will not synchronize with or display the timing of its replacement. However, entering a different valid six-digit code on a first join displays that other timer. Use the copied link when practical and check both screens before starting. The lectern remains read-only. The identifier prevents accidental reassignment; it is not a secret password or authentication of the person hosting the timer.
+
+**Updating from v1.3.0 or another version that did not save session identifiers:** between talks, reload the app on both devices, create a new session, and reconnect. Old connection details cannot be restored. Do not update during a presentation.
+
+### Connection behavior
+
+Displays calculate elapsed time locally between updates. Control changes still take time to travel, so synchronization is not frame-perfect. If disconnected, a display can continue its last confirmed timing state but cannot reflect a new pause or reset until it reconnects.
+
+Sessions expire **24 hours after creation** in both connection modes. Pausing, resetting, or reloading does not extend that deadline. **Reset** keeps the same connection code and prepares the timer for the next speaker. **End session**, followed by confirmation, ends sharing for everyone. **Leave** on a lectern disconnects only that display.
+
+Refreshing attempts to restore the current session from that tab's session storage; closing a tab can discard its control information or interrupt peer connections. If restoration fails, create a new session and join with its new code.
+
+A private ChatGPT Sites deployment requires the owner's ChatGPT sign-in on both devices. A connection code does not bypass site access. A GitHub Pages deployment does not require that ChatGPT sign-in.
+
+## Run locally or offline
+
+### One device
+
+Open `dist/index.html` in a modern browser. The downloaded standalone timer and synthesized bell sounds work without internet.
+
+A basic static server is another option:
+
+```sh
+python3 -m http.server 8000 --directory dist
+```
+
+Open <http://localhost:8000>. This command serves the frontend only; it does not start a local sync relay.
+
+### Two devices on a local network
+
+Install **Node.js 22.13 or later**. From the project directory, run:
+
+```sh
+npm start
+```
+
+No `npm install` is needed for this runtime. Open the printed **LAN address**, such as `http://192.168.1.20:8787`, on both devices, then create and join a session. Use the LAN address on the timekeeper too, so a copied display link points to an address the other device can reach. Leave Server URL empty.
+
+The devices must be able to communicate over the Wi-Fi or wired network. Guest networks that isolate devices can prevent this. Keep the server running: its in-memory sessions disappear when it stops. Screen wake lock may be unavailable on an HTTP LAN address.
+
+## Publish with GitHub Pages
+
+1. Create a GitHub repository and upload the project, including `.github/`. If using the ZIP, extract it and place the **contents of the `presentation-timer` folder** at the repository root, including the hidden `.github/` directory. Use `main` as the branch name. If using another branch, update both the push trigger and deployment condition in `.github/workflows/pages.yml`.
+2. Open **Settings → Pages**. Under **Build and deployment → Source**, select **GitHub Actions**.
+3. Open **Actions → Deploy Presentation Timer to Pages → Run workflow**, or push a new commit to `main`.
+4. After the workflow succeeds, open the deployment URL shown by GitHub.
+
+The workflow runs the tests and publishes the static frontend from `dist/`. No frontend build or package installation is required. Relative asset paths support a repository URL or a custom domain. These files provide a ready-to-use workflow; they do not themselves create or publish a repository.
+
+### What “GitHub Pages hosting” includes
+
+The frontend, bundled PeerJS client, and help pages can all be served by GitHub Pages. Peer connection setup needs no additional service account or user-managed backend.
+
+However, the peer route still uses **external public signaling and STUN/TURN services**. PeerServer Cloud helps the browsers find each other. Data travels directly when possible and may pass through a TURN relay when necessary. Public-service outages or restricted venue networks can prevent a connection. This is not a system running exclusively on GitHub's servers.
+
+Official references: [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages), [publishing-source settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site), [PeerServer Cloud](https://peerjs.com/server/cloud), [PeerJS FAQ](https://peerjs.com/client/faq), and [WebRTC TURN](https://webrtc.org/getting-started/turn-server).
+
+<details>
+<summary>Optional: use your own Cloudflare relay</summary>
+
+The Worker can host both the app and its relay. Its D1 store preserves sessions across Worker restarts until expiration.
+
+```sh
+npm install
+npx wrangler login
+npx wrangler d1 create presentation-timer
+```
+
+Copy `wrangler.example.jsonc` to `wrangler.jsonc` and replace the database-ID placeholder. Keep the binding named `DB` and `migrations_dir` set to `drizzle`.
+
+```sh
+npm run build
+npx wrangler d1 migrations apply DB --remote
+npx wrangler deploy
+```
+
+Open the resulting HTTPS URL on both devices with Server URL empty. To use this relay from a separate GitHub Pages frontend, set its `ALLOWED_ORIGINS` to the frontend's exact origin, such as `https://YOUR-NAME.github.io` without the repository path. Enter the relay's HTTPS origin under **Connect → Server** on both devices. Multiple allowed origins may be comma-separated.
+
+See Cloudflare's [D1 setup guide](https://developers.cloudflare.com/d1/get-started/) and [migration documentation](https://developers.cloudflare.com/d1/reference/migrations/).
+
+</details>
+
+## Verification and limits
+
+Automated tests and browser checks cover the following:
+
+| Area | Verification record |
+| --- | --- |
+| Automated tests | **102 passed**, covering timing, bell control, saved-settings migration, connection-method detection, relay and peer synchronization logic, and rejection of reused codes that identify a different session |
+| Bilingual help | Checked names, narrow layouts, language switching, topic links, FAQs, Settings/Connect entry points, and continued timing while help is open |
+| Relay connection | Two-screen checks covered Start, Pause/Resume, Reset, preset changes, joining during a session, Leave and rejoin, and End session. Phase changes, overtime count-up, and numeric code entry were also checked |
+| Responsive layout | Checked at 1280×720, 1024×768, 768×1024, 390×844, and 1024×500. Three-digit minute values and the PAUSED indicator fit within the display |
+| GitHub Pages / PeerJS route | A room registered with PeerServer Cloud and signaling completed with a second browser tab, but the WebRTC data channel could not be established in that environment; **end-to-end peer operation remains unverified** |
+
+Layout checks used browser viewport sizes; physical iPad and Android hardware were not tested.
+
+Before a talk, check the bell through the actual speakers and test the connection on the devices and network you will use. Keep the timer visible and devices awake. Background tabs may be throttled, and sleeping devices cannot reliably send updates or ring bells. Wake lock is requested where supported, but is not guaranteed. See [browser background-tab behavior](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API#policies_in_place_to_aid_background_page_performance).
+
+## Development
+
+The top-level files in `dist/` are editable frontend source. `timer-core.js` handles timing, `bell-audio.js` synthesizes sound, and the synchronization modules handle relay and peer connections. PeerJS is pinned to **1.5.5**; retain the included third-party license when redistributing it. See the [PeerJS API](https://peerjs.com/client/api/peer) and [release history](https://github.com/peers/peerjs/releases).
+
+`server/local.mjs` serves the app and local relay. `server/relay.mjs` implements session operations and memory/D1 stores. `worker/index.mjs` is the hosted entry point.
+
+Run `npm test` for the JavaScript and ES module tests; runtime and tests need no package installation. `npm run build` embeds the frontend and relay into `dist/server/index.js`. When a Sites hosting manifest is present, `npm run validate:artifact` checks that Sites artifact. Direct Wrangler deployment does not require a Sites configuration.
+
+For schema changes, run `npm ci`, edit `db/schema.ts`, then run `npm run db:generate`. Commit generated SQL and metadata; do not edit applied migrations.
+
+The app contains no analytics, third-party fonts, or external audio requests. Connected operation exchanges timing and connection information with the selected relay or PeerJS/WebRTC services. Local preferences use browser storage.
+
+## License
+
+[MIT](LICENSE). Copyright © 2026 icetype. Third-party components retain their included licenses.

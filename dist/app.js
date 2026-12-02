@@ -1,0 +1,831 @@
+(function () {
+  "use strict";
+
+  const { DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, Timer } = window.PresentationTimerCore;
+  const { readStoredJson, detectTransport } = window.PresentationTimerBrowser;
+  const STORAGE_KEY = "presentation-timer.settings.v1";
+  const $ = (id) => document.getElementById(id);
+  let storageAvailable = true;
+  const defaults = () => DEFAULT_PRESETS.map((preset) => ({ ...preset }));
+
+  function readPreferences() {
+    let saved = null;
+    // Preserve existing browser preferences through the product rename.
+    try { saved = readStoredJson(localStorage, STORAGE_KEY, ["stage-timer.settings.v1"]); }
+    catch (_) { storageAvailable = false; }
+    const presets = defaults();
+    if (saved && Array.isArray(saved.presets) && saved.presets.length === 3) {
+      saved.presets.forEach((preset, index) => {
+        if (validatePreset(preset).valid) presets[index] = { ...preset, id: DEFAULT_PRESETS[index].id, name: preset.name.trim() };
+      });
+    }
+    return {
+      presets,
+      selectedIndex: Number.isInteger(saved?.selectedIndex) && saved.selectedIndex >= 0 && saved.selectedIndex < 3 ? saved.selectedIndex : 1,
+      autoBells: typeof saved?.autoBells === "boolean" ? saved.autoBells : true,
+      volume: typeof saved?.volume === "number" && Number.isFinite(saved.volume) ? Math.max(0, Math.min(1, saved.volume)) : 0.65,
+    };
+  }
+
+  const preferences = readPreferences();
+  const timer = new Timer(preferences.presets[preferences.selectedIndex]);
+  const bell = new window.PresentationTimerBell({ volume: preferences.volume });
+  const fields = { name: $("preset-name"), warning: $("warning-input"), talkEnd: $("talk-input"), sessionEnd: $("qa-input") };
+  const secondFields = { warning: $("warning-seconds"), talkEnd: $("talk-seconds"), sessionEnd: $("qa-seconds") };
+  const tabs = [...document.querySelectorAll(".preset-tab")];
+  let lastPhase = "presentation";
+  let lastLocked = null;
+  let toastTimeout;
+  let bellFlashTimeout;
+  let audioWarningShown = false;
+  let audioEpoch = 0;
+  let wakeLock = null;
+  let wakePending = false;
+  let fitFrame = null;
+  let layoutSignature = "";
+  const ACTIVE_SESSION_KEY = "presentation-timer.active-session.v1";
+  const TERMINAL_SYNC_STATUSES = new Set(["expired", "unauthorized", "unavailable", "replaced"]);
+  let syncClient = null;
+  let syncIntent = null;
+  let syncOperation = false;
+  let syncCueRun = null;
+  let syncCueCount = 0;
+  let remotePresetSignature = "";
+  let viewerDisplayReady = false;
+  let syncTransport = "relay";
+  let detectedTransport = null;
+  let lastSyncRender = "";
+  let lastSessionSnapshot = "";
+  let lastPaintSignature = "";
+
+  const sharedView = () => syncClient?.code ? syncClient.getView() : null;
+  const isViewer = () => Boolean(syncClient && syncIntent === "viewer");
+  const isRunning = () => {
+    const view = sharedView();
+    return view ? view.running && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus) : timer.running;
+  };
+
+  function currentState() {
+    const view = sharedView();
+    if (!view?.state) return timer.tick();
+    const state = view.state;
+    const ended = TERMINAL_SYNC_STATUSES.has(view.connectionStatus);
+    const passed = [state.preset.warning, state.preset.talkEnd, state.preset.sessionEnd].filter((time) => view.elapsedMs >= time * 1000).length;
+    if (syncCueRun !== state.runId) {
+      syncCueRun = state.runId;
+      syncCueCount = state.status === "ready" ? 0 : passed;
+    }
+    const bellNumber = passed > syncCueCount && view.running && !isViewer() && !ended ? passed : null;
+    syncCueCount = Math.max(syncCueCount, passed);
+    return { elapsedMs: view.elapsedMs, running: view.running && !ended, ...getPhase(view.elapsedMs, state.preset), bell: bellNumber };
+  }
+
+  function controlBlocked(view = sharedView()) {
+    return isViewer() || syncOperation || Boolean(view && (view.pending || !view.connected || !view.state));
+  }
+
+  function prettyCode(code) { return /^\d{6}$/.test(code || "") ? `${code.slice(0, 3)} ${code.slice(3)}` : code || ""; }
+
+  function sessionStatus(view) {
+    if (view?.pending) return "Connecting…";
+    if (view?.connectionStatus === "connected") return "Connected";
+    if (view?.connectionStatus === "expired") return "Session ended";
+    if (view?.connectionStatus === "replaced") return "Session changed";
+    if (view?.connectionStatus === "unauthorized") return "Access unavailable";
+    if (view?.connectionStatus === "unavailable") return "Connection unavailable";
+    if (!view?.state) return "Connecting…";
+    return "Reconnecting…";
+  }
+
+  function displayLink(view = sharedView()) {
+    if (!window.PresentationTimerSync.isValidSessionId(view?.state?.sessionId)) return "";
+    const url = new URL(window.location.href);
+    url.search = "";
+    url.hash = "";
+    url.searchParams.set("room", syncClient.code);
+    url.searchParams.set("session", view.state.sessionId);
+    url.searchParams.set("transport", syncTransport);
+    if (syncClient.baseUrl) url.searchParams.set("server", syncClient.baseUrl);
+    return url.href;
+  }
+
+  function renderSync(view = sharedView()) {
+    const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation,
+      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, isViewer()]);
+    if (signature === lastSyncRender) return;
+    lastSyncRender = signature;
+    const active = Boolean(view);
+    const terminal = TERMINAL_SYNC_STATUSES.has(view?.connectionStatus);
+    $("sync-setup").hidden = active;
+    $("sync-connected").hidden = !active;
+    $("sync-overlay-status").hidden = !active || !view.state || terminal || view.connectionStatus === "connected";
+    document.body.classList.toggle("shared-viewer", isViewer());
+    text($("sync-button-label"), active ? prettyCode(syncClient.code) : "Connect");
+    text($("exit-speaker-label"), isViewer() ? "Connection" : "Exit display");
+    $("sync-button").dataset.connected = String(Boolean(view?.connected));
+    $("sync-button").classList.toggle("reconnecting", Boolean(active && view.connectionStatus !== "connected"));
+    $("sync-button").setAttribute("aria-label", active ? `Connection ${prettyCode(syncClient.code)}` : "Connect displays");
+    $("create-session-button").disabled = syncOperation;
+    $("join-session-button").disabled = syncOperation;
+    text($("create-session-button"), syncOperation && syncIntent === "host" ? "Connecting…" : "Create session");
+    if (!active) return;
+    const status = sessionStatus(view);
+    text($("connected-code"), prettyCode(syncClient.code));
+    text($("connected-role-caption"), isViewer() ? "LECTERN" : "TIMEKEEPER");
+    text($("connected-state"), status);
+    text($("sync-overlay-status"), status);
+    $("host-share-panel").hidden = isViewer() || !view.state || terminal;
+    text($("leave-session-button"), isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
+    $("confirm-end-session").disabled = view.pending || syncOperation;
+    $("display-link-input").value = displayLink(view);
+  }
+
+  function rememberSession() {
+    if (!syncClient?.code) return;
+    const credentials = syncClient.exportCredentials();
+    if (syncIntent === "host" && !credentials.hostToken) return;
+    const snapshot = JSON.stringify({ ...credentials, role: syncIntent, transport: syncTransport });
+    if (snapshot === lastSessionSnapshot) return;
+    try { sessionStorage.setItem(ACTIVE_SESSION_KEY, snapshot); lastSessionSnapshot = snapshot; }
+    catch (_) { /* Joining remains usable without persistent browser storage. */ }
+  }
+
+  function onSessionChange(view) {
+    if (view.state) {
+      const signature = JSON.stringify(view.state.preset);
+      if (signature !== remotePresetSignature) {
+        remotePresetSignature = signature;
+        const index = preferences.presets.findIndex((preset) => preset.id === view.state.preset.id);
+        if (index >= 0) preferences.selectedIndex = index;
+        preferences.presets[preferences.selectedIndex] = { ...view.state.preset };
+        timer.reset().setPreset(view.state.preset);
+        populateForm();
+        if (!isViewer()) savePreferences();
+      }
+      rememberSession();
+      // Preserve the exact session in viewer URLs as well as tab storage.
+      // Reloading an old six-digit code must never select a new session.
+      if (isViewer() && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+        const link = displayLink(view);
+        if (link && link !== window.location.href) window.history.replaceState(null, "", link);
+      } else if (syncIntent === "host" && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+        // A host created from an outdated display link must reload as a host.
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("room") || url.searchParams.has("session")) {
+          for (const key of ["room", "session", "server", "transport"]) url.searchParams.delete(key);
+          window.history.replaceState(null, "", url);
+        }
+      }
+      // A first join can fail briefly and recover through polling. Enter the
+      // display when valid state actually arrives, including after that retry.
+      if (isViewer() && !viewerDisplayReady) {
+        viewerDisplayReady = true;
+        stopBells();
+        text($("sync-error"), "");
+        $("sync-dialog").close();
+        setSpeakerView(true);
+      }
+    }
+    if (TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) stopBells();
+    if (isRunning()) requestWakeLock(); else releaseWakeLock();
+    paint(currentState());
+  }
+
+  function openSyncDialog() {
+    renderSync();
+    if (!$("sync-dialog").open) $("sync-dialog").showModal();
+  }
+
+  async function selectTransport(baseUrl, requested) {
+    if (baseUrl || requested === "relay") return "relay";
+    if (requested === "peer") return "peer";
+    if (detectedTransport) return detectedTransport;
+    detectedTransport = await detectTransport({
+      baseUrl, requested, protocol: window.location.protocol, hostname: window.location.hostname,
+      href: window.location.href, fetchImpl: window.fetch.bind(window),
+    });
+    return detectedTransport;
+  }
+
+  function makeSyncClient(baseUrl, role, transport) {
+    syncClient?.leave();
+    syncIntent = role;
+    syncTransport = transport;
+    syncCueRun = null;
+    syncCueCount = 0;
+    remotePresetSignature = "";
+    viewerDisplayReady = false;
+    const Client = transport === "peer" ? window.PresentationTimerPeer?.SessionClient : window.PresentationTimerSync.SessionClient;
+    if (!Client) throw new Error("Connection service unavailable. Reload this page.");
+    syncClient = new Client({ baseUrl, onChange: onSessionChange });
+    if (role === "viewer") setSpeakerView(true);
+  }
+
+  async function connectSession(role, code, restored = null, requestedTransport = null, sessionId = undefined) {
+    if (syncOperation) return;
+    text($("sync-error"), "");
+    if (!restored && (timer.running || timer.getElapsedMs() > 0)) {
+      text($("sync-error"), "Reset the timer before connecting.");
+      return;
+    }
+    if (!restored && role === "host" && !(await applyDraft(false))) return;
+    syncOperation = true;
+    syncIntent = role;
+    try {
+      const baseUrl = restored?.baseUrl ?? $("sync-server-input").value.trim();
+      renderSync();
+      const transport = await selectTransport(baseUrl, restored?.transport || requestedTransport || new URL(window.location.href).searchParams.get("transport"));
+      makeSyncClient(baseUrl, role, transport);
+      renderSync();
+      if (restored) await syncClient.restore(restored);
+      else if (role === "host") await syncClient.create(preferences.presets[preferences.selectedIndex]);
+      else await syncClient.join(code, { sessionId });
+      rememberSession();
+    } catch (error) {
+      text($("sync-error"), error.message || "Could not connect. Please try again.");
+      if (!syncClient?.code) { syncClient?.leave(); syncClient = null; syncIntent = null; setSpeakerView(false); }
+      openSyncDialog();
+    } finally {
+      syncOperation = false;
+      renderSync();
+      paint(currentState());
+    }
+  }
+
+  function leaveSession() {
+    const old = syncClient;
+    syncClient = null;
+    syncIntent = null;
+    old?.leave();
+    syncCueRun = null;
+    remotePresetSignature = "";
+    viewerDisplayReady = false;
+    stopBells();
+    timer.reset().setPreset(preferences.presets[preferences.selectedIndex]);
+    try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
+    lastSessionSnapshot = "";
+    const url = new URL(window.location.href);
+    url.searchParams.delete("room");
+    url.searchParams.delete("session");
+    url.searchParams.delete("server");
+    url.searchParams.delete("transport");
+    window.history.replaceState(null, "", url);
+    $("end-session-confirm").hidden = true;
+    $("sync-dialog").close();
+    text($("sync-error"), "");
+    setSpeakerView(false);
+    populateForm();
+    renderSync();
+    paint(currentState());
+  }
+
+  async function bootstrapSession() {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("room");
+    if (code) {
+      $("sync-server-input").value = url.searchParams.get("server") || "";
+      const sessionId = url.searchParams.get("session");
+      if (!window.PresentationTimerSync.isValidSessionId(sessionId)) {
+        text($("sync-error"), "This display link is incomplete or from an older version. Ask the timekeeper for a new link, or enter the current six-digit code.");
+        openSyncDialog();
+        return;
+      }
+      $("join-code-input").value = code;
+      await connectSession("viewer", code, null, url.searchParams.get("transport"), sessionId);
+      return;
+    }
+    let saved;
+    try { saved = readStoredJson(sessionStorage, ACTIVE_SESSION_KEY, ["stage-timer.active-session.v1"]); } catch (_) {}
+    if (saved?.code && typeof saved.baseUrl === "string") {
+      $("sync-server-input").value = saved.baseUrl;
+      await connectSession(saved.hostToken ? "host" : "viewer", saved.code, saved);
+    }
+  }
+
+  // Fit the actual text to the available display, including long times.
+  function fitDisplay() {
+    fitFrame = null;
+    const face = $("timer-face");
+    const width = face.clientWidth;
+    const height = face.clientHeight;
+    if (!width || !height) return;
+    const faceStyle = getComputedStyle(face);
+    const innerHeight = height - parseFloat(faceStyle.paddingTop) - parseFloat(faceStyle.paddingBottom);
+    const heading = $("phase-heading");
+    let stageSize = Math.max(20, Math.min(width * 0.085, innerHeight * 0.20, 150));
+    heading.style.fontSize = `${Math.floor(stageSize)}px`;
+    const headingWidth = heading.getBoundingClientRect().width;
+    if (headingWidth > width - 12) {
+      stageSize *= (width - 12) / headingWidth;
+      heading.style.fontSize = `${Math.floor(stageSize)}px`;
+    }
+    const display = $("countdown");
+    display.style.fontSize = "100px";
+    const referenceWidth = display.getBoundingClientRect().width;
+    const referenceHeight = display.getBoundingClientRect().height;
+    const displayStyle = getComputedStyle(display);
+    const margins = parseFloat(displayStyle.marginTop) + parseFloat(displayStyle.marginBottom);
+    const pauseHeight = $("pause-indicator").hidden ? 0 : $("pause-indicator").getBoundingClientRect().height + 12;
+    const availableHeight = innerHeight - heading.getBoundingClientRect().height - margins - pauseHeight - 8;
+    const size = Math.floor(Math.min((width - 8) / referenceWidth * 100, availableHeight / referenceHeight * 100));
+    display.style.fontSize = `${Math.max(32, size)}px`;
+  }
+
+  function scheduleDisplayFit() {
+    if (fitFrame === null) fitFrame = requestAnimationFrame(fitDisplay);
+  }
+
+  function text(element, value) {
+    if (element.textContent !== value) element.textContent = value;
+  }
+
+  function notify(message) {
+    clearTimeout(toastTimeout);
+    const dialog = [...document.querySelectorAll("dialog[open]")].at(-1);
+    (dialog || document.body).append($("toast"));
+    text($("toast"), message);
+    $("toast").hidden = false;
+    if (dialog) $("toast").scrollIntoView({ block: "nearest" });
+    toastTimeout = setTimeout(() => { $("toast").hidden = true; }, 3800);
+  }
+
+  function savePreferences() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+      storageAvailable = true;
+    } catch (_) {
+      storageAvailable = false;
+    }
+
+  }
+
+  function durationLabel(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+    return remainder ? `${minutes}m ${remainder}s` : `${minutes} min`;
+  }
+
+  function tabDuration(preset) {
+    const qa = preset.sessionEnd - preset.talkEnd;
+    return preset.talkEnd % 60 === 0 && qa % 60 === 0
+      ? `${preset.talkEnd / 60} + ${qa / 60} min`
+      : `${formatTime(preset.talkEnd)} + ${formatTime(qa)}`;
+  }
+
+  function inputSeconds(key) {
+    const minutes = fields[key].value.trim();
+    const seconds = secondFields[key].value.trim();
+    if (!/^\d{1,3}$/.test(minutes) || !/^\d{1,2}$/.test(seconds)) return null;
+    return parseTime(`${minutes}:${seconds.padStart(2, "0")}`);
+  }
+
+  function draft() {
+    return {
+      id: preferences.presets[preferences.selectedIndex].id,
+      name: fields.name.value.trim(),
+      warning: inputSeconds("warning"),
+      talkEnd: inputSeconds("talkEnd"),
+      sessionEnd: inputSeconds("sessionEnd"),
+    };
+  }
+
+  function isDirty() {
+    const current = preferences.presets[preferences.selectedIndex];
+    const edited = draft();
+    return Object.keys(fields).some((key) => current[key] !== edited[key]);
+  }
+
+  function showErrors(errors = {}) {
+    Object.entries(fields).forEach(([key, field]) => {
+      const error = errors[key] || "";
+      text($(`${key}-error`), error);
+      field.setAttribute("aria-invalid", error ? "true" : "false");
+      secondFields[key]?.setAttribute("aria-invalid", error ? "true" : "false");
+    });
+  }
+
+  function updateDraftSummary() {
+    $("save-preset-button").disabled = !isDirty();
+  }
+
+  function renderPresets() {
+    preferences.presets.forEach((preset, index) => {
+      const tab = tabs[index];
+      const selected = index === preferences.selectedIndex;
+      tab.classList.toggle("selected", selected);
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      tab.title = `${preset.name}: ${durationLabel(preset.talkEnd)} talk, ${durationLabel(preset.sessionEnd - preset.talkEnd)} Q&A`;
+      text(tab.querySelector(".preset-tab-name"), preset.name);
+      text(tab.querySelector(".preset-tab-duration"), tabDuration(preset));
+    });
+    $("preset-editor").setAttribute("aria-label", preferences.presets[preferences.selectedIndex].name);
+  }
+
+  function populateForm() {
+    const preset = preferences.presets[preferences.selectedIndex];
+    fields.name.value = preset.name;
+    Object.keys(secondFields).forEach((key) => {
+      fields[key].value = String(Math.floor(preset[key] / 60)).padStart(2, "0");
+      secondFields[key].value = String(preset[key] % 60).padStart(2, "0");
+    });
+    showErrors();
+    updateDraftSummary();
+    renderPresets();
+  }
+
+  async function applyDraft(showMessage = false) {
+    if (isViewer()) return false;
+    const edited = draft();
+    const validation = validatePreset(edited);
+    const errors = { ...validation.errors };
+    for (const key of ["warning", "talkEnd", "sessionEnd"]) {
+      if (edited[key] === null) errors[key] = "Enter valid minutes and seconds.";
+    }
+    showErrors(errors);
+    if (Object.keys(errors).length) {
+      const key = Object.keys(errors)[0];
+      const seconds = secondFields[key];
+      const minutesValid = /^\d{1,3}$/.test(fields[key].value.trim());
+      const secondsInvalid = seconds && (!/^\d{1,2}$/.test(seconds.value.trim()) || Number(seconds.value) > 59);
+      (minutesValid && secondsInvalid ? seconds : fields[key]).focus();
+      return false;
+    }
+    const shared = sharedView();
+    if (shared) {
+      if (controlBlocked()) { notify("Wait for the connection."); return false; }
+      const changed = Object.keys(fields).some((key) => shared.state.preset[key] !== edited[key]);
+      if (changed) {
+        try { await syncClient.command("set-preset", { preset: edited }); }
+        catch (error) { notify(error.message); return false; }
+      }
+    }
+    preferences.presets[preferences.selectedIndex] = edited;
+    timer.setPreset(edited);
+    savePreferences();
+    populateForm();
+    paint(currentState());
+    if (showMessage && !storageAvailable) notify("Settings cannot be saved in this browser.");
+    return true;
+  }
+
+  async function choosePreset(index) {
+    const state = sharedView();
+    if (controlBlocked() || isRunning() || (state ? state.elapsedMs : timer.getElapsedMs()) > 0) return;
+    if (index === preferences.selectedIndex) return;
+    if (isDirty() && !(await applyDraft(false))) return;
+    if (state) {
+      try { await syncClient.command("set-preset", { preset: preferences.presets[index] }); }
+      catch (error) { notify(error.message); return; }
+    }
+    preferences.selectedIndex = index;
+    timer.setPreset(preferences.presets[index]);
+    savePreferences();
+    populateForm();
+    paint(currentState());
+  }
+
+  function soundBells(count = 1, automatic = false) {
+    if (isViewer()) return;
+    const epoch = audioEpoch;
+    clearTimeout(bellFlashTimeout);
+    $("bell-button").classList.add("ringing");
+    bellFlashTimeout = setTimeout(() => $("bell-button").classList.remove("ringing"), 330 + (count - 1) * 800);
+    bell.ring(count, { automatic }).then((played) => {
+      if (!played && epoch === audioEpoch && !audioWarningShown) {
+        audioWarningShown = true;
+        notify("Sound is unavailable. Check your browser’s audio settings.");
+      }
+    });
+  }
+
+  function stopBells() {
+    audioEpoch += 1;
+    bell.stop();
+    clearTimeout(bellFlashTimeout);
+    $("bell-button").classList.remove("ringing");
+  }
+
+  async function requestWakeLock() {
+    if (!("wakeLock" in navigator) || !isRunning() || document.visibilityState !== "visible" || wakeLock || wakePending) return;
+    wakePending = true;
+    try {
+      const lock = await navigator.wakeLock.request("screen");
+      if (!isRunning() || document.visibilityState !== "visible") {
+        await lock.release();
+      } else {
+        wakeLock = lock;
+        lock.addEventListener("release", () => {
+          if (wakeLock === lock) wakeLock = null;
+        });
+      }
+    } catch (_) { /* Wake lock is an enhancement; the timer remains usable. */ }
+    finally { wakePending = false; }
+  }
+
+  function releaseWakeLock() {
+    const lock = wakeLock;
+    wakeLock = null;
+    if (lock) lock.release().catch(() => {});
+  }
+
+  function paint(state) {
+    const shared = sharedView();
+    const activeTime = state.running || state.elapsedMs > 0;
+    const blocked = controlBlocked(shared);
+    const locked = activeTime || blocked;
+    const runState = state.running ? "running" : activeTime ? "paused" : "ready";
+    if (state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
+    renderSync(shared);
+    const paintSignature = JSON.stringify([state.phase, state.displaySeconds, runState, blocked,
+      shared?.pending, shared?.connectionStatus, Boolean(shared?.state), isViewer()]);
+    if (paintSignature === lastPaintSignature) return;
+    lastPaintSignature = paintSignature;
+    document.body.dataset.phase = state.phase;
+    document.body.dataset.state = runState;
+    text($("time-digits"), formatTime(state.displaySeconds));
+    $("countdown").setAttribute("aria-label", `${formatTime(state.displaySeconds)} ${state.phase === "overtime" ? "over time" : "remaining"}`);
+    text($("phase-heading"), state.label);
+    $("pause-indicator").hidden = !(activeTime && !state.running);
+    text($("start-label"), shared?.pending ? "Syncing…" : state.running ? "Pause" : activeTime ? "Resume" : "Start");
+    $("start-icon").querySelector("use").setAttribute("href", state.running ? "#i-pause" : "#i-play");
+    $("start-button").setAttribute("aria-label", state.running ? "Pause timer" : activeTime ? "Resume timer" : "Start timer");
+    $("start-button").disabled = blocked;
+    $("reset-button").disabled = !activeTime || blocked;
+    $("bell-button").disabled = isViewer();
+    if (locked !== lastLocked) {
+      $("preset-editor").disabled = locked;
+      tabs.forEach((tab) => { tab.disabled = locked; });
+      lastLocked = locked;
+    }
+    if (state.phase !== lastPhase) {
+      text($("phase-announcement"), state.phase === "warning" ? "Warning." : state.phase === "qa" ? "Q and A." : state.phase === "overtime" ? "Overtime." : "Presentation.");
+      lastPhase = state.phase;
+    }
+    if (shared && TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)) {
+      const message = shared.connectionStatus === "expired" ? "SESSION ENDED"
+        : shared.connectionStatus === "replaced" ? "SESSION CHANGED" : "DISCONNECTED";
+      text($("phase-heading"), message);
+      text($("time-digits"), "--:--");
+      $("countdown").setAttribute("aria-label", message.toLowerCase());
+      text($("phase-announcement"), `${message.toLowerCase()}.`);
+      $("pause-indicator").hidden = true;
+    } else if (shared && !shared.state) {
+      text($("phase-heading"), "CONNECTING");
+      text($("time-digits"), "--:--");
+      $("countdown").setAttribute("aria-label", "Connecting");
+      $("pause-indicator").hidden = true;
+    }
+    const signature = `${$("phase-heading").textContent}:${formatTime(state.displaySeconds).length}:${runState}:${shared?.connectionStatus || "local"}`;
+    if (signature !== layoutSignature) {
+      layoutSignature = signature;
+      scheduleDisplayFit();
+    }
+  }
+
+  async function toggleTimer() {
+    if (controlBlocked()) return;
+    bell.unlock();
+    const shared = sharedView();
+    if (shared) {
+      if (shared.elapsedMs === 0 && !(await applyDraft(false))) return;
+      try {
+        await syncClient.command(shared.running ? "pause" : "start");
+        if (shared.running) stopBells();
+        if (isRunning()) requestWakeLock(); else releaseWakeLock();
+      } catch (error) { notify(error.message); }
+      paint(currentState());
+      return;
+    }
+    if (timer.running) {
+      timer.pause();
+      stopBells();
+      releaseWakeLock();
+      paint(currentState());
+    } else {
+      if (timer.getElapsedMs() === 0 && !(await applyDraft(false))) return;
+      // Start audio in the original user gesture, before any asynchronous work.
+      bell.unlock();
+      timer.start();
+      paint(currentState());
+      requestWakeLock();
+    }
+  }
+
+  async function resetTimer() {
+    if (controlBlocked()) return;
+    if (sharedView()) {
+      try { await syncClient.command("reset"); }
+      catch (error) { notify(error.message); return; }
+    }
+    timer.reset();
+    stopBells();
+    releaseWakeLock();
+    paint(currentState());
+    (document.body.classList.contains("speaker-mode") ? $("timer-panel") : $("start-button")).focus({ preventScroll: true });
+  }
+
+  function requestReset() {
+    if (controlBlocked()) return;
+    const view = sharedView();
+    if (!isRunning() && (view ? view.elapsedMs : timer.getElapsedMs()) === 0) return;
+    if (!$("reset-dialog").open) {
+      $("reset-dialog").returnValue = "";
+      $("reset-dialog").showModal();
+    }
+  }
+
+  function setSpeakerView(enabled) {
+    if (!enabled && isViewer()) { openSyncDialog(); return; }
+    document.body.classList.toggle("speaker-mode", enabled);
+
+    $("speaker-button").setAttribute("aria-pressed", String(enabled));
+    (enabled ? $("timer-panel") : $("speaker-button")).focus({ preventScroll: true });
+    scheduleDisplayFit();
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+      else throw new Error("Fullscreen is not supported");
+    } catch (_) {
+      notify("Full screen is unavailable in this browser.");
+    }
+  }
+
+  $("settings-button").addEventListener("click", () => $("settings-dialog").showModal());
+  $("close-settings").addEventListener("click", () => $("settings-dialog").close());
+  $("settings-dialog").addEventListener("close", populateForm);
+  document.querySelectorAll("dialog").forEach((dialog) => {
+    dialog.addEventListener("close", () => {
+      if (dialog.contains($("toast"))) {
+        const visibleDialog = [...document.querySelectorAll("dialog[open]")].at(-1);
+        (visibleDialog || document.body).append($("toast"));
+      }
+    });
+  });
+  document.querySelectorAll("[data-help]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const frame = $("help-frame");
+      const section = button.dataset.help;
+      if (!frame.getAttribute("src")) frame.src = `./guide.html${section ? `#${section}` : ""}`;
+      else if (section) {
+        try { frame.contentWindow.location.hash = section; }
+        catch (_) { frame.src = `./guide.html#${section}`; }
+      }
+      $("help-dialog").showModal();
+    });
+  });
+  $("close-help").addEventListener("click", () => $("help-dialog").close());
+  window.addEventListener("message", (event) => {
+    if (event.source === $("help-frame").contentWindow && event.data?.type === "presentation-timer:close-help" && $("help-dialog").open) $("help-dialog").close();
+  });
+  $("preset-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (await applyDraft(true)) $("settings-dialog").close();
+  });
+  Object.entries(fields).forEach(([key, field]) => {
+    [field, secondFields[key]].filter(Boolean).forEach((part) => {
+      part.addEventListener("input", () => {
+        if (key !== "name") part.value = part.value.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0));
+        fields[key].setAttribute("aria-invalid", "false");
+        secondFields[key]?.setAttribute("aria-invalid", "false");
+        text($(`${key}-error`), "");
+        updateDraftSummary();
+      });
+      if (key !== "name") part.addEventListener("blur", () => {
+        if (/^\d{1,3}$/.test(part.value)) part.value = part.value.padStart(2, "0");
+      });
+      part.addEventListener("focus", () => part.select());
+    });
+  });
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => choosePreset(index));
+    tab.addEventListener("keydown", async (event) => {
+      let next;
+      if (event.key === "ArrowRight") next = (index + 1) % 3;
+      if (event.key === "ArrowLeft") next = (index + 2) % 3;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = 2;
+      if (next !== undefined) {
+        event.preventDefault();
+        await choosePreset(next);
+        tabs[preferences.selectedIndex].focus();
+      }
+    });
+  });
+  $("start-button").addEventListener("click", toggleTimer);
+  $("reset-button").addEventListener("click", requestReset);
+  $("reset-dialog").addEventListener("close", () => { if ($("reset-dialog").returnValue === "reset") resetTimer(); });
+  $("bell-button").addEventListener("click", () => soundBells(1));
+  $("auto-bells").checked = preferences.autoBells;
+  $("auto-bells").addEventListener("change", (event) => {
+    preferences.autoBells = event.target.checked;
+    if (!preferences.autoBells) stopBells();
+    savePreferences();
+
+    paint(currentState());
+  });
+  $("volume-input").value = String(Math.round(preferences.volume * 100));
+  text($("volume-output"), `${Math.round(preferences.volume * 100)}%`);
+  $("volume-input").addEventListener("input", (event) => {
+    const value = Number(event.target.value);
+    preferences.volume = value / 100;
+    bell.setVolume(preferences.volume);
+    text($("volume-output"), `${value}%`);
+    savePreferences();
+  });
+  $("speaker-button").addEventListener("click", () => setSpeakerView(!document.body.classList.contains("speaker-mode")));
+  $("exit-speaker-button").addEventListener("click", () => setSpeakerView(false));
+  $("fullscreen-button").addEventListener("click", toggleFullscreen);
+  $("display-fullscreen-button").addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", () => {
+    const active = Boolean(document.fullscreenElement);
+    $("fullscreen-button").setAttribute("aria-label", active ? "Exit full screen" : "Full screen");
+    $("display-fullscreen-button").setAttribute("aria-label", active ? "Exit full screen" : "Full screen");
+    $("fullscreen-button").setAttribute("aria-pressed", String(active));
+  });
+
+  $("sync-button").addEventListener("click", openSyncDialog);
+
+  $("close-sync").addEventListener("click", () => $("sync-dialog").close());
+  $("create-session-button").addEventListener("click", () => connectSession("host"));
+  $("join-code-input").addEventListener("input", (event) => {
+    event.target.value = event.target.value.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0)).replace(/\D/g, "").slice(0, 6);
+  });
+  $("join-session-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    connectSession("viewer", $("join-code-input").value);
+  });
+  $("copy-display-link").addEventListener("click", async () => {
+    const link = $("display-link-input").value;
+    try {
+      await navigator.clipboard.writeText(link);
+      text($("copy-display-link"), "Copied");
+      setTimeout(() => text($("copy-display-link"), "Copy link"), 2000);
+    } catch (_) {
+      $("display-link-input").focus();
+      $("display-link-input").select();
+      notify("Copy the selected link, then open it on the lectern computer.");
+    }
+  });
+  $("sync-fullscreen-button").addEventListener("click", () => {
+    $("sync-dialog").close();
+    setSpeakerView(true);
+    toggleFullscreen();
+  });
+  $("leave-session-button").addEventListener("click", () => {
+    const view = sharedView();
+    if (isViewer() || !view?.state || TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) leaveSession();
+    else $("end-session-confirm").hidden = false;
+  });
+  $("cancel-end-session").addEventListener("click", () => { $("end-session-confirm").hidden = true; });
+  $("confirm-end-session").addEventListener("click", async () => {
+    if (syncOperation || !syncClient || isViewer()) return;
+    syncOperation = true;
+    try { await syncClient.end(); leaveSession(); }
+    catch (error) { text($("sync-error"), error.message); }
+    finally { syncOperation = false; renderSync(); paint(currentState()); }
+  });
+  window.addEventListener("focus", () => { syncClient?.refresh().catch(() => {}); });
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
+    if (document.querySelector("dialog[open]")) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.matches("input, textarea, select") || target.isContentEditable)) return;
+    const key = event.key.toLowerCase();
+    if (isViewer() && !["f", "s", "escape"].includes(key)) return;
+    if (key === " ") {
+      if (target instanceof HTMLElement && target.closest("button,a")) return;
+      event.preventDefault();
+      toggleTimer();
+    } else if (key === "b") { event.preventDefault(); soundBells(1); }
+    else if (key === "r") { event.preventDefault(); requestReset(); }
+    else if (key === "f") { event.preventDefault(); toggleFullscreen(); }
+    else if (key === "s") { event.preventDefault(); setSpeakerView(!document.body.classList.contains("speaker-mode")); }
+    else if (key === "escape" && document.body.classList.contains("speaker-mode")) setSpeakerView(false);
+    else if (["1", "2", "3"].includes(key)) choosePreset(Number(key) - 1);
+  });
+  document.addEventListener("visibilitychange", () => {
+    paint(currentState());
+    if (document.visibilityState === "visible" && isRunning()) {
+      if (!isViewer()) bell.unlock();
+      requestWakeLock();
+    }
+    if (document.visibilityState === "visible") syncClient?.refresh().catch(() => {});
+  });
+  window.addEventListener("beforeunload", (event) => {
+    const elapsed = sharedView()?.elapsedMs ?? timer.getElapsedMs();
+    if (!isViewer() && (isRunning() || elapsed > 0)) { event.preventDefault(); event.returnValue = ""; }
+  });
+  window.addEventListener("resize", scheduleDisplayFit);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(scheduleDisplayFit).observe($("timer-face"));
+
+  populateForm();
+
+
+  paint(currentState());
+  setInterval(() => paint(currentState()), 100);
+  bootstrapSession();
+})();

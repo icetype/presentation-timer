@@ -1,0 +1,345 @@
+/**
+ * Portable, dependency-free session relay for Cloudflare Workers and Node 22+.
+ *
+ * createRelayHandler(store, { now, allowedOrigins }) returns a Request handler.
+ * Store contract (all async): get(code), insert(record),
+ * compareAndSwap(code, revision, nextRecord, validAt), delete(code, hostHash),
+ * and optional deleteExpired(now). Records are private; only record.state is
+ * returned to viewers. The host token itself is never retained by the store.
+ */
+
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_BODY_BYTES = 8192;
+const VALID_ROOM_CODE = /^(?:[0-9]{6}|[A-HJ-NP-Z2-9]{8})$/;
+const encoder = new TextEncoder();
+
+function randomHex(bytes) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), value => value.toString(16).padStart(2, '0')).join('');
+}
+
+function randomCode() {
+  // Rejection sampling makes all one million six-digit codes equally likely.
+  // The string representation deliberately preserves leading zeros.
+  const value = new Uint32Array(1);
+  const limit = 0x100000000 - (0x100000000 % 1000000);
+  do { crypto.getRandomValues(value); } while (value[0] >= limit);
+  return String(value[0] % 1000000).padStart(6, '0');
+}
+
+function normalizedRoomCode(value) {
+  return value.replace(/[０-９]/g, digit => String(digit.charCodeAt(0) - 0xff10)).replace(/[\s-]+/g, '').toUpperCase();
+}
+
+async function hashToken(token) {
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(token));
+  return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
+}
+
+function equalHash(left, right) {
+  if (typeof left !== 'string' || typeof right !== 'string' || left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index += 1) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  return difference === 0;
+}
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validatedPreset(value) {
+  if (!isObject(value)) throw new ClientError('invalid_preset', 'A preset is required.');
+  const { id, name, warning, talkEnd, sessionEnd } = value;
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(id)) {
+    throw new ClientError('invalid_preset', 'The preset ID is invalid.');
+  }
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 48 || /[\u0000-\u001f\u007f]/.test(name)) {
+    throw new ClientError('invalid_preset', 'Preset names must contain 1 to 48 characters.');
+  }
+  if (![warning, talkEnd, sessionEnd].every(time => Number.isInteger(time) && time > 0 && time <= 59999)
+      || !(warning < talkEnd && talkEnd < sessionEnd)) {
+    throw new ClientError('invalid_preset', 'Bell times must increase from warning to talk end to Q&A end.');
+  }
+  return { id, name: name.trim(), warning, talkEnd, sessionEnd };
+}
+
+class ClientError extends Error {
+  constructor(code, message, status = 400) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+async function readJson(request) {
+  const declaredLength = Number(request.headers.get('content-length'));
+  if (declaredLength > MAX_BODY_BYTES) throw new ClientError('body_too_large', 'The request body exceeds 8 KB.');
+  if (!request.body) throw new ClientError('invalid_json', 'A JSON object is required.');
+  const reader = request.body.getReader();
+  const chunks = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new ClientError('body_too_large', 'The request body exceeds 8 KB.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  let data;
+  try { data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
+  catch (_) { throw new ClientError('invalid_json', 'A valid JSON object is required.'); }
+  if (!isObject(data)) throw new ClientError('invalid_json', 'A JSON object is required.');
+  return data;
+}
+
+function publicState(record) {
+  const state = record.state;
+  // An explicit allowlist prevents accidental credential disclosure if a
+  // future storage adapter adds private fields to its record or state.
+  return {
+    code: state.code,
+    sessionId: state.sessionId,
+    revision: state.revision,
+    runId: state.runId,
+    status: state.status,
+    elapsedAtAnchorMs: state.elapsedAtAnchorMs,
+    anchorServerMs: state.anchorServerMs,
+    preset: {
+      id: state.preset.id,
+      name: state.preset.name,
+      warning: state.preset.warning,
+      talkEnd: state.preset.talkEnd,
+      sessionEnd: state.preset.sessionEnd
+    },
+    expiresAt: state.expiresAt
+  };
+}
+
+function normalizedOrigins(origins) {
+  const values = Array.isArray(origins) ? origins : String(origins || '').split(',');
+  return new Set(values.map(value => String(value).trim()).filter(value => {
+    try { const url = new URL(value); return /^https?:$/.test(url.protocol) && url.origin === value; }
+    catch (_) { return false; }
+  }));
+}
+
+/** Create an API handler. `now` is injectable for deterministic tests. */
+export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] } = {}) {
+  const origins = normalizedOrigins(allowedOrigins);
+
+  return async function handleRelayRequest(request) {
+    const receivedAt = now();
+    const url = new URL(request.url);
+    const origin = request.headers.get('origin');
+    const originAllowed = !origin || origin === url.origin || origins.has(origin);
+    const headers = new Headers({
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Vary': 'Origin'
+    });
+    if (origin && originAllowed) headers.set('Access-Control-Allow-Origin', origin);
+    const respond = (data, status = 200) => new Response(JSON.stringify({
+      ...data,
+      serverReceivedAt: receivedAt,
+      serverSentAt: now()
+    }), { status, headers });
+    const notFound = () => respond({ error: 'not_found', message: 'This session does not exist or has expired.' }, 404);
+    const liveRecord = record => record && record.expiresAt > now();
+
+    if (!originAllowed) return respond({ error: 'origin_not_allowed', message: 'This origin is not allowed.' }, 403);
+    if (request.method === 'OPTIONS') {
+      headers.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+      headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      headers.set('Access-Control-Max-Age', '3600');
+      headers.delete('Content-Type');
+      return new Response(null, { status: 204, headers });
+    }
+
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    try {
+      if (path === '/api/health') {
+        if (request.method !== 'GET') return respond({ error: 'method_not_allowed' }, 405);
+        return respond({ ok: true });
+      }
+
+      if (path === '/api/sessions') {
+        if (request.method !== 'POST') return respond({ error: 'method_not_allowed' }, 405);
+        const body = await readJson(request);
+        const preset = validatedPreset(body.preset);
+        const hostToken = randomHex(32);
+        const hostHash = await hashToken(hostToken);
+        if (store.deleteExpired) await store.deleteExpired(now());
+        for (let attempt = 0; attempt < 8; attempt += 1) {
+          const createdAt = now();
+          const code = randomCode();
+          const state = {
+            code,
+            sessionId: randomHex(16),
+            revision: 0,
+            runId: randomHex(16),
+            status: 'ready',
+            elapsedAtAnchorMs: 0,
+            anchorServerMs: createdAt,
+            preset,
+            expiresAt: createdAt + SESSION_TTL_MS
+          };
+          const record = { code, hostHash, revision: 0, lastRequestId: null, state, expiresAt: state.expiresAt };
+          if (await store.insert(record)) return respond({ state: publicState(record), hostToken }, 201);
+        }
+        return respond({ error: 'session_unavailable', message: 'Could not allocate a session. Please try again.' }, 503);
+      }
+
+      const match = /^\/api\/sessions\/([^/]+)(\/actions)?$/.exec(path);
+      if (!match) return respond({ error: 'not_found' }, 404);
+      const code = normalizedRoomCode(decodeURIComponent(match[1]));
+      if (!VALID_ROOM_CODE.test(code)) return notFound();
+      const isAction = Boolean(match[2]);
+      if ((!isAction && !['GET', 'DELETE'].includes(request.method)) || (isAction && request.method !== 'POST')) {
+        return respond({ error: 'method_not_allowed' }, 405);
+      }
+      const record = await store.get(code);
+      if (!liveRecord(record)) return notFound();
+      if (request.method === 'GET') return respond({ state: publicState(record) });
+
+      const authorization = request.headers.get('authorization') || '';
+      const tokenMatch = /^Bearer ([a-fA-F0-9]{64})$/.exec(authorization);
+      if (!tokenMatch || !equalHash(await hashToken(tokenMatch[1]), record.hostHash)) {
+        return respond({ error: 'unauthorized', message: 'Only the session host can control this timer.' }, 401);
+      }
+      if (request.method === 'DELETE') {
+        await store.delete(code, record.hostHash);
+        return respond({ ok: true });
+      }
+
+      const body = await readJson(request);
+      const { type, expectedRevision, requestId } = body;
+      if (!['start', 'pause', 'reset', 'set-preset'].includes(type)) {
+        throw new ClientError('invalid_action', 'This timer action is not supported.');
+      }
+      if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+        throw new ClientError('invalid_revision', 'expectedRevision must be a non-negative integer.');
+      }
+      if (typeof requestId !== 'string' || !/^[a-zA-Z0-9._:-]{1,128}$/.test(requestId)) {
+        throw new ClientError('invalid_request_id', 'A unique requestId of up to 128 characters is required.');
+      }
+      const preset = type === 'set-preset' ? validatedPreset(body.preset) : null;
+      if (record.lastRequestId === requestId) return respond({ state: publicState(record) });
+      if (record.revision !== expectedRevision) {
+        return respond({ error: 'revision_conflict', state: publicState(record) }, 409);
+      }
+
+      const actionAt = now();
+      if (record.expiresAt <= actionAt) return notFound();
+      const state = publicState(record);
+      if (type === 'start') {
+        if (state.status === 'running') throw new ClientError('invalid_transition', 'The timer is already running.');
+        state.status = 'running';
+        state.anchorServerMs = actionAt;
+      } else if (type === 'pause') {
+        if (state.status !== 'running') throw new ClientError('invalid_transition', 'Only a running timer can be paused.');
+        state.elapsedAtAnchorMs += Math.max(0, actionAt - state.anchorServerMs);
+        state.anchorServerMs = actionAt;
+        state.status = 'paused';
+      } else if (type === 'reset') {
+        state.status = 'ready';
+        state.elapsedAtAnchorMs = 0;
+        state.anchorServerMs = actionAt;
+        state.runId = randomHex(16);
+      } else {
+        if (state.status !== 'ready' || state.elapsedAtAnchorMs !== 0) {
+          throw new ClientError('preset_locked', 'Reset the timer before changing its preset.');
+        }
+        state.preset = preset;
+        state.anchorServerMs = actionAt;
+        state.runId = randomHex(16);
+      }
+      state.revision += 1;
+      const nextRecord = { ...record, state, revision: state.revision, lastRequestId: requestId };
+      const changed = await store.compareAndSwap(code, expectedRevision, nextRecord, actionAt);
+      if (changed) return respond({ state: publicState(nextRecord) });
+      const latest = await store.get(code);
+      if (!liveRecord(latest)) return notFound();
+      // A short code can be reassigned after the authenticated read. Keep the
+      // old host out of the replacement even if its revision/requestId match.
+      if (!equalHash(latest.hostHash, record.hostHash)) {
+        return respond({ error: 'unauthorized', message: 'Only the session host can control this timer.' }, 401);
+      }
+      if (latest.lastRequestId === requestId) return respond({ state: publicState(latest) });
+      return respond({ error: 'revision_conflict', state: publicState(latest) }, 409);
+    } catch (error) {
+      if (error instanceof ClientError) return respond({ error: error.code, message: error.message }, error.status);
+      if (error instanceof URIError) return respond({ error: 'invalid_path', message: 'The session path is invalid.' }, 400);
+      // Never serialize database errors, request headers, tokens, or stack traces.
+      return respond({ error: 'server_error', message: 'The timer service is temporarily unavailable.' }, 500);
+    }
+  };
+}
+
+/** Simple single-process store for local/LAN use and deterministic tests. */
+export class MemoryStore {
+  constructor() { this.records = new Map(); }
+  async get(code) { const value = this.records.get(code); return value ? structuredClone(value) : null; }
+  async insert(record) {
+    if (this.records.has(record.code)) return false;
+    this.records.set(record.code, structuredClone(record));
+    return true;
+  }
+  async compareAndSwap(code, revision, record, validAt = 0) {
+    const existing = this.records.get(code);
+    if (!existing || existing.hostHash !== record.hostHash || existing.revision !== revision || existing.expiresAt <= validAt) return false;
+    this.records.set(code, structuredClone(record));
+    return true;
+  }
+  async delete(code, hostHash) {
+    const existing = this.records.get(code);
+    if (!existing || existing.hostHash !== hostHash) return false;
+    return this.records.delete(code);
+  }
+  async deleteExpired(now) {
+    for (const [code, record] of this.records) if (record.expiresAt <= now) this.records.delete(code);
+  }
+}
+
+/** D1 schema: timer_sessions(code,host_hash,revision,last_request_id,state_json,expires_at). */
+export class D1Store {
+  constructor(db) { this.db = db; }
+  async get(code) {
+    const row = await this.db.prepare('SELECT code, host_hash, revision, last_request_id, state_json, expires_at FROM timer_sessions WHERE code = ?').bind(code).first();
+    if (!row) return null;
+    return {
+      code: row.code,
+      hostHash: row.host_hash,
+      revision: row.revision,
+      lastRequestId: row.last_request_id,
+      state: JSON.parse(row.state_json),
+      expiresAt: row.expires_at
+    };
+  }
+  async insert(record) {
+    const result = await this.db.prepare('INSERT OR IGNORE INTO timer_sessions (code, host_hash, revision, last_request_id, state_json, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(record.code, record.hostHash, record.revision, record.lastRequestId, JSON.stringify(record.state), record.expiresAt).run();
+    return Number(result.meta?.changes || 0) > 0;
+  }
+  async compareAndSwap(code, revision, record, validAt = 0) {
+    const result = await this.db.prepare('UPDATE timer_sessions SET revision = ?, last_request_id = ?, state_json = ?, expires_at = ? WHERE code = ? AND host_hash = ? AND revision = ? AND expires_at > ?')
+      .bind(record.revision, record.lastRequestId, JSON.stringify(record.state), record.expiresAt, code, record.hostHash, revision, validAt).run();
+    return Number(result.meta?.changes || 0) > 0;
+  }
+  async delete(code, hostHash) {
+    const result = await this.db.prepare('DELETE FROM timer_sessions WHERE code = ? AND host_hash = ?').bind(code, hostHash).run();
+    return Number(result.meta?.changes || 0) > 0;
+  }
+  async deleteExpired(now) {
+    await this.db.prepare('DELETE FROM timer_sessions WHERE expires_at <= ?').bind(now).run();
+  }
+}
