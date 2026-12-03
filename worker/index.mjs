@@ -25,6 +25,10 @@ function jsonError(message, status) {
 }
 
 export default {
+  async scheduled(_controller, env = {}) {
+    if (!env.DB) throw new Error('The DB binding is required for scheduled session cleanup.');
+    await new D1Store(env.DB).deleteExpired(Date.now());
+  },
   async fetch(request, env = {}) {
     const url = new URL(request.url);
 

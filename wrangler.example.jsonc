@@ -2,6 +2,10 @@
   "name": "presentation-timer",
   "main": "dist/server/index.js",
   "compatibility_date": "2026-12-02",
+  "workers_dev": true,
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -11,6 +15,6 @@
     }
   ],
   "vars": {
-    "ALLOWED_ORIGINS": ""
+    "ALLOWED_ORIGINS": "https://icetype.github.io"
   }
 }

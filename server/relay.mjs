@@ -4,11 +4,12 @@
  * createRelayHandler(store, { now, allowedOrigins }) returns a Request handler.
  * Store contract (all async): get(code), insert(record),
  * compareAndSwap(code, revision, nextRecord, validAt), delete(code, hostHash),
- * and optional deleteExpired(now). Records are private; only record.state is
+ * and optional deleteExpired(now) and health(). Records are private; only record.state is
  * returned to viewers. The host token itself is never retained by the store.
  */
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_SESSIONS = 1000;
 const MAX_BODY_BYTES = 8192;
 const VALID_ROOM_CODE = /^(?:[0-9]{6}|[A-HJ-NP-Z2-9]{8})$/;
 const encoder = new TextEncoder();
@@ -68,6 +69,15 @@ class ClientError extends Error {
     this.code = code;
     this.status = status;
   }
+}
+
+function sessionLimit(value) {
+  if (!Number.isSafeInteger(value) || value < 1) throw new TypeError('maxSessions must be a positive safe integer.');
+  return value;
+}
+
+function capacityError() {
+  return new ClientError('session_capacity', 'The timer service has reached its session limit. Please try again later.', 503);
 }
 
 async function readJson(request) {
@@ -169,6 +179,11 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
     try {
       if (path === '/api/health') {
         if (request.method !== 'GET') return respond({ error: 'method_not_allowed' }, 405);
+        try {
+          if (store.health) await store.health();
+        } catch {
+          return respond({ error: 'service_unavailable', message: 'The timer service is temporarily unavailable.' }, 503);
+        }
         return respond({ ok: true });
       }
 
@@ -283,10 +298,14 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
 
 /** Simple single-process store for local/LAN use and deterministic tests. */
 export class MemoryStore {
-  constructor() { this.records = new Map(); }
+  constructor({ maxSessions = MAX_SESSIONS } = {}) {
+    this.maxSessions = sessionLimit(maxSessions);
+    this.records = new Map();
+  }
   async get(code) { const value = this.records.get(code); return value ? structuredClone(value) : null; }
   async insert(record) {
     if (this.records.has(record.code)) return false;
+    if (this.records.size >= this.maxSessions) throw capacityError();
     this.records.set(record.code, structuredClone(record));
     return true;
   }
@@ -308,7 +327,14 @@ export class MemoryStore {
 
 /** D1 schema: timer_sessions(code,host_hash,revision,last_request_id,state_json,expires_at). */
 export class D1Store {
-  constructor(db) { this.db = db; }
+  constructor(db, { maxSessions = MAX_SESSIONS } = {}) {
+    this.db = db;
+    this.maxSessions = sessionLimit(maxSessions);
+  }
+  async health() {
+    // Verify every required column without reading or exposing session records.
+    await this.db.prepare('SELECT code, host_hash, revision, last_request_id, state_json, expires_at FROM timer_sessions LIMIT 0').first();
+  }
   async get(code) {
     const row = await this.db.prepare('SELECT code, host_hash, revision, last_request_id, state_json, expires_at FROM timer_sessions WHERE code = ?').bind(code).first();
     if (!row) return null;
@@ -322,9 +348,18 @@ export class D1Store {
     };
   }
   async insert(record) {
-    const result = await this.db.prepare('INSERT OR IGNORE INTO timer_sessions (code, host_hash, revision, last_request_id, state_json, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(record.code, record.hostHash, record.revision, record.lastRequestId, JSON.stringify(record.state), record.expiresAt).run();
-    return Number(result.meta?.changes || 0) > 0;
+    // The limit and insertion are one statement, so concurrent creators cannot
+    // both claim the last slot after separate capacity checks.
+    const result = await this.db.prepare('INSERT OR IGNORE INTO timer_sessions (code, host_hash, revision, last_request_id, state_json, expires_at) SELECT ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM timer_sessions) < ?')
+      .bind(record.code, record.hostHash, record.revision, record.lastRequestId, JSON.stringify(record.state), record.expiresAt, this.maxSessions).run();
+    if (Number(result.meta?.changes || 0) > 0) return true;
+    // Diagnose a refused insertion only. Normal creates and viewer polling do
+    // not need this additional read. A slot released meanwhile can be retried.
+    const status = await this.db.prepare('SELECT (SELECT COUNT(*) FROM timer_sessions) AS session_count, EXISTS(SELECT 1 FROM timer_sessions WHERE code = ?) AS code_exists')
+      .bind(record.code).first();
+    if (Number(status?.code_exists) === 1) return false;
+    if (Number(status?.session_count) >= this.maxSessions) throw capacityError();
+    return false;
   }
   async compareAndSwap(code, revision, record, validAt = 0) {
     const result = await this.db.prepare('UPDATE timer_sessions SET revision = ?, last_request_id = ?, state_json = ?, expires_at = ? WHERE code = ? AND host_hash = ? AND revision = ? AND expires_at > ?')

@@ -37,6 +37,14 @@ function fixture(t, handler, options = {}) {
   return { client, calls, changes, advance: (ms) => { now += ms; }, answer };
 }
 
+async function tick(t, f, ms) {
+  f.advance(ms);
+  t.mock.timers.tick(ms);
+  // Flush response parsing, Promise.race, and the next scheduled poll without
+  // waiting for wall-clock timers.
+  await new Promise(setImmediate);
+}
+
 test("normalizes human room codes and rejects malformed state", () => {
   assert.equal(normalizeCode(" 012-345 "), "012345");
   assert.equal(normalizeCode("０１２ ３４５"), "012345");
@@ -110,6 +118,87 @@ test("a lost verification response retains the already-created room and key", as
   assert.equal(view.connectionStatus, "reconnecting");
   assert.equal(view.state.code, "012345");
   assert.equal(f.client.exportCredentials().hostToken, TOKEN);
+});
+
+for (const hostToken of [null, TOKEN]) {
+  test(`default ${hostToken ? "timekeeper" : "presenter"} polls every two seconds while its clock keeps moving`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const f = fixture(t, ({ answer }) => answer({ state: state({ status: "running", revision: 1 }) }, 200, 0), {
+      pollIntervalMs: undefined,
+    });
+    await f.client.restore({ code: "012345", hostToken, sessionId: SESSION_ID });
+    await tick(t, f, 1000);
+    assert.equal(f.client.getView().connected, true, "a healthy slow poll is not a disconnection");
+    assert.equal(f.client.getView().elapsedMs, 1000);
+    await tick(t, f, 999);
+    assert.equal(f.calls.length, 1, "no repeat request before two seconds");
+    assert.equal(f.client.getView().elapsedMs, 1999, "display time advances between responses");
+    await tick(t, f, 1);
+    assert.equal(f.calls.length, 2);
+    await tick(t, f, 2000);
+    assert.equal(f.calls.length, 3);
+    assert.equal(f.client.getView().elapsedMs, 4000);
+    assert.ok(f.changes.filter(change => change.state).every(change => change.connected));
+  });
+}
+
+test("a slow scheduled response stays connected for the polling interval plus request timeout", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let finish;
+  const f = fixture(t, ({ answer, calls }) => calls.length === 1
+    ? answer({ state: state({ status: "running", revision: 1 }) }, 200, 0)
+    : new Promise(resolve => { finish = () => resolve(answer({ state: state({ status: "running", revision: 1 }) }, 200, 0)); }), {
+    pollIntervalMs: undefined,
+  });
+  await f.client.join("012345");
+  await tick(t, f, 2000);
+  assert.equal(f.calls.length, 2);
+  await tick(t, f, 3000);
+  assert.equal(f.client.getView().connected, true);
+  assert.equal(f.client.getView().elapsedMs, 5000);
+  const pending = f.client.refresh();
+  finish();
+  await pending;
+  assert.equal(f.client.getView().connected, true);
+  assert.ok(f.changes.filter(change => change.state).every(change => change.connected), "no false reconnect event");
+});
+
+test("timed-out polls reconnect with 4, 8, 16, and 30 second backoff and recover the normal interval", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture(t, ({ answer, calls }) => {
+    if (calls.length === 2) return new Promise(() => {});
+    if (calls.length >= 3 && calls.length <= 5) throw new Error("offline");
+    return answer({ state: state({ status: "running", revision: 1 }) }, 200, 0);
+  }, { pollIntervalMs: undefined });
+  await f.client.join("012345");
+  await tick(t, f, 2000);
+  await tick(t, f, 3499);
+  assert.equal(f.client.getView().connected, true);
+  await tick(t, f, 1);
+  assert.equal(f.client.getView().connectionStatus, "reconnecting");
+  assert.match(f.client.getView().error, /timed out/);
+  assert.equal(f.client.getView().elapsedMs, 5500);
+  for (const [delay, requests] of [[4000, 3], [8000, 4], [16000, 5], [30000, 6]]) {
+    await tick(t, f, delay - 1);
+    assert.equal(f.calls.length, requests - 1, "an outage does not speed up polling");
+    await tick(t, f, 1);
+    assert.equal(f.calls.length, requests);
+  }
+  assert.equal(f.client.getView().connected, true);
+  await tick(t, f, 1999);
+  assert.equal(f.calls.length, 6);
+  await tick(t, f, 1);
+  assert.equal(f.calls.length, 7, "successful requests restore the two-second interval");
+});
+
+test("invalid timer intervals cannot create a request loop or overflow browser timers", () => {
+  for (const options of [
+    { pollIntervalMs: 0 }, { pollIntervalMs: -1 }, { pollIntervalMs: NaN },
+    { pollIntervalMs: Infinity }, { requestTimeoutMs: 0 },
+    { pollIntervalMs: 2147483646, requestTimeoutMs: 1 },
+  ]) {
+    assert.throws(() => new SessionClient({ fetchImpl: async () => {}, ...options }), RangeError);
+  }
 });
 
 test("creation verification cannot replace the new room before create returns", async (t) => {
@@ -235,9 +324,9 @@ for (const replacementRevision of [0, 5, 6]) {
 
 test("unanswered polls become stale and lower revisions cannot replace confirmed state", async (t) => {
   let current = state({ revision: 2, status: "running" });
-  const f = fixture(t, ({ answer }) => answer({ state: current }));
+  const f = fixture(t, ({ answer }) => answer({ state: current }), { pollIntervalMs: 2000 });
   await f.client.join("012345");
-  f.advance(4000);
+  f.advance(6000);
   assert.equal(f.client.getView().connected, false);
   assert.equal(f.client.getView().connectionStatus, "reconnecting");
   current = state({ revision: 1, status: "paused", elapsedAtAnchorMs: 5 });
@@ -271,12 +360,16 @@ test("a revised clock estimate cannot make elapsed time go backward within a run
 });
 
 test("commands wait for acknowledgement, reject concurrent actions, and never put credentials in URLs", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   let finish;
   const f = fixture(t, ({ request, answer }) => request.method === "POST"
     ? new Promise((resolve) => { finish = () => resolve(answer({ state: state({ revision: 1, status: "running" }) })); })
-    : answer({ state: state() }));
+    : answer({ state: state() }), { pollIntervalMs: undefined });
   await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  await tick(t, f, 1000);
+  assert.equal(f.calls.length, 1);
   const starting = f.client.command("start");
+  assert.equal(f.calls.length, 2, "control POST is sent immediately, before the next poll");
   assert.equal(f.client.getView().pending, true);
   assert.equal(f.client.getView().running, false);
   await assert.rejects(f.client.command("pause"), { code: "BUSY" });

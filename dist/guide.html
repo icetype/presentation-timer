@@ -67,7 +67,8 @@
           </div>
           <p>Enter the values in the separate <b>min</b> and <b>sec</b> fields. They must increase in this order: <b>Reminder &lt; Talk ends &lt; Q&amp;A ends</b>. Each value may be from <b>00:01</b> to <b>999:59</b>; seconds must be from 00 to 59.</p>
           <p>Choose a different preset, or edit its name or times and press <b>Save</b>; a valid change automatically resets and stops the timer, including during Q&amp;A or overtime. Press <b>Start</b> to begin again. Unchanged or invalid settings do not reset it.</p>
-          <p>Each of the three presets has its own saved name and times. Presets, volume and Auto bells are saved in this browser for this site. They normally remain after closing the page, and <b>End session does not erase them</b>. Another device, browser or domain has separate settings; clearing the browser's site data removes them. A connected presenter display receives the active preset and timer state, so it needs no separate time entry. The complete set of three presets is not permanently copied to it.</p>
+          <p>Presets, volume and Auto bells are saved in this browser for this site. They normally remain after closing the page, and <b>End session does not erase them</b>. Another device, browser or domain has separate settings; clearing the browser's site data removes them.</p>
+          <p>A connected presenter display receives the active preset and timer state, so it needs no separate time entry. The complete set of three presets is not permanently copied to it.</p>
           <div class="table-scroll">
             <table>
               <caption>Default presets</caption>
@@ -109,7 +110,7 @@
           <h3>Controls and bells</h3>
           <dl class="controls">
             <div><dt>Pause / Resume</dt><dd>Freeze the timer and continue from the same point, including in overtime.</dd></div>
-            <div><dt>Reset</dt><dd>Return to the beginning, stop timing, and rearm the scheduled bells without a confirmation dialog. A connected session keeps the same code.</dd></div>
+            <div><dt>Reset</dt><dd>Return to the beginning, stop timing, and prepare the automatic bells for the next run without a confirmation dialog. A connected session keeps the same code.</dd></div>
             <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It does not change the timer and works with Auto bells turned off.</dd></div>
             <div><dt>Auto bells</dt><dd>In Settings, turn the scheduled 1 / 2 / 3 strikes on or off. The volume slider controls both automatic and manual bells; its default is 100%. Sound settings and display changes do not reset the timer.</dd></div>
           </dl>
@@ -135,7 +136,7 @@
             <div>
               <p>Creation retries codes already in use, up to eight attempts. If none is available, creation fails; it never joins another session.</p>
               <p>After joining, the display remembers that specific session across reconnection and reloading. If the code now belongs to a different session, <b>SESSION CHANGED</b> appears and synchronization stops without showing the other timer.</p>
-              <p>Links created with <b>Copy link</b> in this version also identify the specific session, so an old link will not display the timing of a different session that reuses its code. Use the copied link when practical. A mistyped six-digit code can still join a different active timer on the first connection, as a read-only display. Check both screens before starting. This protects against accidental code reuse; it does not authenticate the person hosting the timer.</p>
+              <p><b>Copy link</b> identifies the session, so an old link will not display another timer if its code is reused. Prefer the copied link when practical. A mistyped six-digit code can still display another active timer on the first connection. Check both screens before starting. This protects against accidental session changes; it does not verify the timekeeper's identity.</p>
             </div>
           </details>
           <p>Creating or joining a session automatically resets a standalone timer on that device. Invalid input does not reset it. Joining a session already in progress leaves the timekeeper's timer running.</p>
@@ -151,7 +152,8 @@
           <p>No additional account or server setup is required. The app uses <b>PeerJS</b> and public connection services automatically.</p>
           <p>“External connection services” means a public <b>signaling server</b> that introduces the two browsers and <b>STUN/TURN servers</b> that help them connect across networks. Data is sent directly when possible; a TURN server may relay it. The app files live on GitHub Pages, but this pairing uses services outside GitHub.</p>
           <p>Both devices need internet access. Public services or venue network restrictions can prevent a connection. Test with the actual devices and network before use.</p>
-          <p class="subtle">Verification: the release test reached PeerServer Cloud and completed signaling, but the test environment did not establish a WebRTC data channel. End-to-end two-device operation with this method remains unverified. Two-screen operation with the included relay has been checked in a browser.</p>
+          <p>With a local or Cloudflare relay, start, pause, and reset changes normally appear on the presenter within about <b>two seconds plus network delay</b>. Both screens use the same time reference, so the presenter catches up when an update arrives. Countdown, overtime, and automatic phase changes continue locally between requests.</p>
+          <p>For Cloudflare relay setup, see the <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#cloudflare" target="_blank" rel="noopener">README instructions</a>.</p>
 
           <details>
             <summary>Two devices on a local network, without internet</summary>
@@ -159,7 +161,7 @@
               <p>Download and extract the project. On a computer with <b>Node.js 22.13 or later</b>, open a terminal in the project folder and run:</p>
               <pre><code>npm start</code></pre>
               <p>No package installation is needed for this local runtime. Open the <b>same LAN address printed by the server</b>, for example <code>http://192.168.1.20:8787</code>, on both devices. Leave Server URL empty, then create and join a session.</p>
-              <p>Keep the server running. Its sessions disappear when it stops. The Wi-Fi or wired network must allow the devices to communicate; guest Wi-Fi can block this. The other device cannot reach the server using <code>localhost</code>.</p>
+              <p>Keep the server running. Its sessions disappear when it stops. Both devices must be able to reach the server over Wi-Fi or a wired network; guest Wi-Fi can block this. The other device cannot reach the server using <code>localhost</code>.</p>
             </div>
           </details>
         </section>
@@ -171,7 +173,7 @@
             <div><p>Test <b>Ring bell</b> on the <b>timekeeper</b>. Check the device volume, browser-tab mute state, audio output, and the volume slider in Settings. Pressing the button also gives the browser the interaction it may need to enable audio. For scheduled bells, check that <b>Auto bells</b> is on. The presenter display is always silent.</p></div>
           </details>
           <details>
-            <summary id="connection-help">The presenter display will not connect, including on the same Wi-Fi</summary>
+            <summary id="connection-help">The presenter display will not connect</summary>
             <div>
               <p>Check all six digits, including leading zeros, and use the same app URL and connection method on both devices. Leave Server URL empty unless you configured a relay. Keep the timekeeper tab open.</p>
               <p>University or venue Wi-Fi may restrict communication between devices. <strong>When using GitHub Pages, try moving just one device to mobile data or a phone hotspot that uses mobile data.</strong> Either the timekeeper or presenter can use the mobile connection.</p>
@@ -202,7 +204,7 @@
           </details>
           <details>
             <summary>Can I use one computer offline?</summary>
-            <div><p>Yes. From the extracted project, open <code>dist/index.html</code> in a browser. Timing, the bell recording, and both help languages are included locally. Synchronizing a second computer requires either the local relay described above or an internet connection for PeerJS.</p></div>
+            <div><p>Yes. From the extracted project, open <code>dist/index.html</code> in a browser. Timing, the bell recording, and both help languages are included locally. For offline synchronization, use the local relay described above. PeerJS and Cloudflare connections need internet access.</p></div>
           </details>
         </section>
 

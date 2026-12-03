@@ -1,9 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { createRelayHandler, MemoryStore, D1Store } from '../server/relay.mjs';
 
 const PRESET = { id: 'standard', name: 'Standard talk', warning: 780, talkEnd: 900, sessionEnd: 1200 };
 const START_TIME = 1800000000000;
+
+function sqliteD1(t, { migrate = true } = {}) {
+  const sqlite = new DatabaseSync(':memory:');
+  t.after(() => sqlite.close());
+  if (migrate) sqlite.exec(readFileSync(new URL('../drizzle/0000_simple_spyke.sql', import.meta.url), 'utf8'));
+  const calls = [];
+  const statement = (sql, values = []) => ({
+    bind: (...bound) => statement(sql, bound),
+    async first() {
+      calls.push({ sql, values, method: 'first' });
+      return sqlite.prepare(sql).get(...values) ?? null;
+    },
+    async run() {
+      calls.push({ sql, values, method: 'run' });
+      const result = sqlite.prepare(sql).run(...values);
+      return { success: true, meta: { changes: Number(result.changes) } };
+    },
+  });
+  return { sqlite, calls, db: { prepare: sql => statement(sql) } };
+}
 
 function setup({ store = new MemoryStore(), allowedOrigins = [] } = {}) {
   let clock = START_TIME;
@@ -409,4 +431,114 @@ test('D1 adapter binds CAS owner/revision/expiry in SQL and keeps credential col
   assert.match(calls[3].sql, /host_hash = \?/);
   await store.deleteExpired(START_TIME);
   assert.equal(calls[4].values[0], START_TIME);
+});
+
+for (const kind of ['memory', 'D1']) {
+  test(`${kind} session capacity refuses only new rooms and recovers after end or expiry`, async (t) => {
+    const store = kind === 'memory'
+      ? new MemoryStore({ maxSessions: 1 })
+      : new D1Store(sqliteD1(t).db, { maxSessions: 1 });
+    const env = setup({ store });
+    const room = await env.create();
+    const record = await store.get(room.state.code);
+    assert.equal(await store.insert(record), false, 'an existing code still reports a collision');
+
+    const denied = await env.request('/api/sessions', { method: 'POST', body: { preset: PRESET } });
+    assert.equal(denied.response.status, 503);
+    assert.equal(denied.data.error, 'session_capacity');
+    assert.equal(JSON.stringify(denied.data).includes(room.hostToken), false);
+    assert.equal(JSON.stringify(denied.data).includes(record.hostHash), false);
+    assert.equal((await env.request(`/api/sessions/${room.state.code}`)).response.status, 200);
+    assert.equal((await env.action(room, 'start')).response.status, 200);
+    assert.equal((await env.action(room, 'pause')).response.status, 200);
+    assert.equal((await env.request(`/api/sessions/${room.state.code}`, { method: 'DELETE', token: room.hostToken })).response.status, 200);
+
+    const replacement = await env.create();
+    env.advance(86400001);
+    assert.equal((await env.request(`/api/sessions/${replacement.state.code}`)).response.status, 404);
+    const fresh = await env.create();
+    assert.equal(fresh.state.status, 'ready');
+    assert.notEqual(fresh.state.sessionId, replacement.state.sessionId);
+  });
+}
+
+test('concurrent D1 creators cannot exceed the guarded SQL capacity', async (t) => {
+  const { db, sqlite } = sqliteD1(t);
+  const env = setup({ store: new D1Store(db, { maxSessions: 2 }) });
+  const results = await Promise.all(Array.from({ length: 12 }, () => env.request('/api/sessions', {
+    method: 'POST', body: { preset: PRESET },
+  })));
+  const created = results.filter(result => result.response.status === 201);
+  assert.equal(created.length, 2);
+  assert.equal(results.filter(result => result.response.status === 503 && result.data.error === 'session_capacity').length, 10);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM timer_sessions').get().count, 2);
+  for (const result of created) {
+    const read = await env.request(`/api/sessions/${result.data.state.code}`);
+    assert.equal(read.response.status, 200);
+    assert.equal(read.data.state.sessionId, result.data.state.sessionId);
+  }
+});
+
+test('D1 cleanup deletes only expired sessions, including the exact expiry boundary', async (t) => {
+  const { db, sqlite } = sqliteD1(t);
+  const store = new D1Store(db);
+  const env = setup({ store });
+  const room = await env.create();
+  const record = await store.get(room.state.code);
+  sqlite.exec('DELETE FROM timer_sessions');
+  for (const [code, expiresAt] of [['000001', START_TIME - 1], ['000002', START_TIME], ['000003', START_TIME + 1]]) {
+    await store.insert({ ...record, code, expiresAt, state: { ...record.state, code, expiresAt } });
+  }
+  await store.deleteExpired(START_TIME);
+  assert.equal(await store.get('000001'), null);
+  assert.equal(await store.get('000002'), null);
+  assert.equal((await store.get('000003')).expiresAt, START_TIME + 1);
+});
+
+test('D1 health validates an empty migrated schema and polling performs only its state read', async (t) => {
+  const { db, calls } = sqliteD1(t);
+  const env = setup({ store: new D1Store(db) });
+  const healthy = await env.request('/api/health');
+  assert.equal(healthy.response.status, 200);
+  assert.equal(healthy.data.ok, true);
+  const room = await env.create();
+  calls.length = 0;
+  assert.equal((await env.request(`/api/sessions/${room.state.code}`)).response.status, 200);
+  assert.equal(calls.length, 1, 'polling must not add capacity or schema queries');
+  assert.match(calls[0].sql, /WHERE code = \?/);
+});
+
+test('D1 health returns a safe 503 for missing or incomplete schema', async (t) => {
+  const { db, sqlite } = sqliteD1(t, { migrate: false });
+  const env = setup({ store: new D1Store(db) });
+  for (const incomplete of [false, true]) {
+    if (incomplete) sqlite.exec('CREATE TABLE timer_sessions (code TEXT PRIMARY KEY)');
+    const result = await env.request('/api/health');
+    assert.equal(result.response.status, 503);
+    assert.equal(result.data.error, 'service_unavailable');
+    assert.doesNotMatch(JSON.stringify(result.data), /SQLITE|timer_sessions|host_hash|no such/i);
+  }
+});
+
+test('health schema failures retain CORS while rejected origins and preflights skip the probe', async () => {
+  let probes = 0;
+  const store = new MemoryStore();
+  store.health = async () => { probes += 1; throw new Error('private database failure'); };
+  const env = setup({ store, allowedOrigins: ['https://example.github.io'] });
+  assert.equal((await env.request('/api/health', { origin: 'https://attacker.example' })).response.status, 403);
+  assert.equal((await env.request('/api/health', { method: 'OPTIONS', origin: 'https://example.github.io' })).response.status, 204);
+  assert.equal((await env.request('/api/health', { method: 'POST', origin: 'https://example.github.io' })).response.status, 405);
+  assert.equal(probes, 0);
+  const failure = await env.request('/api/health', { origin: 'https://example.github.io' });
+  assert.equal(probes, 1);
+  assert.equal(failure.response.status, 503);
+  assert.equal(failure.response.headers.get('access-control-allow-origin'), 'https://example.github.io');
+  assert.doesNotMatch(JSON.stringify(failure.data), /private database failure/);
+});
+
+test('stores reject invalid capacity settings', () => {
+  for (const maxSessions of [0, -1, 1.5, NaN, Infinity, '10', null]) {
+    assert.throws(() => new MemoryStore({ maxSessions }), /maxSessions/);
+    assert.throws(() => new D1Store({}, { maxSessions }), /maxSessions/);
+  }
 });

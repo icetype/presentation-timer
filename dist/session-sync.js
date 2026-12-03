@@ -153,7 +153,11 @@
   }
 
   class SessionClient {
-    constructor({ baseUrl = "", onChange = () => {}, fetchImpl, now = defaultNow, pollIntervalMs = 500, requestTimeoutMs = 3500 } = {}) {
+    constructor({ baseUrl = "", onChange = () => {}, fetchImpl, now = defaultNow, pollIntervalMs = 2000, requestTimeoutMs = 3500 } = {}) {
+      if (![pollIntervalMs, requestTimeoutMs].every(value => Number.isSafeInteger(value) && value > 0)
+        || pollIntervalMs + requestTimeoutMs >= 2147483647) {
+        throw new RangeError("Polling and request timeout intervals must be positive, supported timer durations.");
+      }
       this.baseUrl = normalizeBaseUrl(baseUrl);
       this.onChange = typeof onChange === "function" ? onChange : () => {};
       this._fetch = fetchImpl || (typeof root.fetch === "function" ? root.fetch.bind(root) : null);
@@ -162,6 +166,9 @@
       this._clock = new ClockEstimator(now);
       this._pollIntervalMs = pollIntervalMs;
       this._requestTimeoutMs = requestTimeoutMs;
+      // Displays advance from the calibrated clock between requests. Allow a
+      // full polling interval and response timeout before declaring it stale.
+      this._staleAfterMs = pollIntervalMs + requestTimeoutMs;
       this._epoch = 0;
       this._controllers = new Set();
       this._pollTimer = null;
@@ -251,7 +258,7 @@
       // The last calibrated server clock remains usable while offline. Do not
       // display or extend an expired session while waiting for a server 404.
       if (!terminalStatuses.has(connectionStatus) && this._sessionExpired()) connectionStatus = "expired";
-      if (connectionStatus === "connected" && (this._lastSuccessAt === null || this._now() - this._lastSuccessAt > 3500)) connectionStatus = "reconnecting";
+      if (connectionStatus === "connected" && (this._lastSuccessAt === null || this._now() - this._lastSuccessAt > this._staleAfterMs)) connectionStatus = "reconnecting";
       const expired = connectionStatus === "expired";
       return {
         state: expired ? null : this._state,
@@ -345,7 +352,7 @@
       this._failures = 0;
       clearTimeout(this._healthTimer);
       const epoch = this._epoch;
-      this._healthTimer = setTimeout(() => { if (epoch === this._epoch) this._emit(); }, 3501);
+      this._healthTimer = setTimeout(() => { if (epoch === this._epoch) this._emit(); }, this._staleAfterMs + 1);
       if (this._healthTimer?.unref) this._healthTimer.unref();
       return true;
     }
@@ -374,7 +381,9 @@
       this._pollTimer = null;
       this._expireIfNeeded();
       if (!this._code || terminalStatuses.has(this._status)) return;
-      const delay = this._failures ? Math.min(5000, this._pollIntervalMs * Math.pow(2, Math.min(this._failures, 4))) : this._pollIntervalMs;
+      // Failed requests back off to 30 seconds (or the configured interval,
+      // if longer); reconnecting must not create more traffic than normal.
+      const delay = this._failures ? Math.min(Math.max(30000, this._pollIntervalMs), this._pollIntervalMs * Math.pow(2, Math.min(this._failures, 4))) : this._pollIntervalMs;
       this._pollTimer = setTimeout(() => { this.refresh().catch(() => {}); }, delay);
       if (this._pollTimer?.unref) this._pollTimer.unref();
     }
