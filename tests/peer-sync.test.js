@@ -161,6 +161,54 @@ function fixture(t, options = {}) {
 
 const settle = async () => { for (let index = 0; index < 12; index += 1) await Promise.resolve(); };
 
+test("two-second peer heartbeats preserve immediate controls and continuous timing", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture(t, { pollIntervalMs: undefined, requestTimeoutMs: undefined });
+  const host = f.make(); const viewer = f.make(60000);
+  const advance = async (ms) => {
+    host.advance(ms); viewer.advance(ms); t.mock.timers.tick(ms); await settle();
+  };
+  const pingCount = () => f.net.sent.filter((message) => message.type === "ping").length;
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  assert.equal(pingCount(), 1, "joining measures the clock immediately");
+  await advance(1999);
+  assert.equal(pingCount(), 1, "idle synchronization does not send half-second heartbeats");
+  await advance(1);
+  assert.equal(pingCount(), 2, "the next heartbeat starts after two seconds");
+  await host.client.command("start"); await settle();
+  assert.equal(viewer.client.getView().running, true, "Start is pushed without waiting for a heartbeat");
+  await advance(1000);
+  assert.equal(pingCount(), 2);
+  assert.equal(host.client.getView().elapsedMs, 1000);
+  assert.equal(viewer.client.getView().elapsedMs, 1000, "the shared clock advances between heartbeats");
+  await host.client.command("pause"); await settle();
+  assert.equal(viewer.client.getView().running, false, "Pause is also pushed immediately");
+  await advance(1000);
+  assert.equal(pingCount(), 3);
+  assert.equal(viewer.client.getView().elapsedMs, 1000);
+});
+
+test("peer freshness allows the heartbeat interval and response timeout before reporting loss", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture(t, { pollIntervalMs: undefined, requestTimeoutMs: undefined });
+  const host = f.make(); const viewer = f.make();
+  const advance = async (ms) => {
+    host.advance(ms); viewer.advance(ms); t.mock.timers.tick(ms); await settle();
+  };
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  await host.client.command("start"); await settle();
+  f.net.setBlackhole(true);
+  await advance(2000);
+  await advance(1501);
+  assert.equal(viewer.client.getView().connectionStatus, "connected", "the previous 3.5-second freshness limit is too early");
+  await advance(1998);
+  assert.equal(viewer.client.getView().connected, true, "an in-flight heartbeat still has time to respond");
+  assert.equal(viewer.client.getView().elapsedMs, 5499);
+  await advance(1);
+  assert.equal(viewer.client.getView().connectionStatus, "reconnecting");
+  assert.equal(viewer.client.getView().elapsedMs, 5500, "a missing response does not freeze the timer");
+});
+
 test("creates a six-digit room and joins with skewed device clocks", async (t) => {
   const f = fixture(t);
   const host = f.make(500);
@@ -405,7 +453,7 @@ test("a broken display connection keeps time and accepts a fresh connection", as
 });
 
 test("refresh is single-flight and stale/no-response status does not freeze elapsed time", async (t) => {
-  const f = fixture(t, { requestTimeoutMs: 25 });
+  const f = fixture(t, { pollIntervalMs: 2000, requestTimeoutMs: 25 });
   const host = f.make(); const viewer = f.make();
   await host.client.create(PRESET); await viewer.client.join(host.client.code);
   await host.client.command("start"); await settle();

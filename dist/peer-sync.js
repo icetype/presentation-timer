@@ -35,7 +35,7 @@
 
   class SessionClient {
     constructor({ PeerClass, now = defaultNow, wallNow = () => Date.now(), cryptoImpl = root.crypto, onChange = () => {},
-      pollIntervalMs = 500, requestTimeoutMs = 3500, openTimeoutMs = 12000, reconnectDelayMs = 1000,
+      pollIntervalMs = 2000, requestTimeoutMs = 3500, openTimeoutMs = 12000, reconnectDelayMs = 1000,
       restoreRetryDelaysMs = [400, 800, 1600, 2500, 4000], endDelayMs = 120, sessionTtlMs = TTL_MS, diagnostics = true } = {}) {
       this.baseUrl = "";
       this._Peer = PeerClass || root.Peer || root.peerjs?.Peer;
@@ -47,6 +47,9 @@
       this.onChange = typeof onChange === "function" ? onChange : () => {};
       this._pollIntervalMs = pollIntervalMs;
       this._requestTimeoutMs = requestTimeoutMs;
+      // Heartbeats wait after the previous response. Allow the next interval
+      // and its response timeout; host actions still push state immediately.
+      this._staleAfterMs = pollIntervalMs + requestTimeoutMs;
       this._openTimeoutMs = openTimeoutMs;
       this._reconnectDelayMs = reconnectDelayMs;
       this._restoreRetryDelaysMs = restoreRetryDelaysMs;
@@ -212,7 +215,7 @@
       const expired = connectionStatus === "expired" || this._hostExpired() || this._viewerExpired();
       if (expired) connectionStatus = "expired";
       if (this._role === "viewer" && connectionStatus === "connected"
-        && (this._lastSuccessAt === null || this._now() - this._lastSuccessAt > 3500)) connectionStatus = "reconnecting";
+        && (this._lastSuccessAt === null || this._now() - this._lastSuccessAt > this._staleAfterMs)) connectionStatus = "reconnecting";
       const hostUsable = this._role === "host" && this._hostReady && this._state && !TERMINAL.has(connectionStatus);
       return {
         state: expired ? null : this._state, elapsedMs: expired ? 0 : this._elapsed(), running: !expired && this._state?.status === "running",
@@ -595,7 +598,7 @@
       this._retries = 0;
       this._cancelTimer(this._healthTimer);
       const epoch = this._epoch;
-      this._healthTimer = this._later(() => { if (epoch === this._epoch) this._emit(); }, 3501);
+      this._healthTimer = this._later(() => { if (epoch === this._epoch) this._emit(); }, this._staleAfterMs + 1);
       if (ping) { this._ping = null; ping.operation.resolve(); }
       this._emit();
     }

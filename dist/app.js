@@ -40,6 +40,7 @@
   const fields = { name: $("preset-name"), warning: $("warning-input"), talkEnd: $("talk-input"), sessionEnd: $("qa-input") };
   const secondFields = { warning: $("warning-seconds"), talkEnd: $("talk-seconds"), sessionEnd: $("qa-seconds") };
   const tabs = [...document.querySelectorAll(".preset-tab")];
+  const timelineDurations = [$("timeline-reminder-duration"), $("timeline-talk-duration"), $("timeline-qa-duration")];
   let localTimerStarted = false;
   let lastPhase = null;
   let lastEditingBlocked = null;
@@ -324,9 +325,17 @@
     }
   }
 
+  function fitTimelineLabels() {
+    // Measure hidden labels too, so they return when their segment is wider.
+    const fits = timelineDurations.map((label) =>
+      label.getBoundingClientRect().width + 12 <= label.parentElement.getBoundingClientRect().width);
+    timelineDurations.forEach((label, index) => label.classList.toggle("timeline-duration-hidden", !fits[index]));
+  }
+
   // Fit the actual text to the available display, including long times.
   function fitDisplay() {
     fitFrame = null;
+    fitTimelineLabels();
     const face = $("timer-face");
     const width = face.clientWidth;
     const height = face.clientHeight;
@@ -588,13 +597,18 @@
       timeline.style.setProperty("--talk-stop", percent(geometry.talkEndFraction));
       timeline.style.setProperty("--qa-stop", percent(geometry.sessionEndFraction));
       timeline.style.setProperty("--fade-start", percent(geometry.fadeStartFraction));
+      const durations = [preset.warning, preset.talkEnd - preset.warning, preset.sessionEnd - preset.talkEnd];
+      durations.forEach((seconds, index) => {
+        text(timelineDurations[index], `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`);
+      });
+      scheduleDisplayFit();
     }
     const position = percent(geometry.positionFraction);
     if (position !== lastTimelinePosition) {
       lastTimelinePosition = position;
       timeline.style.setProperty("--position", position);
     }
-    const label = `Timeline: ${formatTime(state.elapsedMs / 1000)} elapsed; talk ends at ${formatTime(preset.talkEnd)}; Q&A ends at ${formatTime(preset.sessionEnd)}.`;
+    const label = `Timeline: ${formatTime(state.elapsedMs / 1000)} elapsed; reminder at ${formatTime(preset.warning)}; talk ends at ${formatTime(preset.talkEnd)}; Q&A ends at ${formatTime(preset.sessionEnd)}.`;
     if (label !== lastTimelineLabel) {
       lastTimelineLabel = label;
       timeline.setAttribute("aria-label", label);
@@ -927,7 +941,11 @@
     if (document.visibilityState === "visible") syncClient?.refresh().catch(() => {});
   });
   window.addEventListener("resize", scheduleDisplayFit);
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(scheduleDisplayFit).observe($("timer-face"));
+  if (typeof ResizeObserver !== "undefined") {
+    const displayObserver = new ResizeObserver(scheduleDisplayFit);
+    displayObserver.observe($("timer-face"));
+    displayObserver.observe(document.querySelector(".timeline-track"));
+  }
 
   populateForm();
 
