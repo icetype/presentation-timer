@@ -49,8 +49,8 @@
             <li><strong>Check the bell.</strong>Press <b>Ring bell</b> once and listen through the speakers you will use.</li>
             <li><strong>Start the presentation.</strong>Press <b>Start</b>. The timer changes to Q&amp;A and then overtime automatically. Use <b>Pause</b> and <b>Resume</b> as needed.</li>
           </ol>
-          <p>For a second device, <a href="#two-screens">connect the presenter display</a> before the session. For one device, <b>Display</b> hides the controls and enlarges the clock. The full-screen icon is available in both views.</p>
-          <p class="subtle">Help opens over the app without pausing or resetting the timer. Close it with the × button or <kbd>Esc</kbd> to return.</p>
+          <p>For one device, <b>Display</b> hides the controls and enlarges the clock. For two devices, <a href="#two-screens">connect the presenter display</a>. Use the full-screen icon if your browser supports it.</p>
+          <p class="subtle">Timing continues while Help is open. Close it with the × button or <kbd>Esc</kbd> to return.</p>
         </section>
 
         <section id="bell-times" aria-labelledby="bell-times-title">
@@ -63,15 +63,13 @@
               <div><dt>Talk ends · 2 bells</dt><dd>10:00</dd></div>
               <div><dt>Q&amp;A ends · 3 bells</dt><dd>15:00</dd></div>
             </dl>
-            <p>Start at <b>10:00</b>. Turn yellow after eight minutes. At the end of the talk, start the orange Q&amp;A countdown at <b>05:00</b>.</p>
+            <p>The countdown starts at <b>10:00</b> and turns yellow after eight minutes. At the end of the talk, the orange Q&amp;A countdown starts at <b>05:00</b>.</p>
           </div>
-          <p>Enter the values in the separate <b>min</b> and <b>sec</b> fields. They must increase in this order: <b>Reminder &lt; Talk ends &lt; Q&amp;A ends</b>. Each value may be from <b>00:01</b> to <b>999:59</b>; seconds must be from 00 to 59.</p>
-          <p>Choose a different preset, or edit its name or times and press <b>Save</b>; a valid change automatically resets and stops the timer, including during Q&amp;A or overtime. Press <b>Start</b> to begin again. Unchanged or invalid settings do not reset it.</p>
-          <p>Presets, volume and Auto bells are saved in this browser for this site. They normally remain after closing the page, and <b>End session does not erase them</b>. Another device, browser or domain has separate settings; clearing the browser's site data removes them.</p>
-          <p>A connected presenter display receives the active preset and timer state, so it needs no separate time entry. Its own saved presets remain unchanged. <b>Leave</b> returns that device to its previously selected local preset.</p>
+          <p>Enter minutes in <b>min</b> and seconds in <b>sec</b>. Seconds must be from 00 to 59, and the times must increase in this order: <b>Reminder &lt; Talk ends &lt; Q&amp;A ends</b>.</p>
+          <p><strong>Choosing a different preset or saving a changed name or time resets and stops the timer.</strong> Press <b>Start</b> to begin again.</p>
           <div class="table-scroll">
             <table>
-              <caption>Default presets</caption>
+              <caption>Default presets — names and times can be changed</caption>
               <thead><tr><th scope="col">Preset</th><th scope="col">Reminder</th><th scope="col">Talk ends</th><th scope="col">Q&amp;A ends</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Short talk</th><td>08:00</td><td>10:00</td><td>15:00</td></tr>
@@ -80,11 +78,13 @@
               </tbody>
             </table>
           </div>
+          <h3>Saved settings</h3>
+          <p>Presets and sound settings are saved in this browser for this site. Closing the page or using <b>End session</b> does not erase them. They are not copied to other devices or browsers; clearing site data removes them.</p>
+          <p>A connected presenter display receives the timekeeper's settings automatically. Its own saved presets remain unchanged. <b>Leave</b> returns that device to its previously selected preset.</p>
         </section>
 
         <section id="timer-sound" aria-labelledby="timer-sound-title">
           <h2 id="timer-sound-title">Read the clock and use the bell</h2>
-          <p>The phase label is hidden before <b>Start</b> and after <b>Reset</b>. It appears when timing starts. While paused, <b>PAUSED</b> appears below the current phase label and the clock stays the same size.</p>
           <div class="phase-grid">
             <article class="phase-card">
               <div class="clock-sample" aria-label="White presentation countdown example"><span>PRESENTATION</span><strong>09:30</strong></div>
@@ -92,78 +92,68 @@
             </article>
             <article class="phase-card">
               <div class="clock-sample warning" aria-label="Yellow presentation countdown example"><span>PRESENTATION</span><strong>01:30</strong></div>
-              <p><b>Reminder · 1 bell</b>The same countdown turns yellow.</p>
+              <p><b>Reminder · 1 bell</b>The countdown turns yellow.</p>
             </article>
             <article class="phase-card">
               <div class="clock-sample qa" aria-label="Orange Q and A countdown example"><span>Q&amp;A</span><strong>04:30</strong></div>
-              <p><b>Talk ends · 2 bells</b>Orange countdown for the Q&amp;A portion.</p>
+              <p><b>Talk ends · 2 bells</b>Orange countdown for Q&amp;A.</p>
             </article>
             <article class="phase-card">
               <div class="clock-sample overtime" aria-label="Red overtime count-up example"><span>OVERTIME</span><strong>00:12</strong></div>
-              <p><b>Q&amp;A ends · 3 bells</b>Red time counts up from 00:00, without a + sign.</p>
+              <p><b>Q&amp;A ends · 3 bells</b>Red overtime counts up from 00:00.</p>
             </article>
           </div>
           <h3>The time bar</h3>
-          <p>The bar below the clock shows the whole schedule: white up to the reminder, yellow until the talk ends, orange for Q&amp;A, and red for overtime. <strong>Widths are proportional to time.</strong> The large <b>▼</b> marks the current position, and the three vertical lines mark the start, the end of the talk, and the end of Q&amp;A.</p>
-          <p>Presentation and Q&amp;A take up <b>95%</b> of the bar. The remaining <b>5%</b> shows overtime at the same time scale, fading from red to black in its second half. Once the marker reaches the right edge, it stays there; <strong>the overtime clock continues counting up.</strong> The bar appears on both the Timekeeper and Presenter screens.</p>
-          <p>During overtime, only the <b>OVERTIME</b> label gently pulses, about once every 1.6 seconds. The digits, bar, and marker do not blink. The label also stays steady while paused or when the device's reduced-motion preference is enabled.</p>
+          <p>White is the time before the reminder, yellow is the rest of the presentation, orange is Q&amp;A, and red is overtime. <strong>Segment widths are proportional to time.</strong> Numbers in the white, yellow and orange sections show their durations. The <b>▼</b> marks the current position. Vertical lines mark the start, the end of the talk, and the end of Q&amp;A.</p>
+          <p>The overtime clock continues counting up after the marker reaches the right edge. The <b>OVERTIME</b> label gently pulses during overtime.</p>
           <h3>Controls and bells</h3>
           <dl class="controls">
-            <div><dt>Pause / Resume</dt><dd>Freeze the timer and continue from the same point, including in overtime.</dd></div>
-            <div><dt>Reset</dt><dd>Return to the beginning, stop timing, and prepare the automatic bells for the next run without a confirmation dialog. A connected session keeps the same code.</dd></div>
-            <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It does not change the timer and works with Auto bells turned off.</dd></div>
-            <div><dt>Auto bells</dt><dd>In Settings, turn the scheduled 1 / 2 / 3 strikes on or off. The volume slider controls both automatic and manual bells; its default is 100%. Sound settings and display changes do not reset the timer.</dd></div>
+            <div><dt>Pause / Resume</dt><dd>Pause and continue from the same point. <b>PAUSED</b> appears while the timer is paused.</dd></div>
+            <div><dt>Reset</dt><dd>Return to the beginning and stop, ready for the next talk. A connected session keeps the same code.</dd></div>
+            <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It also works with Auto bells turned off.</dd></div>
+            <div><dt>Auto bells</dt><dd>Turn scheduled bells on or off in Settings. The volume slider controls both automatic and manual bells. Changing sound settings does not reset the timer.</dd></div>
           </dl>
-          <p>The bell is a real desk-bell recording included with the app. Automatic double and triple bells use 0.22-second spacing. Once audio is ready, manual playback responds when you press the button. On touch devices, the first tap may need to be released to enable audio. Output latency still depends on the browser, device and audio equipment.</p>
-          <p><strong>Bells play only on the timekeeper.</strong> A connected presenter display stays silent. Keep the timekeeper tab visible and both devices awake throughout the session.</p>
+          <p><strong>When two devices are connected, bells play only on the timekeeper.</strong> Keep the timekeeper tab visible and both devices awake throughout the session.</p>
         </section>
 
         <section id="two-screens" aria-labelledby="two-screens-title">
           <h2 id="two-screens-title">Connect two screens</h2>
           <p>Open the <strong>same app URL</strong> on both devices: <b>Timekeeper</b> controls the timer, and <b>Presenter</b> shows a read-only display for the presenter. A laptop or tablet can serve either role.</p>
           <ol class="steps">
-            <li><strong>Timekeeper: create the session.</strong>Choose <b>Connect</b>, then <b>Create session</b>. A six-digit code appears.</li>
-            <li><strong>Presenter: enter the code.</strong>Choose <b>Connect</b>, enter the six digits under <b>Presenter</b>, then press <b>Join</b>. Alternatively, use <b>Copy link</b> on the timekeeper and open that link on the presenter display.</li>
-            <li><strong>Check both screens.</strong>Start and pause on the timekeeper to check that the presenter display follows. Reset before the first presenter. On the presenter display, tap the full-screen icon if supported.</li>
+            <li><strong>Timekeeper: create the session.</strong>Choose <b>Connect → Create session</b>. A six-digit code appears.</li>
+            <li><strong>Presenter: enter the code.</strong>Choose <b>Connect</b>, enter the six digits under <b>Presenter</b>, then press <b>Join</b>. Alternatively, use <b>Copy link</b> on the timekeeper, then open that link on the presenter device.</li>
+            <li><strong>Check both screens.</strong>Start and pause on the timekeeper to check that the presenter display follows. Press <b>Reset</b> before the first talk.</li>
           </ol>
-          <p>If GitHub Pages pairing fails on the same Wi-Fi, <strong>try moving just one device to mobile data or a phone hotspot using mobile data.</strong> See <a href="#connection-help">connection troubleshooting</a>.</p>
           <div class="example">
             <h3>Six digits, including the first zero</h3>
-            <p>A code shown as <span class="code">042 718</span> is entered as <b>042718</b>. Pasting a code with a space is also accepted.</p>
+            <p>A code shown as <span class="code">042 718</span> is entered as <b>042718</b>. Pasting a code with a space also works.</p>
           </div>
+          <p>Creating or joining a session resets any standalone timer on that device. Adding a presenter display to a session already in progress leaves the timekeeper's timer running.</p>
+          <p><strong>For the next talk on the same two devices, press Reset.</strong> There is no need to reconnect. To finish sharing, select the six-digit code in the timekeeper's top toolbar, then choose <b>End session</b>. <b>Connection → Leave</b> on a presenter display disconnects only that display.</p>
+          <p>Sessions expire <b>24 hours after creation</b>. Pausing, resetting or reloading does not extend this period. Create a new session when it expires.</p>
           <details>
-            <summary>What if two sessions get the same code?</summary>
+            <summary>How do I avoid connecting to the wrong timer?</summary>
             <div>
-              <p>Creation retries codes already in use, up to eight attempts. If none is available, creation fails; it never joins another session.</p>
-              <p>After joining, the display remembers that specific session across reconnection and reloading. If the code now belongs to a different session, <b>SESSION CHANGED</b> appears and synchronization stops without showing the other timer.</p>
-              <p><b>Copy link</b> identifies the session, so an old link will not display another timer if its code is reused. Prefer the copied link when practical. A mistyped six-digit code can still display another active timer on the first connection. Check both screens before starting. This protects against accidental session changes; it does not verify the timekeeper's identity.</p>
+              <p>Use <b>Copy link</b> or check all six digits carefully. New sessions use an available code, but a mistyped code can display another timer.</p>
+              <p>After joining, the display checks that it is reconnecting to the same session. If a code is reused after a session ends, a saved connection or old display link will not switch to the other timer.</p>
             </div>
           </details>
-          <p>Creating or joining a session automatically resets a standalone timer on that device. Invalid input does not reset it. Joining a session already in progress leaves the timekeeper's timer running.</p>
-          <p><strong>The timekeeper controls the timer. The presenter display is read-only.</strong> It cannot start, pause, reset, edit presets, or ring bells.</p>
-          <p><b>For the next presenter on the same two devices, Reset is enough.</b> It keeps the same code; there is no need to end and recreate the session. To finish sharing, select the six-digit code in the timekeeper's top toolbar, then press <b>End session</b>. Sharing ends directly without a confirmation dialog. <b>Connection → Leave</b> on the presenter display disconnects only that display.</p>
-          <p>If you leave the timekeeper tab open without ending the session, the connection remains active. A running timer continues counting overtime after Q&amp;A; a paused timer stays paused. Sessions expire <b>24 hours after creation</b>, even after pausing, resetting or reloading. In PeerJS mode, a disconnected presenter display cannot receive an End session notice and may continue its last timing state until expiry.</p>
         </section>
 
         <section id="connections" aria-labelledby="connections-title">
           <h2 id="connections-title">Connection options</h2>
-          <p>Normally, leave <b>Connect → Server</b> empty. “Automatic” is the placeholder, not a value you need to enter.</p>
-          <h3>GitHub Pages</h3>
-          <p>No additional account or server setup is required. The app uses <b>PeerJS</b> and public connection services automatically.</p>
-          <p>The timekeeper's connection dialog shows <b>Waiting for presenter</b> when no display is connected, <b>Presenter connected</b> for one, or a count such as <b>2 presenters connected</b>. With a local or Cloudflare relay, <b>Connected</b> confirms the server connection; it does not report presenter presence.</p>
-          <p>“External connection services” means a public <b>signaling server</b> that introduces the two browsers and <b>STUN/TURN servers</b> that help them connect across networks. Data is sent directly when possible; a TURN server may relay it. The app files live on GitHub Pages, but this pairing uses services outside GitHub.</p>
-          <p>Both devices need internet access. Public services or venue network restrictions can prevent a connection. Test with the actual devices and network before use.</p>
-          <p>With a local or Cloudflare relay, start, pause, and reset changes normally appear on the presenter within about <b>two seconds plus network delay</b>. Both screens use the same time reference, so the presenter catches up when an update arrives. Countdown, overtime, and automatic phase changes continue locally between requests.</p>
-          <p>For Cloudflare relay setup, see the <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#cloudflare" target="_blank" rel="noopener">README instructions</a>.</p>
-
+          <p>Normally, leave <b>Connect → Server</b> empty, showing Automatic.</p>
+          <h3>Using the GitHub Pages app</h3>
+          <p>Both devices need internet access. No account or server setup is required.</p>
+          <p>The timekeeper's connection dialog shows <b>Waiting for presenter</b> when no display is connected, <b>Presenter connected</b> for one, or a count such as <b>2 presenters connected</b>.</p>
+          <p>If pairing fails on university or venue Wi-Fi, <strong>try moving just one device to mobile data or a phone hotspot using mobile data.</strong> See <a href="#connection-help">connection troubleshooting</a>.</p>
+          <h3>Using a relay server</h3>
+          <p>With a local or Cloudflare relay, changes normally appear on the presenter within about <b>two seconds plus network delay</b>. Timing stays synchronized: the display catches up to the current elapsed time when an update arrives.</p>
+          <p>In this mode, <b>Connected</b> confirms the server connection. Also check that the presenter display follows the timekeeper.</p>
+          <p>For Cloudflare setup, see the <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#cloudflare" target="_blank" rel="noopener">README instructions</a>.</p>
           <details>
-            <summary>Two devices on a local network, without internet</summary>
-            <div>
-              <p>Download and extract the project. On a computer with <b>Node.js 22.13 or later</b>, open a terminal in the project folder and run:</p>
-              <pre><code>npm start</code></pre>
-              <p>No package installation is needed for this local runtime. Open the <b>same LAN address printed by the server</b>, for example <code>http://192.168.1.20:8787</code>, on both devices. Leave Server URL empty, then create and join a session.</p>
-              <p>Keep the server running. Its sessions disappear when it stops. Both devices must be able to reach the server over Wi-Fi or a wired network; guest Wi-Fi can block this. The other device cannot reach the server using <code>localhost</code>.</p>
-            </div>
+            <summary>Connecting two devices without internet</summary>
+            <div><p>Run a local relay server on the same LAN. See the <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md" target="_blank" rel="noopener">README</a> for setup. Both devices must be able to reach the server, and it must stay running during the session.</p></div>
           </details>
         </section>
 
@@ -171,41 +161,46 @@
           <h2 id="troubleshooting-title">Troubleshooting</h2>
           <details>
             <summary>The bell is silent</summary>
-            <div><p>Test <b>Ring bell</b> on the <b>timekeeper</b>. Check the device volume, browser-tab mute state, audio output, and the volume slider in Settings. Pressing the button also gives the browser the interaction it may need to enable audio. For scheduled bells, check that <b>Auto bells</b> is on. The presenter display is always silent.</p></div>
+            <div><p>Press <b>Ring bell</b> on the <b>timekeeper</b>. Check the device volume, browser-tab mute state, audio output, and the volume slider in Settings. For scheduled bells, turn <b>Auto bells</b> on.</p></div>
           </details>
           <details>
             <summary id="connection-help">The presenter display will not connect</summary>
             <div>
-              <p>Check all six digits, including leading zeros, and use the same app URL and connection method on both devices. Leave Server URL empty unless you configured a relay. Keep the timekeeper tab open.</p>
-              <p>University or venue Wi-Fi may restrict communication between devices. <strong>When using GitHub Pages, try moving just one device to mobile data or a phone hotspot that uses mobile data.</strong> Either the timekeeper or presenter can use the mobile connection.</p>
+              <p>Check all six digits, including leading zeros, and use the same app URL on both devices. Leave Server empty unless you configured a relay, and keep the timekeeper tab open.</p>
+              <p>University or venue Wi-Fi may restrict connections. With the GitHub Pages app, try these steps:</p>
               <ol>
-                <li>Keep one device on the venue Wi-Fi and connect the other through a <b>phone hotspot using mobile data</b> or another independent internet connection. On a cellular-enabled tablet, you can turn off Wi-Fi and use mobile data directly.</li>
+                <li>Keep one device on the venue Wi-Fi and move the other to <b>a phone hotspot using mobile data</b> or mobile data directly. Either the timekeeper or presenter can use the mobile connection.</li>
                 <li>If the presenter shows <b>Connection unavailable</b>, select <b>Leave</b> in its connection dialog.</li>
                 <li>On the presenter, open <b>Connect</b>, enter the current six-digit code shown on the timekeeper, and select <b>Join</b>.</li>
               </ol>
-              <p>Network restrictions may still prevent a connection. Check synchronization with the actual devices and connections before the event.</p>
-              <p>For a local relay, use the server's LAN address on both devices and networks that can reach that server. The mobile-data workaround above is for automatic pairing on GitHub Pages.</p>
+              <p>This may not work on every network. Check with the actual devices and connections before the event. With a local relay, both devices need a network that can reach that server.</p>
             </div>
           </details>
           <details>
             <summary>“Reconnecting…” appears, or the screens disagree</summary>
-            <div><p>In Display/Presenter view, <b>Reconnecting…</b> appears below the timer while the connection is being restored. The presenter display continues from its last confirmed state during a brief disconnection. A new pause or reset on the timekeeper cannot appear there until reconnection. Check the connection before relying on the display. If necessary, leave on the presenter display and rejoin with the current code.</p><p>Keep the timekeeper tab open. Closing it interrupts a PeerJS session; reloading attempts restoration but can also interrupt the connection. Reloading or closing the page does not show a confirmation dialog. If the session has ended or expired, create a new one.</p></div>
+            <div>
+              <p>The connection is being restored. While disconnected, the presenter continues from its last received state but cannot receive a new pause, reset or End session. If it does not reconnect, use <b>Leave → Connect → Join</b> on the presenter.</p>
+              <p>Keep the timekeeper tab open. Closing it interrupts GitHub Pages pairing. If reloading cannot restore the session, or it has ended or expired, create a new one.</p>
+            </div>
           </details>
           <details>
-            <summary>“SESSION CHANGED” appears, or an old session cannot be restored</summary>
-            <div><p>The saved connection no longer matches the session using that code. Leave on the presenter display, then open a new link copied from the intended timekeeper. Create a new session if the old one has ended.</p><p>When updating from an older version without saved session identifiers, reload the app on both devices and create a new session between talks. Old connection details cannot be restored. Do not update during a presentation.</p></div>
+            <summary>“SESSION CHANGED” appears</summary>
+            <div><p>The code now identifies a different session, so the connection has stopped. Choose <b>Leave</b> on the presenter, then open a new link copied from the intended timekeeper. If the original session has ended, create a new one.</p></div>
           </details>
           <details>
             <summary>Changing a preset or time resets the timer</summary>
-            <div><p>This is expected: a different preset, or a saved change to its name or times, returns the timer to the stopped, ready state. Press <b>Start</b> to begin again. Opening Settings, saving unchanged values, or changing sound or display settings does not reset it. The presenter display remains read-only; make changes on the timekeeper.</p></div>
+            <div><p>Changing the preset, its name or its times returns the timer to the stopped, ready state. Make changes on the timekeeper and press <b>Start</b> to begin again. Volume and Auto bells changes do not reset it.</p></div>
           </details>
           <details>
             <summary>Full screen is unavailable, or the device sleeps</summary>
-            <div><p><b>Display</b> provides the large clock even when full screen is unavailable. While the app is visible, it requests screen wake lock for a running standalone timer, an active session, or standalone Display view. Active sessions and Display view are covered before Start and while paused.</p><p>Support and permission depend on the browser and operating system; you can still turn the screen off manually. Keep the tab in the foreground and adjust the device's sleep settings if needed. A sleeping device cannot reliably send updates or ring bells.</p></div>
+            <div>
+              <p><b>Display</b> provides the large clock even when full screen is unavailable. Where supported, the app prevents automatic screen sleep while timing, in Display view, or during a connected session. Display view and connected sessions are also covered before Start and while paused.</p>
+              <p>Keep the timer tab in the foreground. Some devices or browsers cannot keep the screen awake, so increase the screen timeout in the device settings if needed. Synchronization and bells may stop while the device sleeps.</p>
+            </div>
           </details>
           <details>
             <summary>Can I use one computer offline?</summary>
-            <div><p>Yes. From the extracted project, open <code>dist/index.html</code> in a browser. Timing, the bell recording, and both help languages are included locally. For offline synchronization, use the local relay described above. PeerJS and Cloudflare connections need internet access.</p></div>
+            <div><p>Yes. Download and extract the project, then open <code>dist/index.html</code> in a browser. The timer, bells and Help work offline.</p></div>
           </details>
         </section>
 
@@ -216,23 +211,15 @@
             <tbody>
               <tr><td><kbd>Space</kbd></td><td>Start, pause or resume</td></tr>
               <tr><td><kbd>B</kbd></td><td>Ring one bell</td></tr>
-              <tr><td><kbd>R</kbd></td><td>Reset directly</td></tr>
+              <tr><td><kbd>R</kbd></td><td>Reset</td></tr>
               <tr><td><kbd>F</kbd></td><td>Toggle full screen</td></tr>
-              <tr><td><kbd>S</kbd></td><td>Toggle display view; open Connection on a presenter display</td></tr>
+              <tr><td><kbd>S</kbd></td><td>Toggle Display; open Connection on a presenter display</td></tr>
               <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Select a preset; a different preset automatically resets the timer</td></tr>
-              <tr><td><kbd>Esc</kbd></td><td>Close a dialog; leave display view on the timekeeper or open Connection on a presenter display</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Close a dialog; leave Display on the timekeeper or open Connection on a presenter display</td></tr>
             </tbody>
           </table>
-          <p class="subtle">Timer shortcuts are disabled while typing or while a dialog is open. A focused button keeps its normal keyboard behavior. On a presenter display, only view controls are available. All essential actions also have touch controls.</p>
+          <p class="subtle">Timer shortcuts are unavailable while typing or while a dialog is open. On a presenter display, only view controls are available.</p>
         </section>
-        <footer>
-          <p>Presentation Timer 1.0.0 · Help is included in the download and works offline.</p>
-          <nav class="reference-links" aria-label="Official technical references">
-            <a href="https://peerjs.com/server/cloud" target="_blank" rel="noopener">PeerServer Cloud</a>
-            <a href="https://webrtc.org/getting-started/turn-server" target="_blank" rel="noopener">WebRTC &amp; TURN</a>
-            <a href="https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API" target="_blank" rel="noopener">Browser background behavior</a>
-          </nav>
-        </footer>
       </main>
     </div>
   </div>
