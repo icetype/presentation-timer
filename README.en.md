@@ -59,11 +59,11 @@ A connected Presenter uses the Timekeeper's settings for its display. Its own sa
 1. Open the [public app](https://icetype.github.io/presentation-timer/) on both devices.
 2. On the Timekeeper, select **Connect → Create session**.
 3. On the Presenter, open **Connect**, enter the six-digit code, and press **Join**. Include any leading zero. Alternatively, open the display link obtained with **Copy link** on the Timekeeper.
-4. Once the Presenter shows the large timer, use the Timekeeper to start, pause, reset, and make other changes.
+4. Once the connection is confirmed, the connection dialogs close automatically. Check the large Presenter display, then use the Timekeeper to start, pause, reset, and make other changes.
 
 For normal use, leave **Connect → Server** empty, showing **Automatic**. Both devices need internet access when using the public app.
 
-The Timekeeper's connection dialog shows **Waiting for presenter** before a display joins, **Presenter connected** for one, or the number of connected displays. With a local or Cloudflare relay, described below, **Connected** indicates the server connection and does not report the number of Presenters.
+The Timekeeper's connection dialog shows **Waiting for presenter** before a display joins, **Presenter connected** for one, or the number of connected displays. With a local or Cloudflare relay, described below, **Connected** indicates the server connection and does not report the number of Presenters. Confirming a Presenter has joined through a relay may take a few seconds.
 
 Connect before the talk and check the time and controls on both screens. Additional Presenters can also join a running session. If a device has a standalone timer running, using **Create session** or **Join** resets that device's timer.
 

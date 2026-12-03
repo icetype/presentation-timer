@@ -131,7 +131,8 @@ function sessionState(preset, extra = {}) {
     elapsedAtAnchorMs: 0, anchorServerMs: 1700000000000, expiresAt: 1700086400000, preset: copy(preset), ...extra };
 }
 
-async function appFixture({ transport = "peer", activeSession, deferJoin = false, wake = "resolve" } = {}) {
+async function appFixture({ transport = "peer", activeSession, deferJoin = false, wake = "resolve",
+  url = "https://icetype.github.io/presentation-timer/", fetchImpl } = {}) {
   const document = documentFromHtml();
   const localStorage = storage({ [SETTINGS_KEY]: LOCAL });
   const sessionStorage = storage(activeSession ? { [SESSION_KEY]: activeSession } : {});
@@ -139,17 +140,23 @@ async function appFixture({ transport = "peer", activeSession, deferJoin = false
   const locks = [];
   const wakeRequests = [];
   const intervals = [];
+  const timeouts = new Map();
   let now = 0;
   let timerId = 0;
   const windowEvents = new Target();
-  const context = vm.createContext({ document, localStorage, sessionStorage, URL, HTMLElement: Element, console,
-    performance: { now: () => now }, location: new URL("https://icetype.github.io/presentation-timer/"),
+  const context = vm.createContext({ document, localStorage, sessionStorage, URL, AbortController, HTMLElement: Element, console,
+    performance: { now: () => now }, location: new URL(url),
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
-    setTimeout: () => ++timerId, clearTimeout() {},
+    setTimeout(callback, delay = 0) {
+      const id = ++timerId;
+      timeouts.set(id, { callback, at: now + Math.max(0, Number(delay) || 0) });
+      return id;
+    },
+    clearTimeout: (id) => timeouts.delete(id),
     setInterval: (callback) => { intervals.push(callback); return ++timerId; }, clearInterval() {},
     requestAnimationFrame: () => ++timerId,
     getComputedStyle: () => ({ paddingTop: "0", paddingBottom: "0", marginTop: "0", marginBottom: "0" }),
-    fetch: async () => { throw new Error("Unexpected network request in app regression test"); },
+    fetch: fetchImpl || (async () => { throw new Error("Unexpected network request in app regression test"); }),
   });
   context.window = context;
   context.history = { replaceState(_state, _unused, url) { context.location = new URL(url, context.location); } };
@@ -193,7 +200,8 @@ async function appFixture({ transport = "peer", activeSession, deferJoin = false
     activate(role, state) {
       this.code = state.code; this.role = role;
       return this.publish({ state: copy(state), elapsedMs: state.elapsedAtAnchorMs, pending: false, connectionStatus: "connected",
-        viewerCount: kind === "peer" && role === "host" ? 0 : null });
+        viewerCount: kind === "peer" && role === "host" ? 0 : null,
+        presenterJoined: kind === "relay" ? false : null });
     }
     async create(preset) { return this.activate("host", sessionState(preset)); }
     async join(code) {
@@ -230,7 +238,22 @@ async function appFixture({ transport = "peer", activeSession, deferJoin = false
     settings: () => JSON.parse(localStorage.getItem(SETTINGS_KEY)),
     join: async () => { element("join-code-input").value = "012345"; await dispatch("join-session-form", "submit"); },
     create: () => dispatch("create-session-button"),
-    tick: async (ms = 100) => { now += ms; intervals.forEach((callback) => callback()); await flush(); },
+    tick: async (ms = 100) => {
+      const end = now + ms;
+      // Run actual timeout callbacks in deadline order, including newly queued
+      // work, while interval callbacks remain a single deterministic heartbeat.
+      for (;;) {
+        const next = [...timeouts].filter(([, timer]) => timer.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next) break;
+        timeouts.delete(next[0]);
+        now = next[1].at;
+        next[1].callback();
+        await flush();
+      }
+      now = end;
+      intervals.forEach((callback) => callback());
+      await flush();
+    },
     visibility: async (state) => { document.visibilityState = state; await document.emit("visibilitychange"); await flush(); },
     focus: async () => { await windowEvents.emit("focus"); await flush(); },
   };
@@ -276,7 +299,7 @@ test("restoring a Timekeeper still adopts and saves the authoritative preset", a
   assert.deepEqual(app.settings().presets[0], LOCAL.presets[0]);
 });
 
-test("P2P Timekeeper presence updates without a new timer revision and relay stays Connected", async () => {
+test("Timekeeper connection status updates without a new timer revision for peer presence and relay join acknowledgement", async () => {
   const app = await appFixture();
   await app.create();
   const client = app.clients[0];
@@ -294,7 +317,216 @@ test("P2P Timekeeper presence updates without a new timer revision and relay sta
   const relay = await appFixture({ transport: "relay" });
   await relay.create();
   relay.clients[0].publish({ viewerCount: 0 });
+  assert.equal(relay.element("connected-state").textContent, "Waiting for presenter");
+  relay.clients[0].publish({ presenterJoined: true });
   assert.equal(relay.element("connected-state").textContent, "Connected");
+  assert.equal(relay.clients[0].view.state.revision, 0);
+});
+
+test("P2P Create keeps the code visible until a Presenter is ready, then closes after 500 ms", async () => {
+  const app = await appFixture();
+  const dialog = app.element("sync-dialog");
+  assert(!dialog.querySelectorAll("button").some((button) => button.id === "sync-fullscreen-button"));
+  for (const id of ["fullscreen-button", "display-fullscreen-button"]) {
+    const button = app.element(id);
+    assert(!dialog.contains(button));
+    assert.equal(button.getAttribute("aria-label"), "Full screen");
+    assert.equal(button.listeners.get("click").length, 1, `${id} remains usable`);
+  }
+  await app.dispatch("sync-button");
+  await app.create();
+  const client = app.clients[0];
+  assert.equal(app.element("connected-state").textContent, "Waiting for presenter");
+  await app.tick(3000);
+  assert.equal(dialog.open, true, "creating a P2P code alone is not a Presenter connection");
+  client.publish({ viewerCount: 1, pending: true });
+  await app.tick(1000);
+  assert.equal(dialog.open, true, "a pending connection cannot dismiss the dialog");
+  client.publish({ pending: false });
+  assert.equal(app.element("connected-state").textContent, "Presenter connected");
+  await app.tick(250);
+  client.publish();
+  await app.tick(249);
+  assert.equal(dialog.open, true, "the success status stays visible for the full 500 ms");
+  await app.tick(1);
+  assert.equal(dialog.open, false, "a repeated state update does not restart the countdown");
+});
+
+test("relay Timekeeper waits for Presenter acknowledgement and successful joins show Connected for 500 ms", async () => {
+  for (const [transport, role] of [["relay", "host"], ["peer", "viewer"], ["relay", "viewer"]]) {
+    const app = await appFixture({ transport, deferJoin: role === "viewer" });
+    const dialog = app.element("sync-dialog");
+    await app.dispatch("sync-button");
+    if (role === "host") {
+      await app.create();
+      await app.tick(4000);
+      assert.equal(dialog.open, true, "server readiness alone must not hide the code before a Presenter joins");
+      assert.equal(app.element("connected-state").textContent, "Waiting for presenter");
+      app.clients[0].publish({ presenterJoined: true });
+    }
+    else {
+      await app.join();
+      assert(app.document.body.classList.contains("speaker-mode"));
+      await app.tick(1000);
+      assert.equal(dialog.open, true, `${transport}: a Join still in progress stays open`);
+      app.clients[0].completeJoin();
+      await flush();
+    }
+    assert.equal(app.element("connected-state").textContent, "Connected");
+    assert.equal(dialog.open, true, `${transport} ${role}: success must be visible`);
+    await app.tick(499);
+    assert.equal(dialog.open, true);
+    await app.tick(1);
+    assert.equal(dialog.open, false);
+    if (role === "viewer") assert(app.document.body.classList.contains("speaker-mode"));
+  }
+});
+
+test("a legacy relay without Presenter acknowledgement keeps the host code visible", async () => {
+  const app = await appFixture({ transport: "relay" });
+  await app.dispatch("sync-button");
+  await app.create();
+  const client = app.clients[0];
+  client.publish({ presenterJoined: null });
+  assert.equal(app.element("connected-state").textContent, "Connected");
+  await app.tick(5000);
+  assert.equal(app.element("sync-dialog").open, true);
+  client.publish();
+  await app.tick(5000);
+  assert.equal(app.element("sync-dialog").open, true);
+});
+
+test("an interrupted connection cancels dismissal and transient recovery starts a new 500 ms", async () => {
+  const interruptions = [
+    { name: "reconnecting", change: { connectionStatus: "reconnecting" }, recovery: { connectionStatus: "connected" } },
+    { name: "pending", change: { pending: true }, recovery: { pending: false } },
+    { name: "no state", change: { state: null }, recovery: { state: sessionState(REMOTE) } },
+    { name: "Presenter left", host: true, change: { viewerCount: 0 }, recovery: { viewerCount: 1 } },
+    { name: "session ended", change: { state: null, connectionStatus: "expired" } },
+    { name: "connection unavailable", change: { connectionStatus: "unavailable" } },
+  ];
+  for (const { name, host, change, recovery } of interruptions) {
+    const app = await appFixture();
+    const dialog = app.element("sync-dialog");
+    await app.dispatch("sync-button");
+    await (host ? app.create() : app.join());
+    const client = app.clients[0];
+    if (host) client.publish({ viewerCount: 1 });
+    await app.tick(200);
+    client.publish(change);
+    await app.tick(500);
+    assert.equal(dialog.open, true, `${name}: an obsolete success cannot close the dialog`);
+    if (recovery) {
+      client.publish(recovery);
+      await app.tick(499);
+      assert.equal(dialog.open, true, `${name}: recovery gets a fresh success interval`);
+      await app.tick(1);
+      assert.equal(dialog.open, false);
+    }
+  }
+});
+
+test("manually reopened connection dialogs remain open through later updates and reconnects", async () => {
+  for (const host of [false, true]) {
+    for (const manualClose of [false, true]) {
+      const app = await appFixture();
+      const dialog = app.element("sync-dialog");
+      await app.dispatch("sync-button");
+      await (host ? app.create() : app.join());
+      const client = app.clients[0];
+      if (host) client.publish({ viewerCount: 1 });
+      await app.tick(manualClose ? 200 : 500);
+      if (manualClose) await app.dispatch("close-sync");
+      assert.equal(dialog.open, false);
+      await app.dispatch(host ? "sync-button" : "exit-speaker-button");
+      await app.tick(1000);
+      assert.equal(dialog.open, true, "the original close timer must not affect an immediate reopen");
+      client.publish();
+      client.publish({ pending: true });
+      client.publish({ pending: false });
+      client.publish({ connectionStatus: "reconnecting" });
+      client.publish({ connectionStatus: "connected" });
+      await app.tick(1000);
+      assert.equal(dialog.open, true, "later state updates cannot re-arm automatic dismissal");
+    }
+  }
+});
+
+test("closing during transport detection cancels auto-close while an uninterrupted Create still closes after 500 ms", async () => {
+  for (const manuallyReopened of [false, true]) {
+    let finishDetection;
+    const app = await appFixture({ url: "https://timer.example/", fetchImpl: (url) => {
+      assert.equal(url.href, "https://timer.example/api/health");
+      return new Promise((resolve) => { finishDetection = () => resolve({ status: 404 }); });
+    } });
+    const dialog = app.element("sync-dialog");
+    await app.dispatch("sync-button");
+    const creating = app.create();
+    await flush();
+    assert.equal(typeof finishDetection, "function");
+    assert.equal(app.clients.length, 0, "transport detection is still pending");
+    if (manuallyReopened) {
+      await app.dispatch("close-sync");
+      await app.dispatch("sync-button");
+    }
+    finishDetection();
+    await creating;
+    const client = app.clients[0];
+    client.publish({ viewerCount: 1 });
+    assert.equal(app.element("connected-state").textContent, "Presenter connected");
+    await app.tick(499);
+    assert.equal(dialog.open, true);
+    await app.tick(1);
+    assert.equal(dialog.open, manuallyReopened, "finishing detection cannot undo a manual dismissal");
+    if (manuallyReopened) {
+      client.publish();
+      client.publish({ connectionStatus: "reconnecting" });
+      client.publish({ connectionStatus: "connected" });
+      await app.tick(1000);
+      assert.equal(dialog.open, true, "the reopened dialog remains open after later heartbeats and recovery");
+    }
+  }
+});
+
+test("leaving and creating a new session prevents the earlier success timer from closing it", async () => {
+  const app = await appFixture();
+  const dialog = app.element("sync-dialog");
+  await app.dispatch("sync-button");
+  await app.join();
+  await app.tick(200);
+  await app.dispatch("leave-session-button");
+  await app.dispatch("sync-button");
+  await app.create();
+  assert.equal(app.clients.length, 2);
+  await app.tick(400);
+  assert.equal(dialog.open, true, "the new P2P host is still waiting for its Presenter");
+  app.clients[1].publish({ viewerCount: 1 });
+  await app.tick(499);
+  assert.equal(dialog.open, true);
+  await app.tick(1);
+  assert.equal(dialog.open, false, "the new session has its own success interval");
+});
+
+test("host restore and display-link autojoin do not close a dialog opened later", async () => {
+  const activeSession = { code: "012345", baseUrl: "", transport: "peer", hostToken: "host-token", state: sessionState(REMOTE) };
+  for (const options of [
+    { activeSession },
+    { activeSession: { ...activeSession, transport: "relay", baseUrl: "https://relay.example" } },
+    { url: `https://icetype.github.io/presentation-timer/?room=012345&session=${SESSION_ID}&transport=peer` },
+  ]) {
+    const app = await appFixture(options);
+    const dialog = app.element("sync-dialog");
+    const client = app.clients[0];
+    assert.equal(dialog.open, false);
+    await app.dispatch(client.role === "host" ? "sync-button" : "exit-speaker-button");
+    client.publish({ viewerCount: 1 });
+    await app.tick(1000);
+    assert.equal(dialog.open, true, "restoring or following a link cannot arm a later dialog close");
+    client.publish({ connectionStatus: "reconnecting" });
+    client.publish({ connectionStatus: "connected" });
+    await app.tick(1000);
+    assert.equal(dialog.open, true);
+  }
 });
 
 test("local Display keeps ready and paused screens awake and exiting releases the lock", async () => {

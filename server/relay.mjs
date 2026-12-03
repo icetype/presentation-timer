@@ -4,8 +4,9 @@
  * createRelayHandler(store, { now, allowedOrigins }) returns a Request handler.
  * Store contract (all async): get(code), insert(record),
  * compareAndSwap(code, revision, nextRecord, validAt), delete(code, hostHash),
- * and optional deleteExpired(now) and health(). Records are private; only record.state is
- * returned to viewers. The host token itself is never retained by the store.
+ * markPresenterJoined(code, sessionId, validAt), and optional deleteExpired(now)
+ * and health(). Records are private; viewer responses use explicit allowlists.
+ * The host token itself is never retained by the store.
  */
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -206,10 +207,11 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
             elapsedAtAnchorMs: 0,
             anchorServerMs: createdAt,
             preset,
-            expiresAt: createdAt + SESSION_TTL_MS
+            expiresAt: createdAt + SESSION_TTL_MS,
+            presenterJoined: false
           };
           const record = { code, hostHash, revision: 0, lastRequestId: null, state, expiresAt: state.expiresAt };
-          if (await store.insert(record)) return respond({ state: publicState(record), hostToken }, 201);
+          if (await store.insert(record)) return respond({ state: publicState(record), presenterJoined: false, hostToken }, 201);
         }
         return respond({ error: 'session_unavailable', message: 'Could not allocate a session. Please try again.' }, 503);
       }
@@ -222,9 +224,23 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
       if ((!isAction && !['GET', 'DELETE'].includes(request.method)) || (isAction && request.method !== 'POST')) {
         return respond({ error: 'method_not_allowed' }, 405);
       }
-      const record = await store.get(code);
+      let record = await store.get(code);
       if (!liveRecord(record)) return notFound();
-      if (request.method === 'GET') return respond({ state: publicState(record) });
+      if (request.method === 'GET') {
+        const presenterSession = url.searchParams.get('presenter');
+        if (record.state.presenterJoined !== true && /^[a-f0-9]{32}$/.test(presenterSession || '')
+            && presenterSession === record.state.sessionId) {
+          // Piggyback the first confirmed join on the Presenter's normal poll.
+          // A host read cannot acknowledge itself, and reused codes stay pinned
+          // to the immutable session identity. No later poll needs a write.
+          if (await store.markPresenterJoined(code, presenterSession, now())) record.state.presenterJoined = true;
+          else {
+            record = await store.get(code);
+            if (!liveRecord(record)) return notFound();
+          }
+        }
+        return respond({ state: publicState(record), presenterJoined: record.state.presenterJoined === true });
+      }
 
       const authorization = request.headers.get('authorization') || '';
       const tokenMatch = /^Bearer ([a-fA-F0-9]{64})$/.exec(authorization);
@@ -312,7 +328,18 @@ export class MemoryStore {
   async compareAndSwap(code, revision, record, validAt = 0) {
     const existing = this.records.get(code);
     if (!existing || existing.hostHash !== record.hostHash || existing.revision !== revision || existing.expiresAt <= validAt) return false;
-    this.records.set(code, structuredClone(record));
+    const next = structuredClone(record);
+    // The join acknowledgement is independent of timer revisions. Preserve a
+    // join that arrived after the action's read instead of overwriting it.
+    next.state.presenterJoined = existing.state.presenterJoined === true;
+    this.records.set(code, next);
+    return true;
+  }
+  async markPresenterJoined(code, sessionId, validAt) {
+    const record = this.records.get(code);
+    if (!record || record.state.sessionId !== sessionId || record.expiresAt <= validAt
+        || record.state.presenterJoined === true) return false;
+    record.state.presenterJoined = true;
     return true;
   }
   async delete(code, hostHash) {
@@ -362,8 +389,13 @@ export class D1Store {
     return false;
   }
   async compareAndSwap(code, revision, record, validAt = 0) {
-    const result = await this.db.prepare('UPDATE timer_sessions SET revision = ?, last_request_id = ?, state_json = ?, expires_at = ? WHERE code = ? AND host_hash = ? AND revision = ? AND expires_at > ?')
+    const result = await this.db.prepare("UPDATE timer_sessions SET revision = ?, last_request_id = ?, state_json = json_set(?, '$.presenterJoined', json(CASE WHEN json_extract(state_json, '$.presenterJoined') = 1 THEN 'true' ELSE 'false' END)), expires_at = ? WHERE code = ? AND host_hash = ? AND revision = ? AND expires_at > ?")
       .bind(record.revision, record.lastRequestId, JSON.stringify(record.state), record.expiresAt, code, record.hostHash, revision, validAt).run();
+    return Number(result.meta?.changes || 0) > 0;
+  }
+  async markPresenterJoined(code, sessionId, validAt) {
+    const result = await this.db.prepare("UPDATE timer_sessions SET state_json = json_set(state_json, '$.presenterJoined', json('true')) WHERE code = ? AND json_extract(state_json, '$.sessionId') = ? AND expires_at > ? AND COALESCE(json_extract(state_json, '$.presenterJoined'), 0) != 1")
+      .bind(code, sessionId, validAt).run();
     return Number(result.meta?.changes || 0) > 0;
   }
   async delete(code, hostHash) {

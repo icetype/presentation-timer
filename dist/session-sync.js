@@ -186,6 +186,7 @@
       this._code = "";
       this._sessionId = null;
       this._hostToken = null;
+      this._presenterJoined = null;
       this._pending = false;
       this._status = "idle";
       this._lastSuccessAt = null;
@@ -268,6 +269,7 @@
         connected: connectionStatus === "connected",
         pending: expired ? false : this._pending,
         connectionStatus,
+        presenterJoined: this._presenterJoined,
         error: expired ? "This session has ended or expired. Create a new session." : this._lastError?.message || null,
       };
     }
@@ -343,6 +345,12 @@
       this._sessionId = incoming.sessionId;
       this._clock.observe(timing);
       if (!this._state || incoming.revision > this._state.revision) this._state = cloneState(incoming);
+      // This records a completed first join, not ongoing Presenter presence.
+      // Keep it separate from timer revisions, and never undo it with an older
+      // response. An omitted flag keeps older relays compatible.
+      if (typeof payload.presenterJoined === "boolean") {
+        this._presenterJoined = this._presenterJoined === true || payload.presenterJoined;
+      }
       // A delayed older response is still evidence of connectivity, but must
       // never roll the room state back or change a confirmed run identifier.
       this._code = this._state.code;
@@ -464,7 +472,11 @@
       const epoch = this._epoch;
       const poll = (async () => {
         try {
-          const { payload, timing } = await this._request(`/api/sessions/${encodeURIComponent(this._code)}`);
+          // Acknowledge only a state this Presenter has already accepted. The
+          // normal next poll carries it, without another request or a host key.
+          const presenter = this.role === "viewer" && this._state && this._sessionId
+            ? `?presenter=${encodeURIComponent(this._sessionId)}` : "";
+          const { payload, timing } = await this._request(`/api/sessions/${encodeURIComponent(this._code)}${presenter}`);
           this._assertCurrent(epoch);
           this._accept(payload, timing);
           this._emit();

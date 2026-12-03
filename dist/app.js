@@ -65,6 +65,8 @@
   let automaticBellHolds = 0;
   let remotePresetSignature = "";
   let viewerDisplayReady = false;
+  let syncDialogAutoClose = false;
+  let syncDialogCloseTimer = null;
   let syncTransport = "relay";
   let detectedTransport = null;
   let lastSyncRender = "";
@@ -110,6 +112,7 @@
         if (view.viewerCount === 0) return "Waiting for presenter";
         return view.viewerCount === 1 ? "Presenter connected" : `${view.viewerCount} presenters connected`;
       }
+      if (view.role === "host" && view.presenterJoined === false) return "Waiting for presenter";
       return "Connected";
     }
     if (view?.connectionStatus === "expired") return "Session ended";
@@ -134,7 +137,7 @@
 
   function renderSync(view = sharedView()) {
     const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation,
-      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, view?.viewerCount, isViewer()]);
+      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, view?.viewerCount, view?.presenterJoined, isViewer()]);
     if (signature === lastSyncRender) return;
     lastSyncRender = signature;
     const active = Boolean(view);
@@ -171,6 +174,51 @@
     if (snapshot === lastSessionSnapshot) return;
     try { sessionStorage.setItem(ACTIVE_SESSION_KEY, snapshot); lastSessionSnapshot = snapshot; }
     catch (_) { /* Joining remains usable without persistent browser storage. */ }
+  }
+
+  function cancelSyncDialogClose(disarm = false) {
+    if (syncDialogCloseTimer !== null) clearTimeout(syncDialogCloseTimer);
+    syncDialogCloseTimer = null;
+    if (disarm) syncDialogAutoClose = false;
+  }
+
+  function syncConnectionReady(view) {
+    return Boolean(view?.state && view.connected && !view.pending && view.connectionStatus === "connected"
+      && (syncIntent !== "host" || (syncTransport === "peer" ? view.viewerCount > 0 : view.presenterJoined === true)));
+  }
+
+  function updateSyncDialogClose(view) {
+    if (!syncDialogAutoClose) return;
+    if (TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)) {
+      cancelSyncDialogClose(true);
+      return;
+    }
+    if (!syncConnectionReady(view)) {
+      cancelSyncDialogClose();
+      return;
+    }
+    text($("sync-error"), "");
+    const dialog = $("sync-dialog");
+    if (!dialog.open) {
+      cancelSyncDialogClose(true);
+      return;
+    }
+    if (syncDialogCloseTimer !== null) return;
+    const client = syncClient;
+    const sessionId = view.state.sessionId;
+    const timeout = setTimeout(() => {
+      if (syncDialogCloseTimer !== timeout) return;
+      syncDialogCloseTimer = null;
+      const current = sharedView();
+      if (!syncDialogAutoClose || syncClient !== client || current?.state?.sessionId !== sessionId) return;
+      if (!syncConnectionReady(current)) {
+        updateSyncDialogClose(current);
+        return;
+      }
+      cancelSyncDialogClose(true);
+      dialog.close();
+    }, 500);
+    syncDialogCloseTimer = timeout;
   }
 
   function onSessionChange(view) {
@@ -211,13 +259,13 @@
         viewerDisplayReady = true;
         stopBells();
         text($("sync-error"), "");
-        $("sync-dialog").close();
         setSpeakerView(true);
       }
     }
     if (TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) stopBells();
     updateWakeLock();
     paint(currentState());
+    updateSyncDialogClose(view);
   }
 
   function openSyncDialog() {
@@ -260,6 +308,8 @@
     if (!restored && role === "host" && !(await applyDraft(false))) return;
     syncOperation = true;
     syncIntent = role;
+    cancelSyncDialogClose(true);
+    syncDialogAutoClose = !restored || role === "viewer";
     try {
       const baseUrl = restored?.baseUrl ?? $("sync-server-input").value.trim();
       renderSync();
@@ -278,7 +328,13 @@
       rememberSession();
     } catch (error) {
       text($("sync-error"), error.message || "Could not connect. Please try again.");
-      if (!syncClient?.code) { syncClient?.leave(); syncClient = null; syncIntent = null; setSpeakerView(false); }
+      if (!syncClient?.code) {
+        cancelSyncDialogClose(true);
+        syncClient?.leave();
+        syncClient = null;
+        syncIntent = null;
+        setSpeakerView(false);
+      }
       openSyncDialog();
     } finally {
       syncOperation = false;
@@ -288,6 +344,7 @@
   }
 
   function leaveSession() {
+    cancelSyncDialogClose(true);
     const old = syncClient;
     syncClient = null;
     syncIntent = null;
@@ -914,6 +971,7 @@
   $("sync-button").addEventListener("click", openSyncDialog);
 
   $("close-sync").addEventListener("click", () => $("sync-dialog").close());
+  $("sync-dialog").addEventListener("close", () => cancelSyncDialogClose(true));
   $("create-session-button").addEventListener("click", () => connectSession("host"));
   $("join-code-input").addEventListener("input", (event) => {
     event.target.value = event.target.value.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0)).replace(/\D/g, "").slice(0, 6);
@@ -933,11 +991,6 @@
       $("display-link-input").select();
       notify("Copy the selected link, then open it on the presenter device.");
     }
-  });
-  $("sync-fullscreen-button").addEventListener("click", () => {
-    $("sync-dialog").close();
-    setSpeakerView(true);
-    toggleFullscreen();
   });
   $("leave-session-button").addEventListener("click", async () => {
     if (syncOperation) return;

@@ -59,11 +59,11 @@
 1. 両端末で [公開版](https://icetype.github.io/presentation-timer/) を開きます。
 2. Timekeeper側で **Connect → Create session** を選びます。
 3. Presenter側で **Connect** を開き、6桁のコードを入力して **Join** を押します。先頭の0も入力してください。Timekeeperの **Copy link** で取得した表示用リンクを開くこともできます。
-4. Presenter側が大きな表示画面になったら、Timekeeper側で開始・一時停止・リセットなどを操作します。
+4. 接続が確認されると、接続画面が自動で閉じます。Presenterの大きな表示画面を確認し、Timekeeper側で開始・一時停止・リセットなどを操作します。
 
 通常、**Connect → Server** は空欄の **Automatic** のままで使えます。公開版での接続には、両端末のインターネット接続が必要です。
 
-Timekeeperの接続画面には、参加待ちなら **Waiting for presenter**、1台つながると **Presenter connected**、複数なら接続台数が表示されます。後述のローカル／Cloudflareリレーでは **Connected** がサーバーとの接続を示し、Presenterの接続台数は表示しません。
+Timekeeperの接続画面には、参加待ちなら **Waiting for presenter**、1台つながると **Presenter connected**、複数なら接続台数が表示されます。後述のローカル／Cloudflareリレーでは **Connected** がサーバーとの接続を示し、Presenterの接続台数は表示しません。リレーでの参加確認には数秒かかる場合があります。
 
 接続は発表前に済ませ、両画面の時間と動作を確認してください。進行中のセッションへPresenterを追加することもできます。**Create session**／**Join** を行う端末で単独タイマーが動いていた場合、そのタイマーはリセットされます。
 

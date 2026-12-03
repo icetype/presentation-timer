@@ -68,6 +68,8 @@ test('create and read expose only viewer state, with no token/hash leakage', asy
   assert.match(room.hostToken, /^[a-f0-9]{64}$/);
   assert.equal(room.state.status, 'ready');
   assert.equal(room.state.revision, 0);
+  assert.equal(room.presenterJoined, false);
+  assert.equal(room.state.presenterJoined, undefined, 'join metadata stays outside timer state');
   assert.equal(room.state.expiresAt, START_TIME + 86400000);
   const stored = await env.store.get(room.state.code);
   assert.notEqual(stored.hostHash, room.hostToken);
@@ -76,7 +78,8 @@ test('create and read expose only viewer state, with no token/hash leakage', asy
   const result = await env.request(`/api/sessions/${room.state.code.replace(/(.{3})/, '$1-')}`);
   assert.equal(result.response.status, 200);
   assert.deepEqual(result.data.state, room.state);
-  assert.deepEqual(Object.keys(result.data).sort(), ['serverReceivedAt', 'serverSentAt', 'state']);
+  assert.deepEqual(Object.keys(result.data).sort(), ['presenterJoined', 'serverReceivedAt', 'serverSentAt', 'state']);
+  assert.equal(result.data.presenterJoined, false);
   assert.equal(JSON.stringify(result.data).includes(room.hostToken), false);
   assert.equal(JSON.stringify(result.data).includes(stored.hostHash), false);
   assert.equal(result.response.headers.get('cache-control'), 'no-store');
@@ -317,7 +320,7 @@ test('preset changes atomically reset active, paused, Q&A and overtime sessions 
     assert.deepEqual(room.state.preset, preset);
     const after = await env.store.get(room.state.code);
     assert.equal(after.hostHash, before.hostHash);
-    assert.deepEqual(after.state, room.state);
+    assert.deepEqual(after.state, { ...room.state, presenterJoined: false });
     assert.deepEqual(writes[0].state, room.state, 'no intermediate old-preset reset is persisted');
     const runId = room.state.runId;
     const retry = await env.action(room, 'set-preset', { preset, revision: before.revision, requestId: 'edit-once' });
@@ -432,6 +435,117 @@ test('D1 adapter binds CAS owner/revision/expiry in SQL and keeps credential col
   await store.deleteExpired(START_TIME);
   assert.equal(calls[4].values[0], START_TIME);
 });
+
+for (const kind of ['memory', 'D1']) {
+  test(`${kind} only a session-bound Presenter poll acknowledges a join, once and without changing the timer`, async (t) => {
+    const database = kind === 'D1' ? sqliteD1(t) : null;
+    const store = database ? new D1Store(database.db) : new MemoryStore();
+    const env = setup({ store });
+    const room = await env.create();
+    const path = `/api/sessions/${room.state.code}`;
+    const before = await store.get(room.state.code);
+    const unrelatedSession = `${room.state.sessionId[0] === 'a' ? 'b' : 'a'}${room.state.sessionId.slice(1)}`;
+    let attempts = 0;
+    const mark = store.markPresenterJoined.bind(store);
+    store.markPresenterJoined = async (...args) => { attempts++; return mark(...args); };
+    for (const suffix of ['', '?presenter=', '?presenter=true', `?presenter=${'f'.repeat(31)}`, `?presenter=${unrelatedSession}`, `?presenter=${'A'.repeat(32)}`]) {
+      const result = await env.request(path + suffix);
+      assert.equal(result.response.status, 200);
+      assert.equal(result.data.presenterJoined, false, 'host reads and malformed or unrelated markers cannot self-confirm a join');
+      assert.deepEqual(result.data.state, room.state);
+    }
+    assert.equal(attempts, 0);
+    assert.deepEqual(await store.get(room.state.code), before);
+    const joined = await env.request(`${path}?presenter=${room.state.sessionId}`);
+    assert.equal(joined.response.status, 200);
+    assert.equal(joined.data.presenterJoined, true);
+    assert.equal(attempts, 1);
+    assert.deepEqual(joined.data.state, room.state, 'joining does not increment the revision, reset time, or extend expiry');
+    assert.deepEqual(await store.get(room.state.code), { ...before, state: { ...before.state, presenterJoined: true } });
+    assert.equal(joined.data.state.presenterJoined, undefined);
+    assert.equal(JSON.stringify(joined.data).includes(room.hostToken), false);
+    assert.equal(JSON.stringify(joined.data).includes(before.hostHash), false);
+    if (database) database.calls.length = 0;
+    for (const suffix of ['', `?presenter=${room.state.sessionId}`, '', `?presenter=${room.state.sessionId}`]) {
+      const result = await env.request(path + suffix);
+      assert.equal(result.data.presenterJoined, true);
+      assert.deepEqual(result.data.state, room.state);
+    }
+    assert.equal(attempts, 1, 'later polling performs no acknowledgement writes');
+    if (database) {
+      assert.equal(database.calls.length, 4);
+      assert(database.calls.every(call => call.method === 'first'), 'each later poll remains a single state read');
+    }
+  });
+
+  test(`${kind} a Presenter acknowledgement cannot mark a reused code or an expired session`, async (t) => {
+    const store = kind === 'D1' ? new D1Store(sqliteD1(t).db) : new MemoryStore();
+    const env = setup({ store });
+    const original = await env.create();
+    const other = await env.create();
+    const originalRecord = await store.get(original.state.code);
+    const otherRecord = await store.get(other.state.code);
+    const replacement = { ...otherRecord, code: original.state.code,
+      state: { ...otherRecord.state, code: original.state.code } };
+    await store.delete(other.state.code, otherRecord.hostHash);
+    const mark = store.markPresenterJoined.bind(store);
+    store.markPresenterJoined = async (...args) => {
+      await store.delete(original.state.code, originalRecord.hostHash);
+      await store.insert(replacement);
+      return mark(...args);
+    };
+    const result = await env.request(`/api/sessions/${original.state.code}?presenter=${original.state.sessionId}`);
+    assert.equal(result.response.status, 200);
+    assert.equal(result.data.state.sessionId, replacement.state.sessionId, 'the client can reject the replaced identity');
+    assert.equal(result.data.presenterJoined, false);
+    assert.deepEqual(await store.get(original.state.code), replacement, 'the previous Presenter cannot acknowledge the replacement');
+    store.markPresenterJoined = mark;
+    assert.equal(await mark(original.state.code, original.state.sessionId, env.now()), false);
+    const expired = await env.create();
+    const expiredBefore = await store.get(expired.state.code);
+    store.markPresenterJoined = async (...args) => {
+      env.setClock(expired.state.expiresAt);
+      return mark(args[0], args[1], env.now());
+    };
+    const late = await env.request(`/api/sessions/${expired.state.code}?presenter=${expired.state.sessionId}`);
+    assert.equal(late.response.status, 404, 'expiry between read and atomic acknowledgement cannot revive the room');
+    assert.deepEqual(await store.get(expired.state.code), expiredBefore);
+    assert.equal(await mark(expired.state.code, expired.state.sessionId, expired.state.expiresAt), false);
+  });
+
+  test(`${kind} timer writes preserve a simultaneous Presenter acknowledgement without a revision conflict`, async (t) => {
+    const store = kind === 'D1' ? new D1Store(sqliteD1(t).db) : new MemoryStore();
+    const env = setup({ store });
+    const room = await env.create();
+    const path = `/api/sessions/${room.state.code}`;
+    const cas = store.compareAndSwap.bind(store);
+    let interleaved = false;
+    store.compareAndSwap = async (...args) => {
+      if (!interleaved) {
+        interleaved = true;
+        const joined = await env.request(`${path}?presenter=${room.state.sessionId}`);
+        assert.equal(joined.data.presenterJoined, true);
+        assert.equal(joined.data.state.revision, 0);
+      }
+      return cas(...args);
+    };
+    env.advance(500);
+    const started = await env.action(room, 'start');
+    assert.equal(started.response.status, 200);
+    assert.equal(started.data.state.revision, 1);
+    assert.equal(started.data.state.status, 'running');
+    assert.equal(started.data.state.anchorServerMs, START_TIME + 500);
+    assert.equal(started.data.state.expiresAt, START_TIME + 86400000);
+    for (const type of ['pause', 'reset', 'set-preset']) {
+      assert.equal((await env.request(path)).data.presenterJoined, true, `${type}: the action cannot erase the acknowledgement`);
+      assert.equal((await env.action(room, type, { preset: PRESET })).response.status, 200);
+    }
+    const final = await env.request(path);
+    assert.equal(final.data.presenterJoined, true);
+    assert.equal(final.data.state.revision, 4, 'only timer actions advance the revision');
+    assert.equal(final.data.state.presenterJoined, undefined);
+  });
+}
 
 for (const kind of ['memory', 'D1']) {
   test(`${kind} session capacity refuses only new rooms and recovers after end or expiry`, async (t) => {

@@ -120,6 +120,164 @@ test("a lost verification response retains the already-created room and key", as
   assert.equal(f.client.exportCredentials().hostToken, TOKEN);
 });
 
+test("Presenter join acknowledgement rides the next normal poll after an accepted state", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const entry of ["code", "link", "restore"]) {
+    const f = fixture(t, ({ url, answer }) => answer({ state: state(),
+      presenterJoined: new URL(url).searchParams.get("presenter") === SESSION_ID }, 200, 0), {
+      pollIntervalMs: undefined,
+    });
+    if (entry === "restore") await f.client.restore({ code: "012345", sessionId: SESSION_ID });
+    else await f.client.join("012345", entry === "link" ? { sessionId: SESSION_ID } : undefined);
+    assert.equal(f.calls.length, 1, `${entry}: joining sends no extra acknowledgement request`);
+    assert.equal(new URL(f.calls[0].url).search, "", `${entry}: a first response must be accepted before acknowledging`);
+    assert.equal(f.client.getView().presenterJoined, false);
+    await tick(t, f, 1999);
+    assert.equal(f.calls.length, 1);
+    await tick(t, f, 1);
+    assert.equal(f.calls.length, 2, "the existing two-second poll carries acknowledgement");
+    assert.equal(new URL(f.calls[1].url).searchParams.get("presenter"), SESSION_ID);
+    assert.equal(f.calls[1].request.headers.Authorization, undefined);
+    assert.equal(f.client.getView().presenterJoined, true);
+    assert.equal(f.client.getView().state.revision, 0);
+    f.client.leave();
+  }
+});
+
+test("Timekeeper verification, restoration and later polling never acknowledge a Presenter", async (t) => {
+  for (const entry of ["create", "restore"]) {
+    const f = fixture(t, ({ request, answer }) => answer({ state: state(), presenterJoined: false,
+      ...(request.method === "POST" ? { hostToken: TOKEN } : {}) }));
+    if (entry === "create") await f.client.create(PRESET);
+    else await f.client.restore({ code: "012345", sessionId: SESSION_ID, hostToken: TOKEN });
+    await f.client.refresh();
+    assert.equal(f.client.getView().presenterJoined, false);
+    for (const { url, request } of f.calls) {
+      assert.equal(new URL(url).search, "");
+      assert.equal(url.includes(TOKEN), false);
+      assert.equal(request.headers.Authorization, undefined, "ordinary reads do not transmit the host key");
+    }
+    f.client.leave();
+  }
+});
+
+test("join acknowledgement is independent of timer revisions and survives delayed older responses", async (t) => {
+  let payload = { state: state({ revision: 2, status: "running" }), presenterJoined: false };
+  const f = fixture(t, ({ answer }) => answer(payload));
+  await f.client.restore({ code: "012345", sessionId: SESSION_ID, hostToken: TOKEN });
+  const confirmed = f.client.getView().state;
+  assert.equal(f.client.getView().presenterJoined, false);
+  payload = { state: state({ revision: 2, status: "running" }), presenterJoined: true };
+  await f.client.refresh();
+  assert.equal(f.client.getView().state, confirmed, "acknowledgement needs no timer revision or state replacement");
+  assert.equal(f.client.getView().presenterJoined, true);
+  payload = { state: state({ revision: 1 }), presenterJoined: false };
+  await f.client.refresh();
+  assert.equal(f.client.getView().presenterJoined, true, "an older response cannot undo a completed join");
+  assert.equal(f.client.getView().state, confirmed);
+  payload = { state: state({ revision: 2, status: "running" }) };
+  await f.client.refresh();
+  assert.equal(f.client.getView().presenterJoined, true, "omitted metadata does not erase a confirmed join");
+  assert.equal(Object.hasOwn(confirmed, "presenterJoined"), false, "join metadata stays outside timer state");
+});
+
+test("unaccepted or mismatched sessions cannot acknowledge or transfer Presenter joins", async (t) => {
+  let fail = true;
+  let payload = { state: state(), presenterJoined: false };
+  const f = fixture(t, ({ answer }) => {
+    if (fail) throw new Error("lost first response");
+    return answer(payload);
+  });
+  await assert.rejects(f.client.join("012345", { sessionId: SESSION_ID }), { code: "NETWORK_ERROR" });
+  assert.equal(f.client.getView().presenterJoined, null);
+  fail = false;
+  await f.client.refresh();
+  assert.ok(f.calls.every(({ url }) => !new URL(url).search), "even a pinned ID alone is not a completed join");
+  payload = { state: state({ sessionId: REPLACEMENT_ID }), presenterJoined: true };
+  await assert.rejects(f.client.refresh(), { code: "SESSION_CHANGED" });
+  assert.equal(new URL(f.calls.at(-1).url).searchParams.get("presenter"), SESSION_ID, "acknowledgement stays pinned to the accepted session");
+  assert.equal(f.client.getView().presenterJoined, false, "a replacement session cannot transfer its join status");
+  assert.equal(f.client.getView().state.sessionId, SESSION_ID);
+});
+
+test("fresh sessions clear join metadata and older relays remain compatible", async (t) => {
+  let metadata = { presenterJoined: true };
+  const f = fixture(t, ({ answer }) => answer({ state: state(), ...metadata }));
+  await f.client.join("012345");
+  assert.equal(f.client.getView().presenterJoined, true);
+  f.client.leave();
+  assert.equal(f.client.getView().presenterJoined, null);
+  metadata = {};
+  await f.client.join("012345");
+  await f.client.refresh();
+  assert.equal(f.client.getView().presenterJoined, null, "a relay without the optional field stays unknown");
+  assert.equal(f.client.getView().connected, true);
+  metadata = { presenterJoined: "true" };
+  await f.client.refresh();
+  assert.equal(f.client.getView().presenterJoined, null, "only a Boolean can confirm a join");
+  metadata = { presenterJoined: false };
+  await f.client.restore({ code: "012345", sessionId: SESSION_ID, hostToken: TOKEN });
+  assert.equal(f.client.getView().presenterJoined, false);
+});
+
+test("real relay and clients confirm a Presenter join without changing timer revisions or controls", async (t) => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  let now = 0;
+  const store = new MemoryStore();
+  const relay = createRelayHandler(store, { now: () => EPOCH + now });
+  const requests = [];
+  const makeClient = (role) => new SessionClient({
+    baseUrl: "https://timer.example", now: () => now, pollIntervalMs: 100000,
+    fetchImpl: (url, options) => {
+      requests.push({ role, url, method: options.method });
+      return relay(new Request(url, options));
+    },
+  });
+  const host = makeClient("host");
+  const viewer = makeClient("viewer");
+  t.after(() => { host.leave(); viewer.leave(); });
+
+  const created = await host.create(PRESET);
+  const initial = created.state;
+  assert.equal(created.presenterJoined, false);
+  assert.equal(requests.length, 2, "Create and its existing verification read do not self-confirm a Presenter");
+  const joined = await viewer.join(initial.code);
+  assert.equal(joined.presenterJoined, false);
+  assert.equal(new URL(requests.at(-1).url).search, "", "the first viewer response is accepted before acknowledgement");
+  await host.refresh();
+  assert.equal(host.getView().presenterJoined, false);
+
+  await viewer.refresh();
+  assert.equal(new URL(requests.at(-1).url).searchParams.get("presenter"), initial.sessionId);
+  assert.equal(viewer.getView().presenterJoined, true);
+  await host.refresh();
+  assert.equal(host.getView().presenterJoined, true);
+  assert.deepEqual(host.getView().state, initial, "the completed join changes no timer state, revision, clock or expiry");
+
+  now += 1000;
+  await host.command("start");
+  await viewer.refresh();
+  assert.equal(viewer.getView().state.status, "running");
+  assert.equal(viewer.getView().state.revision, 1);
+  now += 1500;
+  await host.command("pause");
+  await viewer.refresh();
+  assert.equal(viewer.getView().state.status, "paused");
+  assert.equal(viewer.getView().elapsedMs, 1500);
+  await host.command("reset");
+  await viewer.refresh();
+  await host.refresh();
+  assert.equal(viewer.getView().state.status, "ready");
+  assert.equal(viewer.getView().state.revision, 3);
+  assert.equal(viewer.getView().elapsedMs, 0);
+  assert.equal(host.getView().presenterJoined, true);
+  assert.equal(viewer.getView().presenterJoined, true);
+  assert.equal((await store.get(initial.code)).state.presenterJoined, true, "host actions preserve the acknowledgement in storage");
+  assert.ok(requests.filter(({ role }) => role === "host").every(({ url }) => !new URL(url).search));
+  const token = host.exportCredentials().hostToken;
+  assert.ok(requests.every(({ url }) => !url.includes(token)));
+});
+
 for (const hostToken of [null, TOKEN]) {
   test(`default ${hostToken ? "timekeeper" : "presenter"} polls every two seconds while its clock keeps moving`, async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });

@@ -150,7 +150,7 @@ input[aria-invalid="true"] { border-color: var(--red) !important; }
 .session-code-card > span:last-child { font-size: 16px; color: #b9cbdf; }
 .share-link-row { display: flex; gap: 8px; }
 .share-link-row input { flex: 1; width: 100%; font-size: 16px; }
-.sync-connected-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; }
+.sync-connected-actions { display: flex; justify-content: flex-end; margin-top: 22px; }
 #sync-error { margin-bottom: 0; }
 .noscript { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 99; font-size: 24px; padding: 30px; }
 @media(max-width:1200px) {
