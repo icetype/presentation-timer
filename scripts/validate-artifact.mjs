@@ -6,38 +6,63 @@ import { fileURLToPath } from "node:url";
 const projectRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const path = (...parts) => resolve(projectRoot, ...parts);
 const read = (...parts) => readFile(path(...parts), "utf8");
-
-const manifest = JSON.parse(await read(".openai/hosting.json"));
-const builtManifest = JSON.parse(await read("dist/.openai/hosting.json"));
-assert.deepEqual(builtManifest, manifest, "Built hosting manifest is stale.");
-assert.equal(typeof manifest.project_id, "string");
-assert.ok(manifest.project_id.length > 0);
-assert.equal(manifest.d1, "DB", "The relay requires the DB binding.");
-assert.equal(manifest.static, undefined, "The Worker serves its embedded static assets.");
-
-const source = await read("dist/server/index.js");
-const moduleUrl = `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
-const worker = (await import(moduleUrl)).default;
-assert.equal(typeof worker?.fetch, "function", "Worker must export default.fetch.");
+const args = process.argv.slice(2);
+assert.ok(args.length === 0 || (args.length === 1 && args[0] === "--worker"),
+  "Usage: npm run validate:artifact [-- --worker]");
+const validateWorker = args.includes("--worker");
 
 const extensionPattern = /\.(?:html|css|js|svg|json|webmanifest|txt)$/;
 const assetNames = (await readdir(path("dist"), { withFileTypes: true }))
   .filter(entry => entry.isFile() && !entry.name.startsWith(".") && extensionPattern.test(entry.name))
-  .map(entry => entry.name);
-for (const name of assetNames) {
+  .map(entry => entry.name)
+  .sort();
+const assets = new Map(await Promise.all(assetNames.map(async name => [name, await read("dist", name)])));
+for (const name of ["index.html", "guide.html", "guide.ja.html"]) {
+  assert.ok(assets.has(name), `Required page is missing: ${name}`);
+}
+
+// Resolve links under a repository path, as GitHub Pages does. This catches
+// missing assets and accidental root-relative paths without any hosting setup.
+const previewRoot = "https://timer.invalid/presentation-timer/";
+function checkLocalReference(from, value) {
+  if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value)) return;
+  const url = new URL(value.replace(/&amp;/g, "&"), new URL(from, previewRoot));
+  assert.ok(url.href.startsWith(previewRoot), `${from} has a path outside the Pages project: ${value}`);
+  const name = decodeURIComponent(url.pathname.slice(new URL(previewRoot).pathname.length));
+  assert.ok(assets.has(name), `${from} references a missing local asset: ${value}`);
+  if (url.hash && /\.html$/.test(name)) {
+    const ids = new Set([...assets.get(name).matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+    assert.ok(ids.has(decodeURIComponent(url.hash.slice(1))), `${from} references a missing section: ${value}`);
+  }
+}
+
+for (const [name, contents] of assets) {
+  if (/\.html$/.test(name)) {
+    for (const match of contents.matchAll(/(?:src|href)=["']([^"']+)["']/g)) {
+      checkLocalReference(name, match[1]);
+    }
+  } else if (/\.css$/.test(name)) {
+    for (const match of contents.matchAll(/url\(\s*["']?([^\s"')]+)["']?\s*\)/g)) {
+      checkLocalReference(name, match[1]);
+    }
+  }
+}
+
+console.log(`Validated ${assetNames.length} static assets, bilingual help, and GitHub Pages relative links.`);
+if (!validateWorker) process.exit(0);
+
+// Optional self-hosted relay validation is independent of hosting metadata.
+const source = await read("dist/server/index.js");
+const moduleUrl = `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
+const worker = (await import(moduleUrl)).default;
+assert.equal(typeof worker?.fetch, "function", "Worker must export default.fetch.");
+for (const [name, contents] of assets) {
   const response = await worker.fetch(new Request(`https://timer.invalid/${name}`), {});
   assert.equal(response.status, 200, `Embedded asset is missing: ${name}`);
-  assert.equal(await response.text(), await read("dist", name), `Embedded asset is stale: ${name}`);
+  assert.equal(await response.text(), contents, `Embedded asset is stale: ${name}`);
 }
 
-const html = await read("dist/index.html");
-for (const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/g)) {
-  const value = match[1];
-  if (/^(?:[a-z][a-z\d+.-]*:|\/\/|#|\?)/i.test(value)) continue;
-  const name = value.replace(/^\.\//, "").replace(/^\//, "").split(/[?#]/)[0];
-  if (name) assert.ok(assetNames.includes(name), `HTML references a missing local asset: ${value}`);
-}
-
+const html = assets.get("index.html");
 const root = await worker.fetch(new Request("https://timer.invalid/?view=display"), {});
 assert.equal(root.status, 200);
 assert.equal(await root.text(), html);
@@ -49,7 +74,6 @@ assert.equal((await worker.fetch(new Request("https://timer.invalid/", { method:
 assert.equal((await worker.fetch(new Request("https://timer.invalid/api/sessions"), {})).status, 503);
 
 const journalText = await read("drizzle/meta/_journal.json");
-assert.equal(await read("dist/.openai/drizzle/meta/_journal.json"), journalText, "Built migration journal is stale.");
 const journal = JSON.parse(journalText);
 assert.equal(journal.dialect, "sqlite");
 assert.ok(journal.entries.length > 0, "Generate a D1 schema migration first.");
@@ -57,7 +81,6 @@ let allSql = "";
 for (const entry of journal.entries) {
   const filename = `${entry.tag}.sql`;
   const sql = await read("drizzle", filename);
-  assert.equal(await read("dist/.openai/drizzle", filename), sql, `Built migration is stale: ${filename}`);
   assert.ok(!/\b(?:INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\S+\s+SET|DROP\s+TABLE|TRUNCATE)\b/i.test(sql), "Keep D1 migrations schema-only and non-destructive.");
   const snapshotName = `${String(entry.idx).padStart(4, "0")}_snapshot.json`;
   const snapshot = JSON.parse(await read("drizzle/meta", snapshotName));
@@ -70,4 +93,4 @@ for (const column of ["code", "host_hash", "revision", "last_request_id", "state
 }
 assert.match(allSql, /CREATE INDEX[^;]*expires_at/i);
 
-console.log(`Validated self-contained Worker, ${assetNames.length} embedded assets, hosting configuration, and D1 migrations.`);
+console.log(`Validated the optional self-contained Worker, ${assetNames.length} embedded assets, and D1 migrations.`);

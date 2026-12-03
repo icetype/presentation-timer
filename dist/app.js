@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const { DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, Timer } = window.PresentationTimerCore;
+  const { DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, getTimeline, Timer } = window.PresentationTimerCore;
   const { readStoredJson, detectTransport } = window.PresentationTimerBrowser;
   const STORAGE_KEY = "presentation-timer.settings.v1";
   const AUDIO_PROFILE = "recorded-desk-bell-v1";
@@ -67,6 +67,10 @@
   let lastSyncRender = "";
   let lastSessionSnapshot = "";
   let lastPaintSignature = "";
+  let lastTimelinePreset = "";
+  let lastTimelinePosition = "";
+  let lastTimelineLabel = "";
+  let lastTimelineAvailable = null;
 
   const sharedView = () => syncClient?.code ? syncClient.getView() : null;
   const isViewer = () => Boolean(syncClient && syncIntent === "viewer");
@@ -330,20 +334,23 @@
     const faceStyle = getComputedStyle(face);
     const innerHeight = height - parseFloat(faceStyle.paddingTop) - parseFloat(faceStyle.paddingBottom);
     const heading = $("phase-heading");
-    let stageSize = Math.max(20, Math.min(width * 0.085, innerHeight * 0.20, 150));
+    let stageSize = Math.max(22, Math.min(width * 0.085, innerHeight * 0.18, 150));
     heading.style.fontSize = `${Math.floor(stageSize)}px`;
     const headingWidth = heading.getBoundingClientRect().width;
     if (headingWidth > width - 12) {
       stageSize *= (width - 12) / headingWidth;
       heading.style.fontSize = `${Math.floor(stageSize)}px`;
     }
+    // Reserve this row in every state: Pause must never move or shrink the clock.
+    face.style.setProperty("--pause-size", `${Math.max(22, Math.min(48, Math.round(stageSize * 0.4)))}px`);
+    face.style.setProperty("--pause-gap", `${Math.max(6, Math.min(10, Math.round(stageSize * 0.08)))}px`);
     const display = $("countdown");
     display.style.fontSize = "100px";
     const referenceWidth = display.getBoundingClientRect().width;
     const referenceHeight = display.getBoundingClientRect().height;
     const displayStyle = getComputedStyle(display);
     const margins = parseFloat(displayStyle.marginTop) + parseFloat(displayStyle.marginBottom);
-    const availableHeight = innerHeight - heading.getBoundingClientRect().height - margins - 8;
+    const availableHeight = innerHeight - heading.parentElement.getBoundingClientRect().height - margins - 8;
     const size = Math.floor(Math.min((width - 8) / referenceWidth * 100, availableHeight / referenceHeight * 100));
     display.style.fontSize = `${Math.max(32, size)}px`;
   }
@@ -562,6 +569,38 @@
     if (lock) lock.release().catch(() => {});
   }
 
+  function paintTimeline(state, shared) {
+    const timeline = $("timeline");
+    const available = !shared || Boolean(shared.state && !TERMINAL_SYNC_STATUSES.has(shared.connectionStatus));
+    if (available !== lastTimelineAvailable) {
+      lastTimelineAvailable = available;
+      timeline.classList.toggle("timeline-unavailable", !available);
+      timeline.setAttribute("aria-hidden", String(!available));
+    }
+    if (!available) return;
+    const preset = shared?.state?.preset || timer.preset;
+    const geometry = getTimeline(state.elapsedMs, preset);
+    const presetSignature = `${preset.warning}:${preset.talkEnd}:${preset.sessionEnd}`;
+    const percent = (fraction) => `${(fraction * 100).toFixed(6)}%`;
+    if (presetSignature !== lastTimelinePreset) {
+      lastTimelinePreset = presetSignature;
+      timeline.style.setProperty("--reminder-stop", percent(geometry.reminderFraction));
+      timeline.style.setProperty("--talk-stop", percent(geometry.talkEndFraction));
+      timeline.style.setProperty("--qa-stop", percent(geometry.sessionEndFraction));
+      timeline.style.setProperty("--fade-start", percent(geometry.fadeStartFraction));
+    }
+    const position = percent(geometry.positionFraction);
+    if (position !== lastTimelinePosition) {
+      lastTimelinePosition = position;
+      timeline.style.setProperty("--position", position);
+    }
+    const label = `Timeline: ${formatTime(state.elapsedMs / 1000)} elapsed; talk ends at ${formatTime(preset.talkEnd)}; Q&A ends at ${formatTime(preset.sessionEnd)}.`;
+    if (label !== lastTimelineLabel) {
+      lastTimelineLabel = label;
+      timeline.setAttribute("aria-label", label);
+    }
+  }
+
   function paint(state) {
     const shared = sharedView();
     // A paused timer has started, even if it was paused within its first
@@ -573,6 +612,9 @@
     const showPhase = activeTime || Boolean(shared && (!shared.state || TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)));
     if (state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
     renderSync(shared);
+    // The marker follows the timestamp on every paint, including subsecond
+    // updates. The much larger timer text only needs changing once per second.
+    paintTimeline(state, shared);
     const paintSignature = JSON.stringify([state.phase, state.displaySeconds, runState, blocked,
       shared?.pending, shared?.connectionStatus, Boolean(shared?.state), isViewer()]);
     if (paintSignature === lastPaintSignature) return;

@@ -108,6 +108,28 @@
     return phaseFor(elapsedMs, checkedPreset(preset));
   }
 
+  /**
+   * One linear scale for the complete timeline: Q&A ends at 95%, and the final
+   * 5% shows overtime. Its second half fades out; the marker stays at the edge.
+   */
+  function getTimeline(elapsedMs, preset) {
+    if (typeof elapsedMs !== "number" || !Number.isFinite(elapsedMs) || elapsedMs < 0) {
+      throw new TypeError("Elapsed time must be finite, nonnegative milliseconds.");
+    }
+    const schedule = checkedPreset(preset);
+    const sessionEndFraction = 0.95;
+    const sessionEndMs = schedule.sessionEnd * 1000;
+    const horizonMs = sessionEndMs / sessionEndFraction;
+    return {
+      reminderFraction: sessionEndFraction * schedule.warning / schedule.sessionEnd,
+      talkEndFraction: sessionEndFraction * schedule.talkEnd / schedule.sessionEnd,
+      sessionEndFraction,
+      positionFraction: elapsedMs >= horizonMs ? 1 : elapsedMs / sessionEndMs * sessionEndFraction,
+      fadeStartFraction: 0.975,
+      horizonMs,
+    };
+  }
+
   function highestPassedBell(elapsedMs, preset) {
     if (elapsedMs >= preset.sessionEnd * 1000) return 3;
     if (elapsedMs >= preset.talkEnd * 1000) return 2;
@@ -200,5 +222,5 @@
     }
   }
 
-  return Object.freeze({ MAX_SECONDS, DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, Timer });
+  return Object.freeze({ MAX_SECONDS, DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, getTimeline, Timer });
 });

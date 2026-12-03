@@ -8,7 +8,7 @@
 
 No installation or account is required. This public version is the recommended way to use the timer. To synchronize two devices, open this URL on both.
 
-A conference presentation timer for laptops and tablets. It shows a large countdown, a clear phase label, and one-, two-, and three-bell cues. Use one device, or connect a **Timekeeper** device to a read-only **Presenter** display with a **six-digit numeric code**.
+A conference presentation timer for laptops and tablets. It shows a large clock, a clear phase label, a proportional time bar with the current position, and one-, two-, and three-bell cues. Use one device, or connect a **Timekeeper** device to a read-only **Presenter** display with a **six-digit numeric code**.
 
 Open **Help** in the app for the operating guide in English or Japanese. Help opens inside the app without pausing or resetting the timer. It is also available from Settings and Connect; the latter opens the connection instructions directly. The guide files are included as `dist/guide.html` and `dist/guide.ja.html`.
 
@@ -36,9 +36,17 @@ The timer begins by counting down from the presentation duration. When the prese
 | Q&A | Orange countdown to the end of Q&A | 2 strikes when Q&A begins |
 | Overtime | Red count-up without a + sign: `00:00`, `00:01`, `00:02`… | 3 strikes when Q&A ends |
 
-The phase label is hidden before **Start** and after **Reset**. Once started, it shows **PRESENTATION**, then changes to **Q&A** and **OVERTIME**. The current phase label remains visible while paused. The interface uses Arial/Helvetica sans-serif type with tabular, lining digits; it does not download custom fonts.
+The phase label is hidden before **Start** and after **Reset**. Once started, it shows **PRESENTATION**, then changes to **Q&A** and **OVERTIME**. While paused, **PAUSED** appears below the current phase label and the clock stays the same size. The interface uses Arial/Helvetica sans-serif type with tabular, lining digits; it does not download custom fonts.
 
 **Pause** freezes the timer; **Resume** continues from the same point. **Reset** stops timing, returns to the beginning, and rearms automatic bells without a confirmation dialog. Choosing a different preset or pressing **Save** with a changed name or bell time automatically resets the timer to its stopped, ready state. This works during a presentation, pause, Q&A, or overtime; press **Start** to begin again. Invalid input or unchanged settings do not reset the timer.
+
+### The time bar
+
+Both the Timekeeper and Presenter screens show a bar whose **segment widths are proportional to time**. White runs up to the reminder, yellow from the reminder to the end of the talk, orange covers Q&A, and red shows overtime. A large **▼** marks the current position.
+
+Vertical lines mark the start, the end of the talk, and the end of Q&A. **The scheduled presentation and Q&A occupy 95% of the bar; the remaining 5% is overtime.** Overtime uses the same time scale and fades from red to black in its second half. Once the marker reaches the right edge, it stays there while the overtime clock continues counting up.
+
+During overtime, only the **OVERTIME** label gently pulses on an approximately 1.6-second cycle. The digits, bar, and marker do not blink. The label stays steady while paused or when the device's reduced-motion preference is enabled.
 
 ### Bells
 
@@ -88,9 +96,9 @@ Leave **Connect → Server** empty for normal use; the Server URL field shows **
 
 | How the app is served | Connection method | Requirements |
 | --- | --- | --- |
-| Hosted app with its built-in relay | Included relay | Both devices can reach that website |
-| Local server started with `npm start` | Local relay | Devices can reach the server over the LAN; internet is unnecessary |
 | GitHub Pages or another static host | PeerJS 1.5.5 and public PeerServer Cloud | Internet and network rules that permit the connection |
+| Local server started with `npm start` | Local relay | Devices can reach the server over the LAN; internet is unnecessary |
+| A separately deployed app with its built-in relay | Included relay | Both devices can reach that website |
 
 **GitHub Pages peer mode is implemented, but successful end-to-end operation has not yet been verified in the available browser test environment.** The relay path has been tested. See [Verification and limits](#verification-and-limits) before choosing a setup for a meeting.
 
@@ -111,8 +119,6 @@ Displays calculate elapsed time locally between updates. Control changes still t
 Sessions expire **24 hours after creation** in both connection modes. Pausing, resetting, or reloading does not extend that deadline. **For the next presenter on the same two devices, Reset is enough; End session is unnecessary.** Reset keeps the connection code and returns the timer to its ready state. If you leave the tab open without ending the session, the connection remains active; a running timer continues counting overtime after Q&A. When sharing is finished, **End session** ends it directly, without a confirmation dialog. **Leave** on a presenter display disconnects only that display.
 
 Reloading or closing the page does not show a confirmation dialog. Reloading a connected session attempts restoration from that tab's session storage; closing a tab can discard its control information or interrupt peer connections. If restoration fails, create a new session and join with its new code.
-
-A private ChatGPT Sites deployment requires the owner's ChatGPT sign-in on both devices. A connection code does not bypass site access. A GitHub Pages deployment does not require that ChatGPT sign-in.
 
 ## Optional: run locally or offline
 
@@ -188,24 +194,28 @@ Automated tests and browser checks cover the following:
 
 | Area | Verification record |
 | --- | --- |
-| Automated tests | **114 passed, 0 cancelled** on both Node.js **22.23.5 and 24.22.3**, covering timing, recorded bells at 0.22-second intervals and rapid manual presses, automatic reset on preset changes, saved-settings migration, connection-method detection, relay and peer synchronization logic, expiry while disconnected, and rejection of reused codes that identify a different session |
+| Automated tests | `npm test` covers timing, proportional bar geometry and marker positions, recorded bells at 0.22-second intervals and rapid manual presses, automatic reset on preset changes, saved-settings migration, connection-method detection, relay and peer synchronization logic, expiry while disconnected or with delayed callbacks, and rejection of reused codes that identify a different session |
 | Commands at bell milestones | Checked all 12 combinations of Pause, Reset, preset change and End at the three bell milestones: no unwanted bells. Delayed Start acknowledgements and recovery after failed commands were also checked |
 | Bilingual help | Checked names, narrow layouts, language switching, topic links, FAQs, Settings/Connect entry points, and continued timing while help is open |
-| Relay connection | Two-screen checks covered Start, Pause/Resume, Reset, preset changes, joining during a session, Leave and rejoin, and End session. Phase changes, overtime count-up, and numeric code entry were also checked |
-| Responsive layout | Checked at 1280×720, 1024×768, 768×1024 and 810×520. Clock text, controls and the settings dialog fit within the viewport |
+| Clock and time bar | Checked the hidden phase label before starting, the presentation/reminder/Q&A/overtime colors, and continued overtime counting after the marker reaches the right edge. Only OVERTIME pulses; pausing stops the pulse |
+| Relay connection | Connected Timekeeper and Presenter in two browser tabs and checked synchronized time, bar position, Pause/Resume, Reset, and preset changes. End session switches to the ended display and hides the bar |
+| Timekeeper layout | No overflow at 1366×768, 1440×900, 1024×768, 768×1024, 390×844, 320×568 and 844×390; clock text, controls and the bar fit within the viewport |
+| Presenter layout | No overflow at 1366×768, 1024×768, 768×1024, 320×568 and 844×390; phase labels, digits and the bar fit within the viewport |
 | GitHub Pages / PeerJS route | A room registered with PeerServer Cloud and signaling completed with a second browser tab, but the WebRTC data channel could not be established in that environment; **end-to-end peer operation remains unverified** |
 
-Layout checks used browser viewport sizes; physical iPad and Android hardware were not tested.
+Layout checks used browser viewport sizes; relay checks used two tabs in the same browser. Two physically separate devices and physical iPad or Android hardware were not tested.
 
 Before a talk, check the bell through the actual speakers and test the connection on the devices and network you will use. Keep the timer visible and devices awake. Background tabs may be throttled, and sleeping devices cannot reliably send updates or ring bells. Wake lock is requested where supported, but is not guaranteed. See [browser background-tab behavior](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API#policies_in_place_to_aid_background_page_performance).
 
 ## Development
 
-The top-level files in `dist/` are editable frontend source. `timer-core.js` handles timing, `bell-audio.js` plays the bell, `bell-sample.js` contains the bundled recording, and the synchronization modules handle relay and peer connections. PeerJS is pinned to **1.5.5**; retain the included third-party license when redistributing it. See the [PeerJS API](https://peerjs.com/client/api/peer) and [release history](https://github.com/peers/peerjs/releases).
+The top-level files in `dist/` are editable frontend source. `timer-core.js` handles timing and bar geometry, `bell-audio.js` plays the bell, `bell-sample.js` contains the bundled recording, and the synchronization modules handle relay and peer connections. PeerJS is pinned to **1.5.5**; retain the included third-party license when redistributing it. See the [PeerJS API](https://peerjs.com/client/api/peer) and [release history](https://github.com/peers/peerjs/releases).
 
-`server/local.mjs` serves the app and local relay. `server/relay.mjs` implements session operations and memory/D1 stores. `worker/index.mjs` is the hosted entry point.
+`server/local.mjs` serves the app and local relay. `server/relay.mjs` implements session operations and memory/D1 stores. `worker/index.mjs` is the entry point for an optional Cloudflare Worker deployment.
 
-Run `npm test` for the JavaScript and ES module tests; runtime and tests need no package installation. `npm run build` embeds the frontend and relay into `dist/server/index.js`. When a Sites hosting manifest is present, `npm run validate:artifact` checks that Sites artifact. Direct Wrangler deployment does not require a Sites configuration.
+Run `npm run check` for syntax checks and `npm test` for the JavaScript and ES module tests. `npm run validate:artifact` validates the static frontend for GitHub Pages. These checks require no build, package installation, or hosting-service configuration.
+
+GitHub Pages serves the static files in `dist/` directly. For the optional Cloudflare relay, `npm run build` embeds the frontend and relay into `dist/server/index.js`; then `npm run validate:artifact -- --worker` checks the generated Worker and D1 schema.
 
 For schema changes, run `npm ci`, edit `db/schema.ts`, then run `npm run db:generate`. Commit generated SQL and metadata; do not edit applied migrations.
 

@@ -207,7 +207,9 @@
 
     getView() {
       let connectionStatus = this._status;
-      const expired = this._viewerExpired();
+      // Rendering can resume before a throttled expiry callback. A pure clock
+      // check keeps reads terminal without emitting recursively from getView.
+      const expired = connectionStatus === "expired" || this._hostExpired() || this._viewerExpired();
       if (expired) connectionStatus = "expired";
       if (this._role === "viewer" && connectionStatus === "connected"
         && (this._lastSuccessAt === null || this._now() - this._lastSuccessAt > 3500)) connectionStatus = "reconnecting";
@@ -240,6 +242,18 @@
       if (this._role !== "viewer" || !this._state || !this._clock.best) return false;
       const expiry = typeof this._state.expiresAt === "number" ? this._state.expiresAt : Date.parse(this._state.expiresAt);
       return this._clock.serverNow() >= expiry;
+    }
+
+    _hostExpired() {
+      if (this._role !== "host" || !this._state) return false;
+      const expiry = typeof this._state.expiresAt === "number" ? this._state.expiresAt : Date.parse(this._state.expiresAt);
+      return this._hostNow() >= expiry;
+    }
+
+    _expireHostIfNeeded() {
+      if (!this._hostExpired()) return false;
+      this._expireGracefully().catch(() => {});
+      return true;
     }
 
     _connectionDiagnostics(connection) {
@@ -393,7 +407,7 @@
     }
 
     _sendState(connection, requestId = null, received = this._hostNow()) {
-      if (!connection.open || !this._state) return;
+      if (this._expireHostIfNeeded() || !connection.open || !this._state) return;
       try {
         connection.send({ protocol: PROTOCOL, type: "state", requestId, state: this._state,
           serverReceivedAt: received, serverSentAt: this._hostNow() });
@@ -595,6 +609,7 @@
 
     refresh() {
       if (this._role === "host") {
+        if (this._expireHostIfNeeded()) return Promise.resolve(this.getView());
         if (this._hostReady && !this._signalingConnected) this._scheduleReconnect();
         this._emit();
         return Promise.resolve(this.getView());
@@ -633,6 +648,11 @@
     async _expireGracefully() {
       if (!this._hostReady || !this._state) return;
       const epoch = this._epoch;
+      // Claim expiry synchronously. Late pings/commands and signaling events
+      // cannot restart it or queue duplicate notices during the flush interval.
+      this._hostReady = false;
+      this._cancelTimer(this._expiryTimer);
+      this._expiryTimer = null;
       this._pending = true;
       this._status = "expired";
       this._broadcastEnded();
@@ -771,6 +791,7 @@
     }
 
     async command(type, extra = {}) {
+      if (this._expireHostIfNeeded()) throw new SyncError("This session has expired. Create a new session.", "EXPIRED", 404);
       if (this._role !== "host" || !this._hostToken || !this._hostReady || !this._state) throw new SyncError("Only the timekeeper can control this session.", "READ_ONLY");
       if (this._pending) throw new SyncError("Wait for the current operation to finish.", "BUSY");
       if (!["start", "pause", "reset", "set-preset"].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
@@ -796,6 +817,7 @@
     }
 
     async end() {
+      if (this._expireHostIfNeeded()) throw new SyncError("This session has expired. Create a new session.", "EXPIRED", 404);
       if (this._role !== "host" || !this._hostReady) throw new SyncError("Only the timekeeper can end this session.", "READ_ONLY");
       if (this._pending) throw new SyncError("Wait for the current operation to finish.", "BUSY");
       const epoch = this._epoch;

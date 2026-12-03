@@ -640,6 +640,83 @@ test("automatic expiry gives its end notice the same flush interval as explicit 
   assert.equal(host.client.getView().state, null);
 });
 
+test("host reads enforce the deadline even before a delayed expiry callback", async (t) => {
+  const f = fixture(t, { sessionTtlMs: 60000 });
+  for (const status of ["ready", "running", "paused"]) {
+    const host = f.make();
+    await host.client.create(PRESET);
+    if (status !== "ready") await host.client.command("start");
+    if (status === "paused") await host.client.command("pause");
+    host.advance(59999);
+    assert.equal(host.client.getView().connectionStatus, "connected");
+    host.advance(1);
+    const notifications = host.updates.length;
+    for (let read = 0; read < 3; read += 1) {
+      const view = host.client.getView();
+      assert.equal(view.connectionStatus, "expired", status);
+      assert.equal(view.state, null);
+      assert.equal(view.connected, false);
+      assert.equal(view.running, false);
+    }
+    assert.equal(host.updates.length, notifications, "read-only expiry checks must not emit recursively");
+    host.client.leave();
+  }
+});
+
+test("host actions cannot change an expired session while its callback is delayed", async (t) => {
+  const f = fixture(t, { sessionTtlMs: 60000 });
+  for (const action of ["start", "pause", "reset", "set-preset", "end"]) {
+    const host = f.make();
+    await host.client.create(PRESET);
+    if (action !== "start") await host.client.command("start");
+    const previous = host.client.getView().state;
+    host.advance(60001);
+    const result = action === "end" ? host.client.end()
+      : host.client.command(action, { preset: { ...PRESET, name: "Changed" } });
+    await assert.rejects(result, { code: "EXPIRED" });
+    assert.equal(host.client.getView().connectionStatus, "expired", action);
+    assert.equal(host.client.getView().running, false);
+    assert.equal(host.client._state, previous, "no new revision or preset may be committed while the end notice flushes");
+    host.client.leave();
+  }
+});
+
+test("host refresh expires once and preserves the end-notice flush after a delayed callback", async (t) => {
+  const f = fixture(t, { sessionTtlMs: 60000, endDelayMs: 30 });
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const peer = host.client._peer;
+  const closed = waitForEvent(t, peer, "close");
+  host.advance(60000);
+  await host.client.refresh(); await settle();
+  assert.equal(host.client.getView().connectionStatus, "expired");
+  assert.equal(viewer.client.getView().connectionStatus, "expired");
+  assert.equal(peer.destroyed, false, "the transport remains alive during the flush interval");
+  peer.emit("open"); // A late signaling event cannot restore a live host.
+  await host.client.refresh();
+  assert.equal(host.client.getView().connectionStatus, "expired");
+  assert.equal(f.net.sent.filter(message => message.type === "ended").length, 1);
+  await closed;
+  assert.equal(host.client._state, null);
+  assert.equal(host.client._timers.size, 0);
+});
+
+test("a viewer heartbeat cannot receive live state after the host deadline", async (t) => {
+  const f = fixture(t, { sessionTtlMs: 60000, endDelayMs: 30 });
+  const host = f.make(); const viewer = f.make();
+  await host.client.create(PRESET); await viewer.client.join(host.client.code);
+  const closed = waitForEvent(t, host.client._peer, "close");
+  const sentBefore = f.net.sent.length;
+  host.advance(60001);
+  await assert.rejects(viewer.client.refresh(), { code: "EXPIRED" });
+  const sentAfter = f.net.sent.slice(sentBefore);
+  assert.equal(sentAfter.filter(message => message.type === "state").length, 0);
+  assert.equal(sentAfter.filter(message => message.type === "ended").length, 1);
+  assert.equal(host.client.getView().connectionStatus, "expired");
+  assert.equal(viewer.client.getView().connectionStatus, "expired");
+  await closed;
+});
+
 test("an End notice received during signaling reconnection cannot restart an expired presenter display", async (t) => {
   const f = fixture(t, { reconnectDelayMs: 1 });
   f.net.setReconnectLag(60);

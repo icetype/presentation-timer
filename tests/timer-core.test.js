@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, Timer } = require("../dist/timer-core.js");
+const { DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, getTimeline, Timer } = require("../dist/timer-core.js");
 
 const preset = { id: "test", name: "Test talk", warning: 8, talkEnd: 10, sessionEnd: 15 };
 
@@ -138,8 +138,10 @@ test("pause and resume preserve milliseconds and exclude all paused time", () =>
   timer.start();
   advance(4321);
   timer.pause();
+  const pausedPosition = getTimeline(timer.getElapsedMs(), timer.preset).positionFraction;
   advance(120000);
   assert.equal(timer.getElapsedMs(), 4321);
+  assert.equal(getTimeline(timer.getElapsedMs(), timer.preset).positionFraction, pausedPosition);
   assert.equal(timer.tick().displaySeconds, 6);
   timer.start();
   advance(3678);
@@ -147,6 +149,7 @@ test("pause and resume preserve milliseconds and exclude all paused time", () =>
   advance(1);
   assert.equal(timer.tick().bell, 1);
   assert.equal(timer.getElapsedMs(), 8000);
+  assert.ok(getTimeline(timer.getElapsedMs(), timer.preset).positionFraction > pausedPosition);
 });
 
 test("pausing across an unrendered bell boundary neither rings nor queues that bell", () => {
@@ -217,6 +220,7 @@ test("preset changes automatically reset running, paused, Q&A and overtime timer
     assert.equal(timer.setPreset(nextPreset), timer);
     assert.equal(timer.running, false, scenario.name);
     assert.equal(timer.getElapsedMs(), 0, scenario.name);
+    assert.equal(getTimeline(timer.getElapsedMs(), timer.preset).positionFraction, 0, scenario.name);
     assert.deepEqual(timer.preset, nextPreset);
     assert.equal(timer.tick().displaySeconds, 4);
     assert.equal(timer.tick().bell, null);

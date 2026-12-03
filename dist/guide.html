@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10151d">
-  <meta name="description" content="Presentation Timer help: bell times, presentation and Q&A, six-digit display pairing, and troubleshooting.">
+  <meta name="description" content="Presentation Timer help: bell times, the time bar and overtime, six-digit display pairing, and troubleshooting.">
   <title>Help · Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="stylesheet" href="./guide.css">
@@ -83,7 +83,7 @@
 
         <section id="timer-sound" aria-labelledby="timer-sound-title">
           <h2 id="timer-sound-title">Read the clock and use the bell</h2>
-          <p>The phase label is hidden before <b>Start</b> and after <b>Reset</b>. It appears when timing starts and remains visible while paused.</p>
+          <p>The phase label is hidden before <b>Start</b> and after <b>Reset</b>. It appears when timing starts. While paused, <b>PAUSED</b> appears below the current phase label and the clock stays the same size.</p>
           <div class="phase-grid">
             <article class="phase-card">
               <div class="clock-sample" aria-label="White presentation countdown example"><span>PRESENTATION</span><strong>09:30</strong></div>
@@ -102,6 +102,11 @@
               <p><b>Q&amp;A ends · 3 bells</b>Red time counts up from 00:00, without a + sign.</p>
             </article>
           </div>
+          <h3>The time bar</h3>
+          <p>The bar below the clock shows the whole schedule: white up to the reminder, yellow until the talk ends, orange for Q&amp;A, and red for overtime. <strong>Widths are proportional to time.</strong> The large <b>▼</b> marks the current position, and the three vertical lines mark the start, the end of the talk, and the end of Q&amp;A.</p>
+          <p>Presentation and Q&amp;A take up <b>95%</b> of the bar. The remaining <b>5%</b> shows overtime at the same time scale, fading from red to black in its second half. Once the marker reaches the right edge, it stays there; <strong>the overtime clock continues counting up.</strong> The bar appears on both the Timekeeper and Presenter screens.</p>
+          <p>During overtime, only the <b>OVERTIME</b> label gently pulses, about once every 1.6 seconds. The digits, bar, and marker do not blink. The label also stays steady while paused or when the device's reduced-motion preference is enabled.</p>
+          <h3>Controls and bells</h3>
           <dl class="controls">
             <div><dt>Pause / Resume</dt><dd>Freeze the timer and continue from the same point, including in overtime.</dd></div>
             <div><dt>Reset</dt><dd>Return to the beginning, stop timing, and rearm the scheduled bells without a confirmation dialog. A connected session keeps the same code.</dd></div>
@@ -147,9 +152,6 @@
           <p>Both devices need internet access. Public services or venue network restrictions can prevent a connection. Test with the actual devices and network before use.</p>
           <p class="subtle">Verification: the release test reached PeerServer Cloud and completed signaling, but the test environment did not establish a WebRTC data channel. End-to-end two-device operation with this method remains unverified. Two-screen operation with the included relay has been checked in a browser.</p>
 
-          <h3>A hosted copy with its built-in relay</h3>
-          <p>The app uses that relay automatically. For a private ChatGPT Sites copy, both devices must also pass the site's sign-in requirement; the code does not grant access to the site.</p>
-
           <details>
             <summary>Two devices on a local network, without internet</summary>
             <div>
@@ -161,7 +163,7 @@
           </details>
           <details>
             <summary>Use an explicitly configured relay</summary>
-            <div><p>Enter the relay's base URL in <b>Connect → Server</b> on both devices. This is an advanced setting for a relay you have already configured. Deployment and allowed-origin settings are described in the project README.</p></div>
+            <div><p>If the app and its relay are deployed together, the app selects that relay automatically. For a separate relay, enter its base URL in <b>Connect → Server</b> on both devices. This is an advanced setting for a relay you have already configured. Deployment and allowed-origin settings are described in the project README.</p></div>
           </details>
         </section>
 
@@ -173,7 +175,7 @@
           </details>
           <details>
             <summary>The presenter display will not connect</summary>
-            <div><p>Check all six digits, including leading zeros, and use the same app URL and connection method on both devices. Leave Server URL empty unless you configured a relay. Keep the timekeeper tab open.</p><p>For GitHub Pages, check internet access and the venue's network restrictions. For a local relay, use the server's LAN address on both devices and a network that permits communication between them. A private hosted site may require sign-in before the code can be used.</p></div>
+            <div><p>Check all six digits, including leading zeros, and use the same app URL and connection method on both devices. Leave Server URL empty unless you configured a relay. Keep the timekeeper tab open.</p><p>For GitHub Pages, check internet access and the venue's network restrictions. For a local relay, use the server's LAN address on both devices and a network that permits communication between them.</p></div>
           </details>
           <details>
             <summary>“Reconnecting…” appears, or the screens disagree</summary>
@@ -181,7 +183,7 @@
           </details>
           <details>
             <summary>“SESSION CHANGED” appears, or an old session cannot be restored</summary>
-            <div><p>The saved connection no longer matches the session using that code. Leave on the presenter display, then open a new link copied from the intended timekeeper. Create a new session if the old one has ended.</p><p>When updating from v1.3.0 or another version without saved session identifiers, reload the app on both devices and create a new session between talks. Old connection details cannot be restored. Do not update during a presentation.</p></div>
+            <div><p>The saved connection no longer matches the session using that code. Leave on the presenter display, then open a new link copied from the intended timekeeper. Create a new session if the old one has ended.</p><p>When updating from an older version without saved session identifiers, reload the app on both devices and create a new session between talks. Old connection details cannot be restored. Do not update during a presentation.</p></div>
           </details>
           <details>
             <summary>Changing a preset or time resets the timer</summary>
