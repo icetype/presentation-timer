@@ -125,6 +125,7 @@
             <li><strong>Presenter: enter the code.</strong>Choose <b>Connect</b>, enter the six digits under <b>Presenter</b>, then press <b>Join</b>. Alternatively, use <b>Copy link</b> on the timekeeper and open that link on the presenter display.</li>
             <li><strong>Check both screens.</strong>Start and pause on the timekeeper to check that the presenter display follows. Reset before the first presenter. On the presenter display, tap the full-screen icon if supported.</li>
           </ol>
+          <p>If GitHub Pages pairing fails on the same Wi-Fi, <strong>try moving just one device to mobile data or a phone hotspot using mobile data.</strong> See <a href="#connection-help">connection troubleshooting</a>.</p>
           <div class="example">
             <h3>Six digits, including the first zero</h3>
             <p>A code shown as <span class="code">042 718</span> is entered as <b>042718</b>. Pasting a code with a space is also accepted.</p>
@@ -161,10 +162,6 @@
               <p>Keep the server running. Its sessions disappear when it stops. The Wi-Fi or wired network must allow the devices to communicate; guest Wi-Fi can block this. The other device cannot reach the server using <code>localhost</code>.</p>
             </div>
           </details>
-          <details>
-            <summary>Use an explicitly configured relay</summary>
-            <div><p>If the app and its relay are deployed together, the app selects that relay automatically. For a separate relay, enter its base URL in <b>Connect → Server</b> on both devices. This is an advanced setting for a relay you have already configured. Deployment and allowed-origin settings are described in the project README.</p></div>
-          </details>
         </section>
 
         <section id="troubleshooting" aria-labelledby="troubleshooting-title">
@@ -174,8 +171,18 @@
             <div><p>Test <b>Ring bell</b> on the <b>timekeeper</b>. Check the device volume, browser-tab mute state, audio output, and the volume slider in Settings. Pressing the button also gives the browser the interaction it may need to enable audio. For scheduled bells, check that <b>Auto bells</b> is on. The presenter display is always silent.</p></div>
           </details>
           <details>
-            <summary>The presenter display will not connect</summary>
-            <div><p>Check all six digits, including leading zeros, and use the same app URL and connection method on both devices. Leave Server URL empty unless you configured a relay. Keep the timekeeper tab open.</p><p>For GitHub Pages, check internet access and the venue's network restrictions. For a local relay, use the server's LAN address on both devices and a network that permits communication between them.</p></div>
+            <summary id="connection-help">The presenter display will not connect, including on the same Wi-Fi</summary>
+            <div>
+              <p>Check all six digits, including leading zeros, and use the same app URL and connection method on both devices. Leave Server URL empty unless you configured a relay. Keep the timekeeper tab open.</p>
+              <p>University or venue Wi-Fi may restrict communication between devices. <strong>When using GitHub Pages, try moving just one device to mobile data or a phone hotspot that uses mobile data.</strong> Either the timekeeper or presenter can use the mobile connection.</p>
+              <ol>
+                <li>Keep one device on the venue Wi-Fi and connect the other through a <b>phone hotspot using mobile data</b> or another independent internet connection. On a cellular-enabled tablet, you can turn off Wi-Fi and use mobile data directly.</li>
+                <li>If the presenter shows <b>Connection unavailable</b>, select <b>Leave</b> in its connection dialog.</li>
+                <li>On the presenter, open <b>Connect</b>, enter the current six-digit code shown on the timekeeper, and select <b>Join</b>.</li>
+              </ol>
+              <p>Network restrictions may still prevent a connection. Check synchronization with the actual devices and connections before the event.</p>
+              <p>For a local relay, use the server's LAN address on both devices and networks that can reach that server. The mobile-data workaround above is for automatic pairing on GitHub Pages.</p>
+            </div>
           </details>
           <details>
             <summary>“Reconnecting…” appears, or the screens disagree</summary>

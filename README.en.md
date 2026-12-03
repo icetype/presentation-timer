@@ -102,6 +102,18 @@ Leave **Connect → Server** empty for normal use; the Server URL field shows **
 
 **GitHub Pages peer mode is implemented, but successful end-to-end operation has not yet been verified in the available browser test environment.** The relay path has been tested. See [Verification and limits](#verification-and-limits) before choosing a setup for a meeting.
 
+### Unable to connect on the same Wi-Fi?
+
+University or venue Wi-Fi may restrict communication between devices. **When using GitHub Pages, try moving just one device to mobile data or a phone hotspot that uses mobile data.** Either the timekeeper or presenter can use the mobile connection.
+
+1. Keep one device on the venue Wi-Fi and connect the other through a **phone hotspot using mobile data** or another independent internet connection. On a cellular-enabled tablet, you can turn off Wi-Fi and use mobile data directly.
+2. If the presenter shows **Connection unavailable**, select **Leave** in its connection dialog.
+3. On the presenter, open **Connect**, enter the current six-digit code shown on the timekeeper, and select **Join**.
+
+Keep the timekeeper tab open. An existing connection showing **Reconnecting…** may recover automatically. If it does not, select **Leave → Connect → Join** on the presenter.
+
+Network restrictions may still prevent a connection. Check synchronization with the actual devices and connections before the event. **This workaround is for automatic pairing on GitHub Pages.** When using a local relay, both devices must remain on networks that can reach that server.
+
 ### Code collisions and reconnection
 
 If creation selects a code already in use, the app tries another code. After eight unsuccessful attempts, creation fails; it never joins the existing session.

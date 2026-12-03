@@ -125,6 +125,7 @@
             <li><strong>Presenter側でコードを入力する</strong><b>Connect</b> を開き、<b>Presenter</b> の欄に6桁を入力して <b>Join</b> を押します。タイムキーパー側の <b>Copy link</b> でコピーしたリンクをPresenter側で開いても接続できます。</li>
             <li><strong>両画面が連動するか確認する</strong>タイムキーパー側で開始・一時停止を試し、Presenter画面の表示を確認します。最初の発表前にリセットしてください。Presenter側では、対応していれば全画面アイコンを押して画面いっぱいに表示できます。</li>
           </ol>
+          <p>GitHub Pages版で同じWi-Fiから接続できないときは、<strong>片方だけを携帯回線のテザリングなどに切り替えて</strong>試してください。<a href="#connection-help">接続できないときの手順</a></p>
           <div class="example">
             <h3>先頭の0も含めて6桁</h3>
             <p><span class="code">042 718</span> と表示されたら、<b>042718</b> と入力します。空白付きのコードを貼り付けても使えます。</p>
@@ -161,10 +162,6 @@
               <p>サーバーを終了すると、その接続情報は消えます。使用中は起動したままにしてください。端末同士が通信できるWi-Fiや有線LANが必要です。ゲストWi-Fiなどでは遮断される場合があります。別の端末から <code>localhost</code> で接続することはできません。</p>
             </div>
           </details>
-          <details>
-            <summary>自分で用意した中継サーバーを使う</summary>
-            <div><p>アプリと中継サーバーを一緒に配置した場合は、そのサーバーを自動で使います。別の中継サーバーを使う場合は、両端末の <b>Connect → Server</b> に、そのベースURLを入力します。これは別途サーバーを設定済みの場合の高度な設定です。公開手順とアクセス元の設定は、プロジェクトの README に記載しています。</p></div>
-          </details>
         </section>
 
         <section id="troubleshooting" aria-labelledby="troubleshooting-title">
@@ -174,8 +171,18 @@
             <div><p><b>タイムキーパー側</b>で <b>Ring bell</b> を押してください。端末の音量、ブラウザーのタブのミュート、音声の出力先、Settings の音量を確認します。ボタンを押すことで、ブラウザーの音声再生に必要な操作にもなります。自動ベルが鳴らない場合は <b>Auto bells</b> がオンか確認してください。Presenter側からは鳴りません。</p></div>
           </details>
           <details>
-            <summary>Presenter画面を接続できない</summary>
-            <div><p>先頭の0を含む6桁のコード、両端末のアプリURL、接続方法を確認してください。中継サーバーを自分で設定していなければ、Server は空欄にします。タイムキーパー側のタブは開いたままにしてください。</p><p>GitHub Pages では、インターネット接続と会場のネットワーク制限を確認します。ローカル版では両端末でサーバーのLANアドレスを開き、端末間通信が可能なネットワークを使います。</p></div>
+            <summary id="connection-help">Presenter画面を接続できない／同じWi-Fiでつながらない</summary>
+            <div>
+              <p>先頭の0を含む6桁のコード、両端末のアプリURL、接続方法を確認してください。中継サーバーを自分で設定していなければ、Server は空欄にします。タイムキーパー側のタブは開いたままにしてください。</p>
+              <p>大学・会場のWi-Fiでは、端末間の通信が制限されている場合があります。<strong>GitHub Pages版では、片方だけをスマートフォンのテザリングやモバイル回線に切り替えて試してください。</strong>TimekeeperとPresenterのどちらを切り替えても構いません。</p>
+              <ol>
+                <li>片方は会場のWi-Fiのままにし、もう片方を<b>携帯回線を使うテザリング</b>など、別のインターネット回線につなぎます。携帯回線に対応したタブレットなどは、Wi-Fiを切ってモバイル通信を使えます。</li>
+                <li><b>Connection unavailable</b> と表示されている場合は、Presenter側の接続画面で <b>Leave</b> を押します。</li>
+                <li>Presenter側で <b>Connect</b> を開き、Timekeeperに現在表示されている6桁コードを入力して <b>Join</b> を押します。</li>
+              </ol>
+              <p>ネットワークによっては、この方法でも接続できない場合があります。本番前に、実際に使う端末と回線で同期を確認してください。</p>
+              <p>ローカル中継サーバーを使う場合は、両端末でサーバーのLANアドレスを開き、両端末からそのサーバーに接続できるネットワークを使います。携帯回線へ切り替える上記の対処は、GitHub Pages版の自動接続向けです。</p>
+            </div>
           </details>
           <details>
             <summary>「Reconnecting…」と表示される／時間が合わない</summary>
