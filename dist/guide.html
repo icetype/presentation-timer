@@ -68,7 +68,7 @@
           <p>Enter the values in the separate <b>min</b> and <b>sec</b> fields. They must increase in this order: <b>Reminder &lt; Talk ends &lt; Q&amp;A ends</b>. Each value may be from <b>00:01</b> to <b>999:59</b>; seconds must be from 00 to 59.</p>
           <p>Choose a different preset, or edit its name or times and press <b>Save</b>; a valid change automatically resets and stops the timer, including during Q&amp;A or overtime. Press <b>Start</b> to begin again. Unchanged or invalid settings do not reset it.</p>
           <p>Presets, volume and Auto bells are saved in this browser for this site. They normally remain after closing the page, and <b>End session does not erase them</b>. Another device, browser or domain has separate settings; clearing the browser's site data removes them.</p>
-          <p>A connected presenter display receives the active preset and timer state, so it needs no separate time entry. The complete set of three presets is not permanently copied to it.</p>
+          <p>A connected presenter display receives the active preset and timer state, so it needs no separate time entry. Its own saved presets remain unchanged. <b>Leave</b> returns that device to its previously selected local preset.</p>
           <div class="table-scroll">
             <table>
               <caption>Default presets</caption>
@@ -150,6 +150,7 @@
           <p>Normally, leave <b>Connect → Server</b> empty. “Automatic” is the placeholder, not a value you need to enter.</p>
           <h3>GitHub Pages</h3>
           <p>No additional account or server setup is required. The app uses <b>PeerJS</b> and public connection services automatically.</p>
+          <p>The timekeeper's connection dialog shows <b>Waiting for presenter</b> when no display is connected, <b>Presenter connected</b> for one, or a count such as <b>2 presenters connected</b>. With a local or Cloudflare relay, <b>Connected</b> confirms the server connection; it does not report presenter presence.</p>
           <p>“External connection services” means a public <b>signaling server</b> that introduces the two browsers and <b>STUN/TURN servers</b> that help them connect across networks. Data is sent directly when possible; a TURN server may relay it. The app files live on GitHub Pages, but this pairing uses services outside GitHub.</p>
           <p>Both devices need internet access. Public services or venue network restrictions can prevent a connection. Test with the actual devices and network before use.</p>
           <p>With a local or Cloudflare relay, start, pause, and reset changes normally appear on the presenter within about <b>two seconds plus network delay</b>. Both screens use the same time reference, so the presenter catches up when an update arrives. Countdown, overtime, and automatic phase changes continue locally between requests.</p>
@@ -188,7 +189,7 @@
           </details>
           <details>
             <summary>“Reconnecting…” appears, or the screens disagree</summary>
-            <div><p>The presenter display continues from its last confirmed state during a brief disconnection. A new pause or reset on the timekeeper cannot appear there until reconnection. Check the connection before relying on the display. If necessary, leave on the presenter display and rejoin with the current code.</p><p>Keep the timekeeper tab open. Closing it interrupts a PeerJS session; reloading attempts restoration but can also interrupt the connection. Reloading or closing the page does not show a confirmation dialog. If the session has ended or expired, create a new one.</p></div>
+            <div><p>In Display/Presenter view, <b>Reconnecting…</b> appears below the timer while the connection is being restored. The presenter display continues from its last confirmed state during a brief disconnection. A new pause or reset on the timekeeper cannot appear there until reconnection. Check the connection before relying on the display. If necessary, leave on the presenter display and rejoin with the current code.</p><p>Keep the timekeeper tab open. Closing it interrupts a PeerJS session; reloading attempts restoration but can also interrupt the connection. Reloading or closing the page does not show a confirmation dialog. If the session has ended or expired, create a new one.</p></div>
           </details>
           <details>
             <summary>“SESSION CHANGED” appears, or an old session cannot be restored</summary>
@@ -200,7 +201,7 @@
           </details>
           <details>
             <summary>Full screen is unavailable, or the device sleeps</summary>
-            <div><p>Full-screen and screen wake-lock support depend on the browser and device. <b>Display</b> still provides the large clock when full screen is unavailable. Keep the tab in the foreground and adjust the device's sleep settings for the session. A sleeping device cannot reliably send updates or ring bells.</p></div>
+            <div><p><b>Display</b> provides the large clock even when full screen is unavailable. While the app is visible, it requests screen wake lock for a running standalone timer, an active session, or standalone Display view. Active sessions and Display view are covered before Start and while paused.</p><p>Support and permission depend on the browser and operating system; you can still turn the screen off manually. Keep the tab in the foreground and adjust the device's sleep settings if needed. A sleeping device cannot reliably send updates or ring bells.</p></div>
           </details>
           <details>
             <summary>Can I use one computer offline?</summary>

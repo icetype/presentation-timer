@@ -51,6 +51,8 @@
   let deferredBellPointer = null;
   let wakeLock = null;
   let wakePending = false;
+  let wakeWanted = false;
+  let wakeGeneration = 0;
   let fitFrame = null;
   let layoutSignature = "";
   const ACTIVE_SESSION_KEY = "presentation-timer.active-session.v1";
@@ -103,7 +105,13 @@
 
   function sessionStatus(view) {
     if (view?.pending) return "Connecting…";
-    if (view?.connectionStatus === "connected") return "Connected";
+    if (view?.connectionStatus === "connected") {
+      if (syncTransport === "peer" && view.role === "host" && Number.isInteger(view.viewerCount)) {
+        if (view.viewerCount === 0) return "Waiting for presenter";
+        return view.viewerCount === 1 ? "Presenter connected" : `${view.viewerCount} presenters connected`;
+      }
+      return "Connected";
+    }
     if (view?.connectionStatus === "expired") return "Session ended";
     if (view?.connectionStatus === "replaced") return "Session changed";
     if (view?.connectionStatus === "unauthorized") return "Access unavailable";
@@ -126,7 +134,7 @@
 
   function renderSync(view = sharedView()) {
     const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation,
-      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, isViewer()]);
+      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, view?.viewerCount, isViewer()]);
     if (signature === lastSyncRender) return;
     lastSyncRender = signature;
     const active = Boolean(view);
@@ -171,13 +179,17 @@
       const signature = JSON.stringify(view.state.preset);
       if (signature !== remotePresetSignature) {
         remotePresetSignature = signature;
-        const index = preferences.presets.findIndex((preset) => preset.id === view.state.preset.id);
-        if (index >= 0) preferences.selectedIndex = index;
-        preferences.presets[preferences.selectedIndex] = { ...view.state.preset };
-        timer.setPreset(view.state.preset);
-        localTimerStarted = false;
-        populateForm();
-        if (!isViewer()) savePreferences();
+        // A Presenter renders the shared preset directly. Keep its own saved
+        // presets and selection intact for when it leaves the session.
+        if (!isViewer()) {
+          const index = preferences.presets.findIndex((preset) => preset.id === view.state.preset.id);
+          if (index >= 0) preferences.selectedIndex = index;
+          preferences.presets[preferences.selectedIndex] = { ...view.state.preset };
+          timer.setPreset(view.state.preset);
+          localTimerStarted = false;
+          populateForm();
+          savePreferences();
+        }
       }
       rememberSession();
       // Preserve the exact session in viewer URLs as well as tab storage.
@@ -204,7 +216,7 @@
       }
     }
     if (TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) stopBells();
-    if (isRunning()) requestWakeLock(); else releaseWakeLock();
+    updateWakeLock();
     paint(currentState());
   }
 
@@ -257,7 +269,7 @@
         timer.reset();
         localTimerStarted = false;
         stopBells();
-        releaseWakeLock();
+        updateWakeLock();
       }
       renderSync();
       if (restored) await syncClient.restore(restored);
@@ -495,7 +507,7 @@
       timer.setPreset(edited);
       localTimerStarted = false;
       stopBells();
-      releaseWakeLock();
+      updateWakeLock();
     }
     preferences.presets[preferences.selectedIndex] = edited;
     savePreferences();
@@ -518,7 +530,7 @@
     timer.setPreset(preferences.presets[index]);
     localTimerStarted = false;
     stopBells();
-    releaseWakeLock();
+    updateWakeLock();
     savePreferences();
     populateForm();
     paint(currentState());
@@ -555,24 +567,52 @@
     finally { automaticBellHolds -= 1; }
   }
 
+  function shouldKeepScreenAwake() {
+    if (document.visibilityState !== "visible") return false;
+    const view = sharedView();
+    // A pending or ended shared session must not fall back to Display mode.
+    if (syncClient) return Boolean(view?.state && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus));
+    return timer.running || document.body.classList.contains("speaker-mode");
+  }
+
+  function updateWakeLock(retry = false) {
+    const wanted = shouldKeepScreenAwake();
+    if (!wanted) {
+      if (wakeWanted || wakeLock || wakePending) releaseWakeLock();
+      return;
+    }
+    const newlyWanted = !wakeWanted;
+    wakeWanted = true;
+    // Heartbeats must not repeatedly retry a lock denied or released by the
+    // browser. A foreground transition or explicit interaction may retry it.
+    if (newlyWanted || retry) requestWakeLock();
+  }
+
   async function requestWakeLock() {
-    if (!("wakeLock" in navigator) || !isRunning() || document.visibilityState !== "visible" || wakeLock || wakePending) return;
+    if (!("wakeLock" in navigator) || !wakeWanted || !shouldKeepScreenAwake() || wakeLock || wakePending) return;
+    const generation = wakeGeneration;
     wakePending = true;
     try {
       const lock = await navigator.wakeLock.request("screen");
-      if (!isRunning() || document.visibilityState !== "visible") {
+      if (generation !== wakeGeneration || !wakeWanted || !shouldKeepScreenAwake()) {
         await lock.release();
-      } else {
+      } else if (!lock.released) {
         wakeLock = lock;
         lock.addEventListener("release", () => {
           if (wakeLock === lock) wakeLock = null;
         });
       }
     } catch (_) { /* Wake lock is an enhancement; the timer remains usable. */ }
-    finally { wakePending = false; }
+    finally {
+      wakePending = false;
+      // The page may have hidden and returned while acquisition was pending.
+      if (generation !== wakeGeneration && wakeWanted && shouldKeepScreenAwake()) requestWakeLock();
+    }
   }
 
   function releaseWakeLock() {
+    wakeWanted = false;
+    wakeGeneration += 1;
     const lock = wakeLock;
     wakeLock = null;
     if (lock) lock.release().catch(() => {});
@@ -690,7 +730,7 @@
         if (shared.running) await withQuietBells(() => syncClient.command("pause"));
         else await syncClient.command("start");
         if (shared.running) stopBells();
-        if (isRunning()) requestWakeLock(); else releaseWakeLock();
+        updateWakeLock(true);
       } catch (error) { notify(error.message); }
       paint(currentState());
       return;
@@ -698,7 +738,7 @@
     if (timer.running) {
       timer.pause();
       stopBells();
-      releaseWakeLock();
+      updateWakeLock(true);
       paint(currentState());
     } else {
       if (timer.getElapsedMs() === 0 && !(await applyDraft(false))) return;
@@ -707,7 +747,7 @@
       timer.start();
       localTimerStarted = true;
       paint(currentState());
-      requestWakeLock();
+      updateWakeLock(true);
     }
   }
 
@@ -724,7 +764,7 @@
     timer.reset();
     localTimerStarted = false;
     stopBells();
-    releaseWakeLock();
+    updateWakeLock(true);
     paint(currentState());
     (document.body.classList.contains("speaker-mode") ? $("timer-panel") : $("start-button")).focus({ preventScroll: true });
   }
@@ -732,7 +772,7 @@
   function setSpeakerView(enabled) {
     if (!enabled && isViewer()) { openSyncDialog(); return; }
     document.body.classList.toggle("speaker-mode", enabled);
-
+    updateWakeLock(true);
     $("speaker-button").setAttribute("aria-pressed", String(enabled));
     (enabled ? $("timer-panel") : $("speaker-button")).focus({ preventScroll: true });
     scheduleDisplayFit();
@@ -913,7 +953,10 @@
     catch (error) { text($("sync-error"), error.message); }
     finally { syncOperation = false; renderSync(); paint(currentState()); }
   });
-  window.addEventListener("focus", () => { syncClient?.refresh().catch(() => {}); });
+  window.addEventListener("focus", () => {
+    updateWakeLock(true);
+    syncClient?.refresh().catch(() => {});
+  });
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
     if (document.querySelector("dialog[open]")) return;
@@ -936,8 +979,8 @@
     paint(currentState());
     if (document.visibilityState === "visible" && isRunning()) {
       if (!isViewer()) bell.unlock();
-      requestWakeLock();
     }
+    updateWakeLock(true);
     if (document.visibilityState === "visible") syncClient?.refresh().catch(() => {});
   });
   window.addEventListener("resize", scheduleDisplayFit);

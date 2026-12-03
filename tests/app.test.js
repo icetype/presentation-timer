@@ -1,0 +1,387 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const vm = require("node:vm");
+
+const DIST = join(__dirname, "../dist");
+const SETTINGS_KEY = "presentation-timer.settings.v1";
+const SESSION_KEY = "presentation-timer.active-session.v1";
+const SESSION_ID = "ab".repeat(16);
+const LOCAL = {
+  presets: [
+    { id: "short", name: "My short talk", warning: 90, talkEnd: 120, sessionEnd: 180 },
+    { id: "standard", name: "My standard talk", warning: 240, talkEnd: 300, sessionEnd: 420 },
+    { id: "long", name: "My long talk", warning: 420, talkEnd: 480, sessionEnd: 600 },
+  ],
+  selectedIndex: 0, volume: 1, autoBells: true, audioProfile: "recorded-desk-bell-v1",
+};
+const REMOTE = { id: "short", name: "Shared talk", warning: 480, talkEnd: 600, sessionEnd: 780 };
+const copy = (value) => JSON.parse(JSON.stringify(value));
+const flush = () => new Promise(setImmediate);
+
+// Only the DOM operations used by app.js are modeled. The real HTML supplies
+// elements, attributes and parent/child relationships; these are lifecycle and
+// state regression tests, not browser rendering or CSS-layout tests.
+class Target {
+  constructor() { this.listeners = new Map(); }
+  addEventListener(type, listener) {
+    if (!this.listeners.has(type)) this.listeners.set(type, []);
+    this.listeners.get(type).push(listener);
+  }
+  removeEventListener(type, listener) {
+    this.listeners.set(type, (this.listeners.get(type) || []).filter((item) => item !== listener));
+  }
+  emit(type, extra = {}) {
+    const event = { target: this, preventDefault() {}, ...extra };
+    return Promise.all((this.listeners.get(type) || []).map((listener) => listener(event)));
+  }
+}
+
+class Element extends Target {
+  constructor(tagName, attributes = {}) {
+    super();
+    this.tagName = tagName.toLowerCase();
+    this.attributes = { ...attributes };
+    this.id = attributes.id || "";
+    this.children = [];
+    this.parentElement = null;
+    this.textContent = "";
+    this.value = attributes.value || "";
+    this.hidden = "hidden" in attributes;
+    this.disabled = "disabled" in attributes;
+    this.checked = "checked" in attributes;
+    this.open = false;
+    this.dataset = Object.fromEntries(Object.entries(attributes).filter(([key]) => key.startsWith("data-"))
+      .map(([key, value]) => [key.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), value]));
+    const classes = new Set((attributes.class || "").split(/\s+/).filter(Boolean));
+    this.classList = {
+      contains: (name) => classes.has(name),
+      add: (...names) => names.forEach((name) => classes.add(name)),
+      remove: (...names) => names.forEach((name) => classes.delete(name)),
+      toggle: (name, force = !classes.has(name)) => { force ? classes.add(name) : classes.delete(name); return force; },
+    };
+    this.style = { setProperty(name, value) { this[name] = value; } };
+    this.clientWidth = 0;
+    this.clientHeight = 0;
+  }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  matches(selector) {
+    return selector.split(",").some((part) => {
+      const match = part.trim().match(/^([\w-]+)?(?:\.([\w-]+))?(?:\[([\w-]+)\])?$/);
+      return Boolean(match && (!match[1] || this.tagName === match[1])
+        && (!match[2] || this.classList.contains(match[2]))
+        && (!match[3] || (match[3] === "open" ? this.open : match[3] in this.attributes)));
+    });
+  }
+  querySelectorAll(selector) {
+    return this.children.flatMap((child) => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  append(child) {
+    if (child.parentElement) child.parentElement.children = child.parentElement.children.filter((item) => item !== child);
+    child.parentElement = this;
+    this.children.push(child);
+  }
+  contains(child) { return this === child || this.children.some((item) => item.contains(child)); }
+  closest(selector) { return this.matches(selector) ? this : this.parentElement?.closest(selector) || null; }
+  showModal() { this.open = true; }
+  close() { if (this.open) { this.open = false; this.emit("close"); } }
+  focus() {}
+  select() {}
+  scrollIntoView() {}
+  getBoundingClientRect() { return { width: 100, height: 30 }; }
+}
+
+function documentFromHtml() {
+  const document = new Element("document");
+  const stack = [document];
+  const ids = new Map();
+  const html = readFileSync(join(DIST, "index.html"), "utf8");
+  for (const match of html.matchAll(/<\/?([a-z][\w:-]*)\b([^>]*)>/gi)) {
+    const tagName = match[1].toLowerCase();
+    if (match[0].startsWith("</")) {
+      while (stack.length > 1 && stack.pop().tagName !== tagName) {}
+      continue;
+    }
+    const attributes = Object.fromEntries([...match[2].matchAll(/([^\s=/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g)]
+      .map((attribute) => [attribute[1], attribute[2] ?? attribute[3] ?? ""]));
+    const element = new Element(tagName, attributes);
+    stack.at(-1).append(element);
+    if (element.id) { assert(!ids.has(element.id), `Duplicate HTML id: ${element.id}`); ids.set(element.id, element); }
+    if (!match[0].endsWith("/>") && !["meta", "link", "input", "br", "hr", "img"].includes(tagName)) stack.push(element);
+  }
+  document.body = document.querySelector("body");
+  document.documentElement = document.querySelector("html");
+  document.visibilityState = "visible";
+  document.getElementById = (id) => { assert(ids.has(id), `Missing HTML element: ${id}`); return ids.get(id); };
+  return document;
+}
+
+function storage(initial = {}) {
+  const values = new Map(Object.entries(initial).map(([key, value]) => [key, JSON.stringify(value)]));
+  return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: (key) => values.delete(key) };
+}
+
+function sessionState(preset, extra = {}) {
+  return { code: "012345", sessionId: SESSION_ID, revision: 0, runId: "run-1", status: "ready",
+    elapsedAtAnchorMs: 0, anchorServerMs: 1700000000000, expiresAt: 1700086400000, preset: copy(preset), ...extra };
+}
+
+async function appFixture({ transport = "peer", activeSession, deferJoin = false, wake = "resolve" } = {}) {
+  const document = documentFromHtml();
+  const localStorage = storage({ [SETTINGS_KEY]: LOCAL });
+  const sessionStorage = storage(activeSession ? { [SESSION_KEY]: activeSession } : {});
+  const clients = [];
+  const locks = [];
+  const wakeRequests = [];
+  const intervals = [];
+  let now = 0;
+  let timerId = 0;
+  const windowEvents = new Target();
+  const context = vm.createContext({ document, localStorage, sessionStorage, URL, HTMLElement: Element, console,
+    performance: { now: () => now }, location: new URL("https://icetype.github.io/presentation-timer/"),
+    addEventListener: windowEvents.addEventListener.bind(windowEvents),
+    setTimeout: () => ++timerId, clearTimeout() {},
+    setInterval: (callback) => { intervals.push(callback); return ++timerId; }, clearInterval() {},
+    requestAnimationFrame: () => ++timerId,
+    getComputedStyle: () => ({ paddingTop: "0", paddingBottom: "0", marginTop: "0", marginBottom: "0" }),
+    fetch: async () => { throw new Error("Unexpected network request in app regression test"); },
+  });
+  context.window = context;
+  context.history = { replaceState(_state, _unused, url) { context.location = new URL(url, context.location); } };
+  context.navigator = { wakeLock: { request(type) {
+    assert.equal(type, "screen");
+    const lock = new Target();
+    lock.released = false;
+    lock.releaseCalls = 0;
+    lock.release = async () => { lock.releaseCalls++; lock.released = true; await lock.emit("release"); };
+    locks.push(lock);
+    const request = { lock };
+    wakeRequests.push(request);
+    if (wake === "reject") return Promise.reject(new Error("Screen wake lock denied"));
+    if (wake === "defer") return new Promise((resolve) => { request.resolve = () => resolve(lock); });
+    return Promise.resolve(lock);
+  } } };
+  class Bell {
+    unlock() { return Promise.resolve(true); }
+    ring() { return Promise.resolve(true); }
+    stop() {}
+    setVolume() {}
+  }
+  Bell.STRIKE_INTERVAL_SECONDS = 0.22;
+  context.PresentationTimerBell = Bell;
+  for (const name of ["timer-core.js", "browser-support.js", "session-sync.js"]) {
+    vm.runInContext(readFileSync(join(DIST, name), "utf8"), context, { filename: name });
+  }
+  const clientClass = (kind) => class {
+    constructor({ baseUrl, onChange }) {
+      this.baseUrl = baseUrl || ""; this.onChange = onChange; this.code = ""; this.role = "viewer";
+      this.view = { state: null, elapsedMs: 0, connected: false, pending: false, connectionStatus: "idle", transport: kind };
+      clients.push(this);
+    }
+    getView() { return { ...this.view, role: this.role, running: this.view.state?.status === "running" }; }
+    publish(change = {}) {
+      Object.assign(this.view, change);
+      if (change.connectionStatus) this.view.connected = change.connectionStatus === "connected";
+      this.onChange(this.getView());
+      return this.getView();
+    }
+    activate(role, state) {
+      this.code = state.code; this.role = role;
+      return this.publish({ state: copy(state), elapsedMs: state.elapsedAtAnchorMs, pending: false, connectionStatus: "connected",
+        viewerCount: kind === "peer" && role === "host" ? 0 : null });
+    }
+    async create(preset) { return this.activate("host", sessionState(preset)); }
+    async join(code) {
+      this.code = code;
+      if (deferJoin) {
+        this.publish({ pending: true, connectionStatus: "connecting" });
+        return new Promise((resolve) => { this.completeJoin = () => resolve(this.activate("viewer", sessionState(REMOTE))); });
+      }
+      return this.activate("viewer", sessionState(REMOTE));
+    }
+    async restore(saved) { return this.activate(saved.hostToken ? "host" : "viewer", saved.state || sessionState(REMOTE)); }
+    exportCredentials() {
+      return { code: this.code, sessionId: SESSION_ID, baseUrl: this.baseUrl, transport: kind,
+        hostToken: this.role === "host" ? "host-token" : null, ...(this.role === "host" ? { state: this.view.state } : {}) };
+    }
+    async command(type, extra) {
+      const state = { ...this.view.state, revision: this.view.state.revision + 1 };
+      state.status = type === "start" ? "running" : type === "pause" ? "paused" : "ready";
+      if (type === "set-preset") state.preset = copy(extra.preset);
+      return this.publish({ state });
+    }
+    async refresh() { this.publish(); return this.getView(); }
+    async end() { return this.publish({ state: null, connectionStatus: "expired" }); }
+    leave() { this.code = ""; this.publish({ state: null, connectionStatus: "idle" }); }
+  };
+  context.PresentationTimerSync = { ...context.PresentationTimerSync, SessionClient: clientClass("relay") };
+  context.PresentationTimerPeer = { SessionClient: clientClass("peer") };
+  const element = (id) => document.getElementById(id);
+  if (transport === "relay") element("sync-server-input").value = "https://relay.example";
+  vm.runInContext(readFileSync(join(DIST, "app.js"), "utf8"), context, { filename: "app.js" });
+  await flush();
+  const dispatch = async (id, type = "click", extra) => { await element(id).emit(type, extra); await flush(); };
+  return { document, element, clients, locks, wakeRequests, dispatch,
+    settings: () => JSON.parse(localStorage.getItem(SETTINGS_KEY)),
+    join: async () => { element("join-code-input").value = "012345"; await dispatch("join-session-form", "submit"); },
+    create: () => dispatch("create-session-button"),
+    tick: async (ms = 100) => { now += ms; intervals.forEach((callback) => callback()); await flush(); },
+    visibility: async (state) => { document.visibilityState = state; await document.emit("visibilitychange"); await flush(); },
+    focus: async () => { await windowEvents.emit("focus"); await flush(); },
+  };
+}
+
+test("Presenter uses remote timing without overwriting local presets or selection on later saves", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const app = await appFixture({ transport });
+    await app.join();
+    const client = app.clients[0];
+    assert.equal(app.element("time-digits").textContent, "10:00");
+    assert.deepEqual(["reminder", "talk", "qa"].map((part) => app.element(`timeline-${part}-duration`).textContent), ["8:00", "2:00", "3:00"]);
+    const changed = { ...REMOTE, id: "standard", name: "Another shared talk", warning: 900, talkEnd: 1200, sessionEnd: 1500 };
+    client.publish({ state: sessionState(changed, { revision: 1 }) });
+    assert.equal(app.element("time-digits").textContent, "20:00");
+    assert.equal(app.element("preset-name").value, LOCAL.presets[0].name, "read-only viewing preserves the local draft");
+    app.element("volume-input").value = "37";
+    await app.dispatch("volume-input", "input");
+    assert.deepEqual(app.settings().presets, LOCAL.presets);
+    assert.equal(app.settings().selectedIndex, 0);
+    await app.dispatch("leave-session-button");
+    assert.equal(app.element("time-digits").textContent, "02:00");
+    await app.dispatch("start-button");
+    assert.equal(app.document.body.dataset.state, "running");
+    assert.deepEqual(app.settings().presets, LOCAL.presets);
+    app.element("volume-input").value = "43";
+    await app.dispatch("volume-input", "input");
+    assert.equal(app.settings().selectedIndex, 0);
+    await app.dispatch("preset-tab-2");
+    assert.equal(app.element("time-digits").textContent, "08:00");
+    assert.deepEqual(app.settings().presets, LOCAL.presets);
+    assert.equal(app.settings().selectedIndex, 2);
+  }
+});
+
+test("restoring a Timekeeper still adopts and saves the authoritative preset", async () => {
+  const remote = { ...REMOTE, id: "standard" };
+  const app = await appFixture({ activeSession: { code: "012345", baseUrl: "", transport: "peer", hostToken: "host-token", state: sessionState(remote) } });
+  assert.equal(app.element("time-digits").textContent, "10:00");
+  assert.equal(app.element("preset-name").value, remote.name);
+  assert.equal(app.settings().selectedIndex, 1);
+  assert.deepEqual(app.settings().presets[1], remote);
+  assert.deepEqual(app.settings().presets[0], LOCAL.presets[0]);
+});
+
+test("P2P Timekeeper presence updates without a new timer revision and relay stays Connected", async () => {
+  const app = await appFixture();
+  await app.create();
+  const client = app.clients[0];
+  const revision = client.view.state.revision;
+  for (const [viewerCount, expected] of [[0, "Waiting for presenter"], [1, "Presenter connected"], [2, "2 presenters connected"], [0, "Waiting for presenter"]]) {
+    client.publish({ viewerCount });
+    assert.equal(client.view.state.revision, revision);
+    assert.equal(app.element("connected-state").textContent, expected);
+  }
+  client.publish({ connectionStatus: "reconnecting" });
+  assert.equal(app.element("sync-overlay-status").hidden, false);
+  assert.equal(app.element("sync-overlay-status").textContent, "Reconnecting…");
+  client.publish({ connectionStatus: "connected" });
+  assert.equal(app.element("sync-overlay-status").hidden, true);
+  const relay = await appFixture({ transport: "relay" });
+  await relay.create();
+  relay.clients[0].publish({ viewerCount: 0 });
+  assert.equal(relay.element("connected-state").textContent, "Connected");
+});
+
+test("local Display keeps ready and paused screens awake and exiting releases the lock", async () => {
+  const app = await appFixture();
+  assert.equal(app.wakeRequests.length, 0, "ordinary idle local mode does not hold a screen lock");
+  await app.dispatch("speaker-button");
+  assert.equal(app.wakeRequests.length, 1);
+  await app.dispatch("start-button");
+  await app.tick(1000);
+  await app.dispatch("start-button");
+  assert.equal(app.document.body.dataset.state, "paused");
+  assert.equal(app.wakeRequests.length, 1);
+  assert.equal(app.locks[0].released, false);
+  await app.dispatch("reset-button");
+  assert.equal(app.document.body.dataset.state, "ready");
+  assert.equal(app.locks[0].released, false);
+  await app.dispatch("exit-speaker-button");
+  assert.equal(app.locks[0].released, true);
+});
+
+test("shared ready, paused and reconnecting screens stay awake until hidden, ended or left", async () => {
+  for (const role of ["host", "viewer"]) {
+    const app = await appFixture();
+    await (role === "host" ? app.create() : app.join());
+    const client = app.clients[0];
+    assert.equal(app.wakeRequests.length, 1);
+    client.publish({ state: { ...client.view.state, status: "paused" }, elapsedMs: 1000 });
+    client.publish({ connectionStatus: "reconnecting" });
+    await flush();
+    assert.equal(app.locks[0].released, false);
+    assert.equal(app.wakeRequests.length, 1);
+    await app.visibility("hidden");
+    assert.equal(app.locks[0].released, true);
+    await app.visibility("visible");
+    assert.equal(app.wakeRequests.length, 2);
+    assert.equal(app.locks[1].released, false);
+    if (role === "host") client.publish({ connectionStatus: "connected" });
+    await app.dispatch("leave-session-button");
+    assert.equal(app.locks[1].released, true, "End session and Leave both release the active lock");
+  }
+  const app = await appFixture();
+  await app.join();
+  app.clients[0].publish({ state: null, connectionStatus: "expired" });
+  await app.tick();
+  assert.equal(app.locks[0].released, true);
+  assert.equal(app.wakeRequests.length, 1, "terminal Presenter mode cannot reacquire through speaker-mode");
+});
+
+test("a Presenter that is still connecting does not acquire a local Display wake lock", async () => {
+  const app = await appFixture({ deferJoin: true });
+  await app.join();
+  assert(app.document.body.classList.contains("speaker-mode"));
+  assert.equal(app.wakeRequests.length, 0);
+  app.clients[0].completeJoin();
+  await flush();
+  assert.equal(app.wakeRequests.length, 1);
+});
+
+test("a deferred wake request from an earlier display activation is released before reacquiring", async () => {
+  const app = await appFixture({ wake: "defer" });
+  await app.dispatch("speaker-button");
+  await app.dispatch("exit-speaker-button");
+  await app.dispatch("speaker-button");
+  assert.equal(app.wakeRequests.length, 1, "only one browser request may be pending");
+  app.wakeRequests[0].resolve();
+  await flush();
+  assert.equal(app.locks[0].released, true);
+  assert.equal(app.wakeRequests.length, 2, "the current activation receives a fresh request");
+  app.wakeRequests[1].resolve();
+  await flush();
+  assert.equal(app.locks[1].released, false);
+  await app.visibility("hidden");
+  assert.equal(app.locks[1].released, true);
+});
+
+test("denied or OS-released wake locks do not cause heartbeat retry storms", async () => {
+  for (const wake of ["reject", "resolve"]) {
+    const app = await appFixture({ wake });
+    await app.create();
+    assert.equal(app.wakeRequests.length, 1);
+    if (wake === "resolve") await app.locks[0].release();
+    for (let index = 0; index < 3; index++) {
+      app.clients[0].publish();
+      await app.tick();
+    }
+    assert.equal(app.wakeRequests.length, 1);
+    await app.focus();
+    assert.equal(app.wakeRequests.length, 2, "an explicit foreground return can retry once");
+  }
+});

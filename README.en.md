@@ -70,7 +70,7 @@ All three preset names and times can be changed. Times must follow **Reminder < 
 
 Presets and sound preferences are saved in this browser for this site. They normally survive closing the page, and **End session does not erase them**. Another device, browser, or domain has separate settings; clearing the browser's site data removes them.
 
-A connected presenter display receives the **active preset and timer state**, so no separate time entry is needed. The complete set of three presets is not permanently copied to it.
+A connected presenter display receives the **active preset and timer state**, so no separate time entry is needed. Its own saved presets remain unchanged. **Leave** returns that device to its previously selected local preset.
 
 ### Keyboard shortcuts
 
@@ -104,6 +104,8 @@ Leave **Connect → Server** empty for normal use; the Server URL field shows **
 | Local server started with `npm start` | Local relay | Devices can reach the server over the LAN; internet is unnecessary |
 | A separately deployed app with its built-in relay | Included relay | Both devices can reach that website |
 
+With automatic GitHub Pages pairing (PeerJS), the timekeeper's connection dialog shows **Waiting for presenter** when no display is connected, **Presenter connected** for one, or a count such as **2 presenters connected**. With a local or Cloudflare relay, **Connected** confirms the server connection; it does not report presenter presence.
+
 Test the connection with the devices and network you will use. See [Verification and limits](#verification-and-limits) for the development test results and their limitations.
 
 ### Unable to connect on the same Wi-Fi?
@@ -130,7 +132,7 @@ After the first connection, the display remembers an **immutable 128-bit session
 
 ### Connection behavior
 
-Displays calculate elapsed time locally between updates. Control changes still take time to travel, so synchronization is not frame-perfect. If disconnected, a display can continue its last confirmed timing state but cannot reflect a new pause or reset until it reconnects. In PeerJS mode, a disconnected presenter display cannot receive an End session notice and may continue its last timing state until expiry.
+Displays calculate elapsed time locally between updates. Control changes still take time to travel, so synchronization is not frame-perfect. In Display/Presenter view, **Reconnecting…** appears below the timer while the connection is being restored. A disconnected display can continue its last confirmed timing state but cannot reflect a new pause or reset until it reconnects. In PeerJS mode, a disconnected presenter display cannot receive an End session notice and may continue its last timing state until expiry.
 
 **In relay mode, each device requests the next state two seconds after receiving a response.** Countdown, overtime, and automatic phase changes continue locally between requests. Start, pause, reset, and other commands are sent immediately; the presenter display normally reflects them within about two seconds plus network delay. Both screens use the same time reference, so the presenter catches up when an update arrives.
 
@@ -217,7 +219,9 @@ Automated tests and browser checks cover the following:
 
 These development checks used browser viewport sizes for layouts and two tabs in the same browser for relay synchronization. They did not cover two physically separate devices or physical iPad or Android hardware.
 
-Before a talk, check the bell through the actual speakers and test the connection on the devices and network you will use. Keep the timer visible and devices awake. Background tabs may be throttled, and sleeping devices cannot reliably send updates or ring bells. Wake lock is requested where supported, but is not guaranteed. See [browser background-tab behavior](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API#policies_in_place_to_aid_background_page_performance).
+Before a talk, check the bell through the actual speakers and test the connection on the devices and network you will use. Keep the timer visible and devices awake. Background tabs may be throttled, and sleeping devices cannot reliably send updates or ring bells. See [browser background-tab behavior](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API#policies_in_place_to_aid_background_page_performance).
+
+While the app is visible, it requests screen wake lock for a running standalone timer, an active session, or standalone **Display** view. Active sessions and Display view are covered before Start and while paused. The browser or operating system may deny the request; you can still turn the screen off manually.
 
 ## Development
 
