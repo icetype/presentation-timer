@@ -426,15 +426,15 @@ test("an interrupted connection cancels dismissal and transient recovery starts 
   }
 });
 
-test("manually reopened connection dialogs remain open through later updates and reconnects", async () => {
-  for (const host of [false, true]) {
+test("dialogs reopened after connection success remain open through later updates and reconnects", async () => {
+  for (const [transport, host] of [["peer", false], ["peer", true], ["relay", false], ["relay", true]]) {
     for (const manualClose of [false, true]) {
-      const app = await appFixture();
+      const app = await appFixture({ transport });
       const dialog = app.element("sync-dialog");
       await app.dispatch("sync-button");
       await (host ? app.create() : app.join());
       const client = app.clients[0];
-      if (host) client.publish({ viewerCount: 1 });
+      if (host) client.publish(transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true });
       await app.tick(manualClose ? 200 : 500);
       if (manualClose) await app.dispatch("close-sync");
       assert.equal(dialog.open, false);
@@ -452,7 +452,7 @@ test("manually reopened connection dialogs remain open through later updates and
   }
 });
 
-test("closing during transport detection cancels auto-close while an uninterrupted Create still closes after 500 ms", async () => {
+test("Create closes after 500 ms of success even when its waiting dialog was reopened during detection", async () => {
   for (const manuallyReopened of [false, true]) {
     let finishDetection;
     const app = await appFixture({ url: "https://timer.example/", fetchImpl: (url) => {
@@ -477,14 +477,49 @@ test("closing during transport detection cancels auto-close while an uninterrupt
     await app.tick(499);
     assert.equal(dialog.open, true);
     await app.tick(1);
-    assert.equal(dialog.open, manuallyReopened, "finishing detection cannot undo a manual dismissal");
-    if (manuallyReopened) {
-      client.publish();
-      client.publish({ connectionStatus: "reconnecting" });
-      client.publish({ connectionStatus: "connected" });
-      await app.tick(1000);
-      assert.equal(dialog.open, true, "the reopened dialog remains open after later heartbeats and recovery");
+    assert.equal(dialog.open, false, "a dialog opened while waiting closes after connection succeeds");
+  }
+});
+
+test("reopening a waiting dialog closes after connection, including after a delayed close event from its previous opening", async () => {
+  for (const transport of ["peer", "relay"]) {
+    for (const delayedCloseEvent of [false, true]) {
+      const app = await appFixture({ transport });
+      const dialog = app.element("sync-dialog");
+      await app.dispatch("sync-button");
+      await app.create();
+      const close = dialog.close.bind(dialog);
+      // Native dialog close events can be delivered after showModal reopens it.
+      // Withhold only that event; keep the actual app's close-button handler.
+      if (delayedCloseEvent) dialog.close = () => { dialog.open = false; };
+      await app.dispatch("close-sync");
+      dialog.close = close;
+      assert.equal(dialog.open, false);
+      await app.dispatch("sync-button");
+      assert.equal(app.element("connected-state").textContent, "Waiting for presenter");
+      app.clients[0].publish(transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true });
+      if (delayedCloseEvent) await dialog.emit("close");
+      await app.tick(499);
+      assert.equal(dialog.open, true, "the newly opened dialog shows the complete success interval");
+      await app.tick(1);
+      assert.equal(dialog.open, false, "an old close event cannot cancel dismissal of the new opening");
     }
+  }
+});
+
+test("the regular paint detects Presenter presence even without a client change callback", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const app = await appFixture({ transport });
+    const dialog = app.element("sync-dialog");
+    await app.dispatch("sync-button");
+    await app.create();
+    Object.assign(app.clients[0].view, transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true });
+    await app.tick(100);
+    assert.equal(app.element("connected-state").textContent, transport === "peer" ? "Presenter connected" : "Connected");
+    await app.tick(499);
+    assert.equal(dialog.open, true, "the 500 ms interval begins when presence is rendered");
+    await app.tick(1);
+    assert.equal(dialog.open, false);
   }
 });
 
@@ -507,26 +542,38 @@ test("leaving and creating a new session prevents the earlier success timer from
   assert.equal(dialog.open, false, "the new session has its own success interval");
 });
 
-test("host restore and display-link autojoin do not close a dialog opened later", async () => {
-  const activeSession = { code: "012345", baseUrl: "", transport: "peer", hostToken: "host-token", state: sessionState(REMOTE) };
-  for (const options of [
-    { activeSession },
-    { activeSession: { ...activeSession, transport: "relay", baseUrl: "https://relay.example" } },
-    { url: `https://icetype.github.io/presentation-timer/?room=012345&session=${SESSION_ID}&transport=peer` },
-  ]) {
-    const app = await appFixture(options);
+test("a restored host keeps the dialog closed until opened, then dismisses it when a Presenter joins", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const app = await appFixture({ activeSession: { code: "012345", baseUrl: transport === "relay" ? "https://relay.example" : "",
+      transport, hostToken: "host-token", state: sessionState(REMOTE) } });
     const dialog = app.element("sync-dialog");
     const client = app.clients[0];
     assert.equal(dialog.open, false);
-    await app.dispatch(client.role === "host" ? "sync-button" : "exit-speaker-button");
-    client.publish({ viewerCount: 1 });
     await app.tick(1000);
-    assert.equal(dialog.open, true, "restoring or following a link cannot arm a later dialog close");
-    client.publish({ connectionStatus: "reconnecting" });
-    client.publish({ connectionStatus: "connected" });
-    await app.tick(1000);
+    assert.equal(dialog.open, false, "restoration does not open a dialog in the background");
+    await app.dispatch("sync-button");
+    assert.equal(app.element("connected-state").textContent, "Waiting for presenter");
+    client.publish(transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true });
+    await app.tick(499);
     assert.equal(dialog.open, true);
+    await app.tick(1);
+    assert.equal(dialog.open, false, "opening while waiting arms dismissal even for a restored session");
   }
+});
+
+test("display-link autojoin does not dismiss an already-connected dialog opened later", async () => {
+  const app = await appFixture({ url: `https://icetype.github.io/presentation-timer/?room=012345&session=${SESSION_ID}&transport=peer` });
+  const dialog = app.element("sync-dialog");
+  const client = app.clients[0];
+  assert.equal(dialog.open, false);
+  await app.dispatch("exit-speaker-button");
+  client.publish();
+  await app.tick(1000);
+  assert.equal(dialog.open, true);
+  client.publish({ connectionStatus: "reconnecting" });
+  client.publish({ connectionStatus: "connected" });
+  await app.tick(1000);
+  assert.equal(dialog.open, true, "opening an already-connected session does not arm dismissal");
 });
 
 test("local Display keeps ready and paused screens awake and exiting releases the lock", async () => {

@@ -265,12 +265,20 @@
     if (TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) stopBells();
     updateWakeLock();
     paint(currentState());
-    updateSyncDialogClose(view);
   }
 
   function openSyncDialog() {
-    renderSync();
-    if (!$("sync-dialog").open) $("sync-dialog").showModal();
+    const dialog = $("sync-dialog");
+    const view = sharedView();
+    renderSync(view);
+    if (!dialog.open) {
+      cancelSyncDialogClose(true);
+      // A waiting dialog should close when pairing completes, including after
+      // a reload or reopening. An already connected dialog stays available.
+      syncDialogAutoClose = Boolean(syncIntent && !TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)
+        && !syncConnectionReady(view));
+      dialog.showModal();
+    }
   }
 
   async function selectTransport(baseUrl, requested) {
@@ -723,6 +731,7 @@
     const showPhase = activeTime || Boolean(shared && (!shared.state || TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)));
     if (state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
     renderSync(shared);
+    updateSyncDialogClose(shared);
     // The marker follows the timestamp on every paint, including subsecond
     // updates. The much larger timer text only needs changing once per second.
     paintTimeline(state, shared);
@@ -971,7 +980,11 @@
   $("sync-button").addEventListener("click", openSyncDialog);
 
   $("close-sync").addEventListener("click", () => $("sync-dialog").close());
-  $("sync-dialog").addEventListener("close", () => cancelSyncDialogClose(true));
+  $("sync-dialog").addEventListener("close", () => {
+    // Native close events are queued; an older event must not cancel a dialog
+    // that has already been reopened for another connection attempt.
+    if (!$("sync-dialog").open) cancelSyncDialogClose(true);
+  });
   $("create-session-button").addEventListener("click", () => connectSession("host"));
   $("join-code-input").addEventListener("input", (event) => {
     event.target.value = event.target.value.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0)).replace(/\D/g, "").slice(0, 6);
