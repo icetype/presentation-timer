@@ -78,6 +78,8 @@
     if (!finite(state.elapsedAtAnchorMs) || state.elapsedAtAnchorMs < 0) errors.push("elapsedAtAnchorMs");
     if (!finite(state.anchorServerMs) || state.anchorServerMs < 0) errors.push("anchorServerMs");
     if (state.invitation && (state.status !== "ready" || (state.destination != null && !validDestination(state.destination, state.code)))) errors.push("invitation");
+    if (state.handoverPresets !== undefined && (!state.invitation || !state.handoverFrom
+      || !Transfer.validPresets(state.handoverPresets, state.preset, validPreset))) errors.push("handoverPresets");
     if (!validPreset(state.preset)) errors.push("preset");
     if (!(finite(state.expiresAt) && state.expiresAt > 0)
       && !(typeof state.expiresAt === "string" && state.expiresAt && Number.isFinite(Date.parse(state.expiresAt)))) errors.push("expiresAt");
@@ -447,11 +449,11 @@
       if (this._pollTimer?.unref) this._pollTimer.unref();
     }
 
-    async create(preset, { invitation = false, handoverFrom } = {}) {
+    async create(preset, { invitation = false, handoverFrom, handoverPresets } = {}) {
       if (!validPreset(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._begin();
       try {
-        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, handoverFrom } });
+        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, handoverFrom, handoverPresets } });
         this._assertCurrent(epoch);
         if (typeof payload.hostToken !== "string" || payload.hostToken.length < 16 || payload.hostToken.length > 512) {
           throw new SyncError("The session server did not return a valid timekeeper key.", "INVALID_RESPONSE");

@@ -155,14 +155,12 @@ input[aria-invalid="true"] { border-color: var(--red) !important; }
 .sync-advanced { color: #b9c3d3; font-size: 16px; margin-top: 8px; }
 .sync-advanced summary { padding: 12px 0; cursor: pointer; }
 .sync-advanced input { width: 100%; margin-top: 5px; font-size: 16px; }
-.session-code-card { display: flex; align-items: center; flex-direction: column; gap: 12px; margin: 16px 0 26px; }
-.session-code-card > span:first-child { font-size: 16px; color: #bdc9dc; }
-.session-code-card strong { font-size: clamp(44px,10vw,64px); letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.session-code-card > span:last-child { font-size: 16px; color: #b9cbdf; }
-.share-link-row { display: flex; gap: 8px; }
-.share-link-row input { flex: 1; width: 100%; font-size: 16px; }
-.display-link-qr { display: block; width: min(180px, 100%); height: auto; margin: 12px auto 0; image-rendering: pixelated; }
-.sync-connected-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 0 18px; }
+.invite-card { display: grid; justify-items: center; gap: 4px; }
+.display-link-qr { display: block; width: min(180px, 100%); height: auto; image-rendering: pixelated; }
+.invite-code { font-size: clamp(32px, 9vw, 44px); line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: .05em; white-space: nowrap; }
+.invite-note { color: var(--muted); text-align: center; }
+.invite-card input { width: 100%; }
+.sync-connected-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-block: 8px; }
 #handover-reset-dialog { text-align: center; }
 #handover-reset-dialog h2 { margin: 0; }
 #sync-error { margin-bottom: 0; }
@@ -268,38 +266,44 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
 }
 
 #handover-panel p { line-height: 1.5; }
-#handover-share { display: grid; justify-items: center; gap: 2px; margin-block: 8px; }
-#handover-share span, #handover-preset { color: var(--muted); }
-#handover-code { font-size: clamp(2.2rem, 9vw, 3rem); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
-#handover-qr { margin: 0 0 4px; }
 .handover-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .handover-actions button { min-height: 48px; }
 
 @media (max-height: 560px) {
   .sync-dialog { padding-block: 16px; }
   .sync-dialog h2 { margin-bottom: 12px; }
-  .session-code-card { gap: 4px; margin-block: 8px; }
-  .session-code-card strong { font-size: 40px; }
-}
-@media (min-width: 480px) and (max-height: 420px) {
-  .session-code-card { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
-  .session-code-card strong { font-size: 32px; }
 }
 
-/* Put the full scannable code first, including on short in-app browser screens. */
 #handover-panel[data-mode="offering"] { text-align: center; }
-#handover-panel[data-mode="offering"] p { margin-block: 8px; }
+#handover-panel[data-mode="offering"] p { margin-block: 6px; }
+
 @media (min-width: 480px) and (max-height: 420px) {
-  #handover-panel[data-mode="offering"] {
+  .sync-dialog:has(.invite-layout:not([hidden]) .display-link-qr:not([hidden])) { padding-block: 10px; }
+  .sync-dialog h2 { margin-bottom: 4px; }
+  .invite-layout:has(.display-link-qr:not([hidden])) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 12px;
+    align-items: center;
+    column-gap: 10px;
+  }
+  .invite-layout .invite-card:has(.display-link-qr:not([hidden])) { display: contents; }
+  .invite-layout .display-link-qr { grid-area: 1 / 1 / span 6 / 2; align-self: start; width: clamp(120px, 46svh, 180px); }
+  .invite-layout .invite-card > :not(canvas), .invite-layout > :not(.invite-card) { grid-column: 2; justify-self: center; }
+  .invite-layout .invite-code { font-size: 32px; }
+  .invite-layout .sync-connected-actions { margin: 4px 0; }
+}
+
+
+@media (max-width: 479px) and (max-height: 560px) {
+  .invite-layout .display-link-qr { width: min(180px, 36svh); }
+  .sync-connected-actions .button { padding-inline: 10px; }
+}
+@media (max-width: 360px) and (max-height: 500px) {
+  .invite-card:has(.display-link-qr:not([hidden])) {
+    grid-template-columns: 120px minmax(0, 1fr);
     align-items: center;
   }
-  #handover-panel[data-mode="offering"] #handover-share { display: contents; }
-  #handover-qr { align-self: start; grid-column: 1; grid-row: 1 / span 5; width: clamp(120px, 46svh, 180px); }
-  #handover-code { justify-self: center; font-size: 32px; line-height: 1.15; }
-  #handover-panel[data-mode="offering"] .handover-actions { grid-row: 4; }
-  #handover-panel[data-mode="offering"] #handover-preset { grid-row: 5; }
-  #handover-panel[data-mode="offering"] :is(#handover-code, #handover-share span, p, .handover-actions) { grid-column: 2; }
+  .invite-card .display-link-qr { width: 120px; grid-row: 1 / span 3; }
+  .invite-card .invite-code { font-size: 26px; }
+  .invite-card input { grid-column: 1 / -1; }
 }

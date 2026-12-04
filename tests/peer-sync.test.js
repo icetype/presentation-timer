@@ -933,9 +933,11 @@ test("only an updated handover client can claim a time-limited peer handover inv
   const original = f.make().client, invite = f.make().client, candidate = f.make().client, next = f.make().client;
   await original.create(PRESET);
   const source = { code: original.code, sessionId: original.sessionId };
-  await invite.create(PRESET, { invitation: true, handoverFrom: source });
+  const bank = [{ ...PRESET, id: "short", warning: 3 }, PRESET, { ...PRESET, id: "long", sessionEnd: 30 }];
+  await invite.create(PRESET, { invitation: true, handoverFrom: source, handoverPresets: bank });
   assert.equal(invite.getView().state.expiresAt - invite.getView().state.anchorServerMs, 600000);
   await candidate.join(invite.code);
+  assert.deepEqual(candidate.getView().state.handoverPresets, bank);
   await next.create(PRESET, { handoverFrom: source });
   const target = { code: next.code, sessionId: next.sessionId };
   candidate._connection.send({ protocol: PROTOCOL, type: "pair", sessionId: invite.sessionId, destination: target });

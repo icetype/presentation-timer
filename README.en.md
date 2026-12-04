@@ -50,7 +50,7 @@ During sync, bells play on the **Timekeeper only**. Silent mode may mute the bel
 
 Each of the three presets stores a name and bell times. Set the times in increasing order: **Reminder → Talk ends → Q&A ends**.
 
-Presets and sound preferences are saved **in this browser for this site**. They remain after closing the page or ending a session, but clearing the site's browser data removes them. During handover, the incoming device saves the active preset’s name and times. Other presets, volume and Auto bells settings stay local to each device.
+Presets and sound preferences are saved **in this browser for this site**. They remain after closing the page or ending a session, but clearing the site's browser data removes them. During handover, the incoming device saves the names and times of all three presets. Volume and Auto bells settings stay local to each device.
 
 A connected Presenter uses the Timekeeper's settings for its display. Its own saved presets remain unchanged; **Leave** returns it to the preset selected before joining.
 
@@ -63,7 +63,7 @@ Open [Presentation Timer](https://icetype.github.io/presentation-timer/) on both
 | Clock desk | **Timekeeper** | Scan the QR at the lectern to join as Presenter. |
 | Lectern | **Presenter** | Scan the QR at the clock desk to join as Timekeeper. |
 
-Alternatively, enter all six digits under **Connect → Join session** and press **Join**, including any leading zero.
+Alternatively, enter all six digits under **Connect → Join session** and press **Join**, including any leading zero. For either a connection or a handover, use **Copy link** to share the invitation link.
 
 **One Timekeeper can connect to multiple Presenter displays at once.** On each additional display, scan the same QR code or enter the six-digit code shown on the Timekeeper. If a Presenter created the session, its invitation accepts one Timekeeper. Use that Timekeeper’s code for all additional displays.
 
@@ -72,7 +72,7 @@ After connecting or taking over, the Timekeeper shows **Sound check** on the bel
 ### Change timekeeper devices during a break
 
 1. Select the six-digit code at the top of the timer, then **Hand over**. If the timer is running or paused, choose **Reset & hand over** to reset all displays and show the handover QR and six-digit code. **Cancel** keeps the timer running or paused. If the timer is already ready, the code appears immediately.
-2. On the incoming device, scan the handover QR. To join by code, open **Connect**, enter the handover code under **Join session**, then select **Join**. Check the reminder, talk and Q&A times, then select **Take over** to enable bell audio on this device. Volume and the Auto bells setting come from the new device.
+2. On the incoming device, scan the handover QR. To join by code, open **Connect**, enter the handover code under **Join session**, then select **Join**. Select **Take over** on this device. When handover completes, all three presets replace the ones on this device, and the same preset stays selected. Volume and the Auto bells setting come from the new device.
 3. Keep the Presenter displays open. They switch to the new Timekeeper automatically. When the incoming device says **You are the timekeeper**, select **Show timer**. On a phone or tablet, turn off silent mode. Check the sound with **Ring bell**. The outgoing operator can close their tab once it says **Handover complete**.
 
 These steps work whichever device created the initial invitation. While waiting, the outgoing operator can select **Cancel handover** to withdraw the offer. If the timer was reset, it stays ready for the next talk. An unused handover code expires after 10 minutes. If both operators use the same device, simply pass it to the next operator.

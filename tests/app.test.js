@@ -131,10 +131,10 @@ function sessionState(preset, extra = {}) {
     elapsedAtAnchorMs: 0, anchorServerMs: 1700000000000, expiresAt: 1700086400000, preset: copy(preset), ...extra };
 }
 
-async function appFixture({ transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, relayFetch, wake = "resolve",
+async function appFixture({ initialSettings = LOCAL, transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, relayFetch, wake = "resolve",
   url = "https://icetype.github.io/presentation-timer/", fetchImpl } = {}) {
   const document = documentFromHtml();
-  const localStorage = storage({ [SETTINGS_KEY]: LOCAL });
+  const localStorage = storage({ [SETTINGS_KEY]: initialSettings });
   const sessionStorage = storage({
     ...(activeSession ? { [SESSION_KEY]: activeSession } : {}),
     ...(savedRun ? { "presentation-timer.local-run.v1": savedRun } : {}),
@@ -855,11 +855,14 @@ test("a pending successor returns to setup if the original relay session ends", 
 });
 
 for (const first of ["Timekeeper", "Presenter"]) {
-  test(`break handover from a ${first}-initiated session keeps the lectern and active preset`, async () => {
+  test(`break handover from a ${first}-initiated session keeps the lectern and transfers all three presets`, async () => {
     const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
     const handle = createRelayHandler(new MemoryStore());
     const relayFetch = (url, options) => handle(new Request(url, options));
-    const devices = await Promise.all(Array.from({ length: 4 }, () => appFixture({ transport: "relay", relayFetch })));
+    const initialSettings = { ...LOCAL, volume: 0.4, autoBells: false,
+      presets: LOCAL.presets.map(p => ({ ...p, name: "Previous " + p.id, warning: 20, talkEnd: 40, sessionEnd: 60 })) };
+    const devices = await Promise.all([LOCAL, LOCAL, initialSettings, LOCAL].map(settings =>
+      appFixture({ initialSettings: settings, transport: "relay", relayFetch })));
     const [old, display, incoming, secondDisplay] = devices;
     async function until(condition) {
       for (let i = 0; i < 80; i++) {
@@ -903,7 +906,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
     await until(() => display.document.body.dataset.state === "ready" && secondDisplay.document.body.dataset.state === "ready");
     await join(incoming, old.element("handover-code").textContent.replace(/ /g, ""));
     assert.equal(incoming.element("handover-take").hidden, false);
-    assert.equal(incoming.element("handover-preset").textContent, old.element("handover-preset").textContent);
+    assert.deepEqual(incoming.settings().presets, initialSettings.presets);
     assert.equal(incoming.audio.unlocks, 0);
     await incoming.dispatch("handover-take");
     assert(incoming.audio.unlocks > 0);
@@ -911,6 +914,10 @@ for (const first of ["Timekeeper", "Presenter"]) {
       && incoming.element("sync-title").textContent === "You are the timekeeper"
       && code(display) === code(incoming) && code(secondDisplay) === code(incoming));
     assert.equal(display.element("sync-dialog").open, false);
+    assert.deepEqual(incoming.settings().presets, old.settings().presets);
+    assert.equal(incoming.settings().selectedIndex, old.settings().selectedIndex);
+    assert.equal(incoming.settings().volume, 0.4);
+    assert.equal(incoming.settings().autoBells, false);
     assert.equal(incoming.element("time-digits").textContent, "08:00");
     assert.match(incoming.element("handover-instruction").textContent, /silent mode.*Ring bell/);
     await old.dispatch("handover-done"); await incoming.dispatch("handover-done");

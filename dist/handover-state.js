@@ -13,8 +13,18 @@
     return Boolean(a && b && a.code === b.code && a.sessionId === b.sessionId);
   }
   function ref(value) { return Object.freeze({ code: value.code, sessionId: value.sessionId }); }
+  function validPresets(bank, active, check) {
+    const ids = ["short", "standard", "long"];
+    return Array.isArray(bank) && bank.length === ids.length
+      && ids.every((id, i) => bank[i]?.id === id && check(bank[i]))
+      && bank.some(p => ["id", "name", "warning", "talkEnd", "sessionEnd"].every(key => p[key] === active?.[key]));
+  }
   function fields(state) {
     const result = {};
+    if (state.invitation && state.handoverPresets) {
+      result.handoverPresets = Object.freeze(state.handoverPresets.map(({ id, name, warning, talkEnd, sessionEnd }) =>
+        Object.freeze({ id, name, warning, talkEnd, sessionEnd })));
+    }
     if (address(state.handoverFrom)) result.handoverFrom = ref(state.handoverFrom);
     if (address(state.handoverTo)) result.handoverTo = ref(state.handoverTo);
     if (state.awaitingHandover === true) result.awaitingHandover = true;
@@ -52,5 +62,5 @@
     if (actions.includes(type)) throw Error("Handover changed. Check the current connection and try again.");
     if (state.handoverTo) throw Error("Cancel handover before starting or editing this timer.");
   }
-  return Object.freeze({ address, same, ref, fields, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
+  return Object.freeze({ address, same, ref, fields, validPresets, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
 });
