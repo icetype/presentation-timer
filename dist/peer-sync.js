@@ -727,8 +727,9 @@
       this._emit();
     }
 
-    async create(preset, { invitation = false, handoverFrom, handoverPresets } = {}) {
+    async create(preset, { invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
       if (!this._presetValid(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
+      if (handoverSound !== undefined && (!invitation || !handoverFrom || !Transfer.validSound(handoverSound))) throw new SyncError("Invalid handover sound settings.", "INVALID_PRESET");
       if (handoverPresets !== undefined && (!invitation || !handoverFrom
         || !Transfer.validPresets(handoverPresets, preset, p => this._presetValid(p)))) throw new SyncError("Invalid handover presets.", "INVALID_PRESET");
       const epoch = this._begin("host", "", this._randomHex(24), this._randomHex(16));
@@ -744,7 +745,7 @@
         if (!opened) throw new SyncError("Could not reserve a room code. Please try creating the session again.", "CODE_IN_USE");
         const now = this._hostNow();
         this._state = frozenState({ code: this._code, sessionId: this._sessionId, revision: 0, runId: this._randomHex(), status: "ready",
-          ...(invitation ? { invitation: true, handoverPresets } : {}), ...(handoverFrom ? { handoverFrom, awaitingHandover: !invitation } : {}),
+          ...(invitation ? { invitation: true, handoverPresets, handoverSound } : {}), ...(handoverFrom ? { handoverFrom, awaitingHandover: !invitation } : {}),
           elapsedAtAnchorMs: 0, anchorServerMs: now, preset, expiresAt: now + (invitation && handoverFrom ? Math.min(Transfer.inviteTtl, this._sessionTtlMs) : this._sessionTtlMs) });
         this._hostReady = true;
         this._status = "connected";

@@ -104,7 +104,7 @@
 <text x="119" y="1309" font-family="Noto Sans CJK JP, Hiragino Sans, Yu Gothic, sans-serif" font-size="20" font-weight="600" fill="#425769" text-anchor="start">前任の時計係</text>
 <text x="119" y="1350" font-family="Noto Sans CJK JP, Hiragino Sans, Yu Gothic, sans-serif" font-size="29" font-weight="700" fill="#172735" text-anchor="start">Hand over</text>
 <text x="901" y="1309" font-family="Noto Sans CJK JP, Hiragino Sans, Yu Gothic, sans-serif" font-size="20" font-weight="600" fill="#425769" text-anchor="start">次の時計係</text>
-<text x="901" y="1350" font-family="Noto Sans CJK JP, Hiragino Sans, Yu Gothic, sans-serif" font-size="29" font-weight="700" fill="#172735" text-anchor="start">Take over</text>
+<text x="901" y="1350" font-family="Noto Sans CJK JP, Hiragino Sans, Yu Gothic, sans-serif" font-size="29" font-weight="700" fill="#172735" text-anchor="start">QRを読む</text>
 <path d="M 379 1338 H 820 M 808 1328 L 820 1338 L 808 1348" stroke="#246470" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="600" y="1320" font-family="Noto Sans CJK JP, Hiragino Sans, Yu Gothic, sans-serif" font-size="22" font-weight="600" fill="#246470" text-anchor="middle">交代用QR または 6桁コード</text>
 <rect x="0" y="1396" width="1200" height="84" rx="0" fill="#f4f8f9" stroke="none" stroke-width="1"/>

@@ -108,6 +108,7 @@
   let handoverResult = "";
   let handoverClaimSeen = false;
   let incomingPresets = null;
+  let incomingSound = null;
   let handoverOfferId = null;
   let lastHandoverQr = "";
   let handoverRetryAfter = 0;
@@ -337,6 +338,7 @@
     if ((syncIntent === "host" || syncIntent === "inviter") && !credentials.hostToken) return;
     if (syncIntent === "host" && pendingInvitation) credentials.pendingInvitation = pendingInvitation;
     if (offerClient?.getView().state && syncIntent === "host") credentials.handoverOffer = offerClient.exportCredentials();
+    if (incomingSound && syncIntent === "host") credentials.incomingSound = incomingSound;
     if (incomingPresets && syncIntent === "host") credentials.incomingPresets = incomingPresets;
     if (handoverOfferId && syncIntent === "host") credentials.handoverOfferId = handoverOfferId;
     if (TERMINAL_SYNC_STATUSES.has(sharedView()?.connectionStatus)) delete credentials.checkpoint;
@@ -412,8 +414,7 @@
         }
       }
       if (syncIntent === "viewer" && !syncOperation && view.connected && !view.pending) {
-        if (view.state.handoverFrom) openSyncDialog();
-        else finishDelayedPairing();
+        finishDelayedPairing();
         return;
       }
       updateWakeLock();
@@ -452,10 +453,20 @@
       const signature = JSON.stringify(view.state.preset);
       if (incomingPresets && syncIntent === "host" && view.state.handoverFrom) {
         if (Transfer.validPresets(incomingPresets, view.state.preset, p => validatePreset(p).valid)) {
+          if (Transfer.validSound(incomingSound)) {
+            preferences.volume = incomingSound.volume;
+            preferences.autoBells = incomingSound.autoBells;
+            bell.setVolume(preferences.volume);
+            $("auto-bells").checked = preferences.autoBells;
+            const percent = Math.round(preferences.volume * 100);
+            $("volume-input").value = String(percent);
+            text($("volume-output"), percent + "%");
+          }
           preferences.presets = incomingPresets.map(p => ({ ...p }));
           remotePresetSignature = "";
         }
         incomingPresets = null;
+        incomingSound = null;
       }
       if (signature !== remotePresetSignature) {
         remotePresetSignature = signature;
@@ -518,6 +529,7 @@
     handoverOfferId = null;
     handoverClaimSeen = false;
     incomingPresets = null;
+    incomingSound = null;
     handoverResult = "";
     handoverRetryAfter = 0;
   }
@@ -536,7 +548,7 @@
     if (handoverResult) return handoverResult;
     if (handoverStarting) return "creating";
     const state = view?.state;
-    if (state?.invitation && state.handoverFrom && syncIntent === "viewer") return "take";
+    if (state?.invitation && state.handoverFrom && syncIntent === "viewer") return "receiving";
     if (syncIntent !== "host") return "";
     if (state?.awaitingHandover || handoverOfferId && state?.handoverFrom) return "receiving";
     if (state?.handoverCommitted) return "finishing";
@@ -553,16 +565,14 @@
     panel.dataset.mode = mode;
     $("sync-help").dataset.help = mode ? "handover" : "two-screens";
     panel.hidden = !mode;
-    $("close-sync").hidden = Boolean(mode);
+    $("close-sync").hidden = Boolean(mode) && mode !== "sent";
     const copy = {
       creating: ["Hand over timer", "Creating a code for the next timekeeper…"],
       offering: ["Invite next timekeeper", "Keep this tab open."],
-      checking: ["Connecting the presenter", "Keep this tab open until the presenter connects."],
-      finishing: ["Finishing handover", "Keep this tab open until handover is complete."],
-      take: ["Take over as timekeeper?", "Select Take over on this device."],
-      receiving: ["Waiting for the presenter", "Keep this tab and the lectern display open. The display will switch automatically."],
-      sent: ["Handover complete", "The next timekeeper has control. You can close this tab."],
-      received: ["You are the timekeeper", "On mobile, turn off silent mode. Show timer → Ring bell."],
+      checking: ["Connecting the presenter", "Keep this tab open."],
+      finishing: ["Finishing handover", "Keep this tab open."],
+      receiving: ["Waiting for the presenter", "Keep both devices open."],
+      sent: ["Handover complete", "You can close this tab."],
     };
     text($("sync-title"), copy[mode]?.[0] || "Connect displays");
     if (!mode) return "";
@@ -573,18 +583,12 @@
     setInviteLink("handover-link-input", "handover-copy", url);
     if (url) text($("handover-code"), prettyCode(offerClient.code));
     if (url !== lastHandoverQr) { lastHandoverQr = url; drawQr($("handover-qr"), url); }
-    $("handover-take").hidden = mode !== "take";
-    $("handover-take").disabled = syncOperation || !view?.connected || Boolean(view.state?.destination);
-    if (mode === "take" && view?.state?.destination) text($("handover-instruction"), "Another timekeeper has already accepted this handover.");
-    $("handover-back").hidden = !["offering", "checking", "take", "receiving"].includes(mode);
+    $("handover-back").hidden = !["offering", "checking", "receiving"].includes(mode);
     $("handover-back").disabled = handoverBusy || syncOperation;
-    text($("handover-back"), mode === "take" ? "Back" : mode === "receiving" ? "Check connection" : "Cancel handover");
-    $("handover-done").hidden = !["sent", "received"].includes(mode);
-    text($("handover-done"), mode === "received" ? "Show timer" : "Done");
+    text($("handover-back"), mode === "receiving" ? "Check connection" : "Cancel handover");
     if (changed && $("sync-dialog").open) {
       if (mode === "offering") $("sync-dialog").scrollTop = 0;
-      const action = mode === "take" ? $("handover-take") : $("handover-done");
-      if (!action.hidden && !action.disabled) action.focus();
+      if (mode === "sent") $("close-sync").focus();
     }
     return mode;
   }
@@ -614,9 +618,10 @@
         clearLocalRun();
         updateWakeLock(true);
       }
-      await invitation.create(view.state.preset, { invitation: true, handoverFrom: Transfer.ref(view.state), handoverPresets: preferences.presets });
+      await invitation.create(view.state.preset, { invitation: true, handoverFrom: Transfer.ref(view.state), handoverPresets: preferences.presets,
+        handoverSound: { volume: preferences.volume, autoBells: preferences.autoBells } });
       if (offerClient !== invitation || syncClient !== original) return;
-      if (!invitation.getView().state?.handoverPresets || !Transfer.same(invitation.getView().state?.handoverFrom, view.state)) throw Error("Update the relay to use Hand over.");
+      if (!invitation.getView().state?.handoverSound || !invitation.getView().state?.handoverPresets || !Transfer.same(invitation.getView().state?.handoverFrom, view.state)) throw Error("Update the relay to use Hand over.");
       rememberSession();
     } catch (error) {
       if (offerClient === invitation) {
@@ -626,22 +631,6 @@
         text($("sync-error"), error.message);
       }
     } finally { handoverStarting = false; paint(currentState()); }
-  }
-
-  async function takeHandover() {
-    if (syncOperation || handoverModeFor(sharedView()) !== "take") return;
-    const audio = enableBellSound();
-    syncOperation = true;
-    paint(currentState());
-    try {
-      await becomeTimekeeper(syncClient, true);
-      if (!await audio) audioNeedsGesture = true;
-    } catch (error) { text($("sync-error"), error.message); }
-    finally {
-      syncOperation = false;
-      paint(currentState());
-      openSyncDialog();
-    }
   }
 
   function attachProbe(target, observer) {
@@ -734,12 +723,12 @@
           await checkOfferStillOpen(main);
         }
       } else if (syncIntent === "host" && handoverOfferId && !state.awaitingHandover && view.presenterJoined === true) {
-        handoverResult = "received";
+        cancelSyncDialogClose(true);
         handoverOfferId = null;
         dropProbe();
         rememberSession();
         text($("sync-error"), "");
-        openSyncDialog();
+        closeSyncToTimer();
       } else if (syncIntent === "host" && !state.awaitingHandover && (offerClient || state.handoverTo)) {
         const invite = offerClient?.getView();
         const target = state.handoverTo || invite?.state?.destination;
@@ -820,23 +809,27 @@
     confirmation.close();
     return beginHandover(confirmation.dataset.run);
   });
-  $("handover-take").addEventListener("click", takeHandover);
   $("handover-back").addEventListener("click", async () => {
     const mode = handoverModeFor(sharedView());
-    if (mode === "take") { leaveSession(false, true); openSyncDialog(); }
-    else if (mode === "receiving") {
+    if (mode === "receiving") {
       await handoverProbe?.refresh().catch(() => {});
       await advanceHandover();
       if (handoverModeFor(sharedView()) === "receiving") text($("sync-error"), "Keep the previous timekeeper and presenter online. The previous timekeeper can cancel before the switch.");
     } else await withdrawHandover();
   });
-  $("handover-done").addEventListener("click", () => {
-    if (handoverResult === "sent") leaveSession();
-    else { handoverResult = ""; closeSyncToTimer(); }
-    paint(currentState());
-  });
+  function dismissConnection() {
+    if (handoverResult === "sent") {
+      leaveSession();
+      paint(currentState());
+    } else {
+      $("sync-dialog").close();
+    }
+  }
   $("sync-dialog").addEventListener("cancel", event => {
-    if (handoverModeFor(sharedView())) event.preventDefault();
+    if (handoverModeFor(sharedView())) {
+      event.preventDefault();
+      if (handoverResult === "sent") dismissConnection();
+    }
   });
 
   function closeSyncToTimer() {
@@ -912,8 +905,9 @@
     }
   }
 
-  async function becomeTimekeeper(invitation, takingOver = false) {
+  async function becomeTimekeeper(invitation) {
     if (!joinMayPair) throw new Error("This display link cannot pair a timekeeper. Scan the presenter’s invitation or enter its code.");
+    const takingOver = Boolean(invitation.getView().state.handoverFrom);
     if (invitation.getView().state.destination) {
       throw new Error(takingOver ? "Another timekeeper has already accepted this handover." : "This invitation has already been used. Ask the current timekeeper to select Hand over.");
     }
@@ -922,12 +916,13 @@
     const host = new Client({ baseUrl: invitation.baseUrl, trackPresence: true });
     try {
       const invite = invitation.getView().state;
-      if (invite.handoverFrom && !takingOver) throw new Error("Select Take over on the new timekeeper.");
+      if (takingOver) openSyncDialog();
       await host.create(takingOver ? invite.preset : preferences.presets[preferences.selectedIndex], takingOver ? { handoverFrom: invite.handoverFrom } : {});
       if (takingOver && !host.getView().state?.awaitingHandover) throw new Error("Update the relay before handing over.");
       if (takingOver) {
         handoverOfferId = Transfer.ref(invite);
         incomingPresets = invite.handoverPresets || null;
+        incomingSound = invite.handoverSound || null;
       }
     } catch (error) { host.leave(); throw error; }
     invitation.onChange = () => {};
@@ -987,6 +982,7 @@
         pendingInvitation = restored.pendingInvitation || null;
         handoverOfferId = restored.handoverOfferId || null;
         incomingPresets = handoverOfferId ? restored.incomingPresets || null : null;
+        incomingSound = handoverOfferId ? restored.incomingSound || null : null;
         try { await syncClient.restore(restored); }
         finally {
           if (restored.handoverOffer && role === "host") restoreHandoverOffer(restored.handoverOffer);
@@ -1015,8 +1011,7 @@
       } else {
         await syncClient.join(code, { sessionId });
         if (sharedView()?.state?.invitation) {
-          if (sharedView().state.handoverFrom) { cancelSyncDialogClose(true); openSyncDialog(); }
-          else await becomeTimekeeper(syncClient);
+          await becomeTimekeeper(syncClient);
         }
       }
       rememberSession();
@@ -1799,7 +1794,7 @@
 
   $("sync-button").addEventListener("click", openSyncDialog);
 
-  $("close-sync").addEventListener("click", () => $("sync-dialog").close());
+  $("close-sync").addEventListener("click", dismissConnection);
   $("sync-dialog").addEventListener("close", () => {
     // Native close events are queued; an older event must not cancel a dialog
     // that has already been reopened for another connection attempt.

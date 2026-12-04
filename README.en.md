@@ -17,7 +17,7 @@ For detailed instructions and troubleshooting, open **Help** in the app, availab
 ## Quick start
 
 1. Choose one of the three presets in the top toolbar.
-2. To change the times, open **Settings**, enter each bell time in the **min** and **sec** fields, then press **Save**.
+2. To change the times, open **Settings**, enter each bell time in the **min** and **sec** fields, then press **Save preset**.
 3. On a phone or tablet, turn off silent mode. Press **Ring bell** on the Timekeeper to check the sound. Press **Start** when the talk begins.
 4. Choose **Display** to enlarge the timer for the presenter. Use the **Full screen** icon to fill the screen where supported.
 
@@ -52,7 +52,7 @@ During sync, bells play on the **Timekeeper only**. Silent mode may mute the bel
 
 Each of the three presets stores a name and bell times. Set the times in increasing order: **Reminder → Talk ends → Q&A ends**.
 
-Presets and sound preferences are saved **in this browser for this site**. They remain after closing the page or ending a session, but clearing the site's browser data removes them. During handover, the incoming device saves the names and times of all three presets. Volume and Auto bells settings stay local to each device.
+Presets and sound preferences are saved **in this browser for this site**. They remain after closing the page or ending a session, but clearing the site's browser data removes them. During handover, the incoming device saves the names and times of all three presets. The app volume and Auto bells setting transfer as well.
 
 A connected Presenter uses the Timekeeper's settings for its display. Its own saved presets remain unchanged; **Leave** returns it to the preset selected before joining.
 
@@ -73,9 +73,9 @@ Once the Timekeeper can control a new or handed-over session, it shows **Sound c
 
 ### Change timekeeper devices during a break
 
-1. Select the six-digit code at the top of the timer, then **Hand over**. If the timer is running or paused, choose **Reset & hand over** to reset all displays and show the handover QR and six-digit code. **Cancel** keeps the timer running or paused. If the timer is already ready, the code appears immediately.
-2. On the incoming device, scan the handover QR. To join by code, open **Connect**, enter the handover code under **Join session**, then select **Join**. Select **Take over** on this device. When handover completes, all three presets replace the ones on this device, and the same preset stays selected. Volume and the Auto bells setting come from the new device.
-3. Keep the Presenter displays open. They switch to the new Timekeeper automatically. When the incoming device says **You are the timekeeper**, select **Show timer**. On a phone or tablet, turn off silent mode. Check the sound with **Ring bell**. The outgoing operator can close their tab once it says **Handover complete**.
+1. On the current timekeeper, select Hand over. If the timer is running or paused, confirm the reset.
+2. On the next device, scan the handover QR, open the invitation link, or enter the handover code and select Join. The transfer starts automatically.
+3. Leave the presenter displays open. The timer opens automatically with all three presets and the same preset selected. The app volume and Auto bells setting transfer as well.
 
 These steps work whichever device created the initial invitation. While waiting, the outgoing operator can select **Cancel handover** to withdraw the offer. If the timer was reset, it stays ready for the next talk. An unused handover code expires after 10 minutes. If both operators use the same device, simply pass it to the next operator.
 

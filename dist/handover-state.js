@@ -19,11 +19,18 @@
       && ids.every((id, i) => bank[i]?.id === id && check(bank[i]))
       && bank.some(p => ["id", "name", "warning", "talkEnd", "sessionEnd"].every(key => p[key] === active?.[key]));
   }
+  function validSound(value) {
+    return typeof value?.autoBells === "boolean" && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1;
+  }
   function fields(state) {
     const result = {};
     if (state.invitation && state.handoverPresets) {
       result.handoverPresets = Object.freeze(state.handoverPresets.map(({ id, name, warning, talkEnd, sessionEnd }) =>
         Object.freeze({ id, name, warning, talkEnd, sessionEnd })));
+    }
+    if (state.invitation && state.handoverFrom && validSound(state.handoverSound)) {
+      const { volume, autoBells } = state.handoverSound;
+      result.handoverSound = Object.freeze({ volume, autoBells });
     }
     if (address(state.handoverFrom)) result.handoverFrom = ref(state.handoverFrom);
     if (address(state.handoverTo)) result.handoverTo = ref(state.handoverTo);
@@ -32,7 +39,8 @@
     return result;
   }
   function validate(state) {
-    return (!state.handoverFrom || (address(state.handoverFrom) && state.handoverFrom.code !== state.code))
+    return (state.handoverSound === undefined || (state.invitation && state.handoverFrom && validSound(state.handoverSound)))
+      && (!state.handoverFrom || (address(state.handoverFrom) && state.handoverFrom.code !== state.code))
       && (!state.handoverTo || (address(state.handoverTo) && state.handoverTo.code !== state.code && state.status === "ready" && !state.invitation && !state.awaitingHandover))
       && (!state.handoverCommitted || Boolean(state.handoverTo))
       && (!state.awaitingHandover || (Boolean(state.handoverFrom) && !state.invitation && state.status === "ready"));
@@ -62,5 +70,5 @@
     if (actions.includes(type)) throw Error("Handover changed. Check the current connection and try again.");
     if (state.handoverTo) throw Error("Cancel handover before starting or editing this timer.");
   }
-  return Object.freeze({ address, same, ref, fields, validPresets, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
+  return Object.freeze({ address, same, ref, fields, validSound, validPresets, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
 });

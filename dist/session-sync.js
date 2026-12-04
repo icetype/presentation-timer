@@ -449,11 +449,11 @@
       if (this._pollTimer?.unref) this._pollTimer.unref();
     }
 
-    async create(preset, { invitation = false, handoverFrom, handoverPresets } = {}) {
+    async create(preset, { invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
       if (!validPreset(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._begin();
       try {
-        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, handoverFrom, handoverPresets } });
+        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, handoverFrom, handoverPresets, handoverSound } });
         this._assertCurrent(epoch);
         if (typeof payload.hostToken !== "string" || payload.hostToken.length < 16 || payload.hostToken.length > 512) {
           throw new SyncError("The session server did not return a valid timekeeper key.", "INVALID_RESPONSE");

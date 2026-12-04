@@ -113,7 +113,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .name-field label { color: #bec7d5; }
 .name-field input { width: 100%; font-size: 18px; }
 .time-unit-labels { display: grid; grid-template-columns: 1fr 72px 18px 66px; font-size: 14px; text-align: center; color: var(--muted); padding-bottom: 4px; }
-.time-unit-labels > span:first-child { text-align: left; }
+.time-unit-labels > span:first-child { white-space: nowrap; text-align: left; font-weight: 700; color: var(--text); }
 .time-setting { display: grid; grid-template-columns: minmax(0,1fr) 156px; align-items: center; gap: 0 14px; padding: 10px 0; }
 .time-setting-label { display: flex; align-items: center; gap: 10px; font-size: 19px; }
 .bell-count { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; color: #b3bdcb; }
@@ -267,6 +267,7 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
 }
 
 #handover-panel p { line-height: 1.5; }
+#sync-title { font-size: clamp(18px, 5.4vw, 26px); }
 #close-sync[hidden] + h2 {
   margin-inline: 0;
   font-size: clamp(20px, 6.4vw, 26px);
