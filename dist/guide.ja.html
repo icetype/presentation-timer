@@ -113,7 +113,7 @@
             <div><dt>Ring bell</dt><dd><strong>1回押すと1回鳴ります。</strong>3回鳴らす場合は3回押してください。Auto bells がオフでも使えます。</dd></div>
             <div><dt>Auto bells</dt><dd>Settings で自動ベルをオン／オフにします。音量スライダーは自動・手動の両方に適用されます。音の設定を変えてもタイマーはリセットされません。</dd></div>
           </dl>
-          <p><strong>2台接続時、ベルが鳴るのはタイムキーパー側だけです。</strong>使用中はタイムキーパーのタブを表示したままにし、両端末がスリープしないようにしてください。</p>
+          <p><strong>2台接続時、ベルが鳴るのはタイムキーパー側だけです。</strong>使用中はタイムキーパーのタブを表示したままにし、両端末がスリープしないようにしてください。再読み込み後に <b>Enable bell sound</b> が出たら、押して自動ベルを有効にします。</p>
         </section>
 
         <section id="two-screens" aria-labelledby="two-screens-title">
@@ -121,14 +121,14 @@
           <p><b>Timekeeper（操作側）</b>と<b>Presenter（講演者側・表示専用）</b>の両方で、<strong>同じアプリのURL</strong>を開きます。どちらもノートパソコン・タブレットで利用できます。</p>
           <ol class="steps">
             <li><strong>タイムキーパー側で接続を作る</strong><b>Connect → Create session</b> を押すと、数字6桁の接続コードが表示されます。</li>
-            <li><strong>Presenter側でコードを入力する</strong><b>Connect</b> を開き、<b>Presenter</b> の欄に6桁を入力して <b>Join</b> を押します。タイムキーパー側の <b>Copy link</b> でコピーしたリンクをPresenter側で開いても接続できます。接続を確認すると、接続画面が自動で閉じます。</li>
+            <li><strong>Presenter側でコードを入力する</strong><b>Connect</b> を開き、<b>Presenter</b> の欄に6桁を入力して <b>Join</b> を押します。タイムキーパー側の QRコードを読み取るか、<b>Copy link</b> でコピーしたリンクをPresenter側で開いても接続できます。接続を確認すると、接続画面が自動で閉じます。</li>
             <li><strong>両画面が連動するか確認する</strong>タイムキーパー側で開始・一時停止を試し、Presenter画面の表示を確認します。最初の発表前に <b>Reset</b> してください。</li>
           </ol>
           <div class="example">
             <h3>先頭の0も含めて6桁</h3>
             <p><span class="code">042 718</span> と表示されたら、<b>042718</b> と入力します。空白付きのコードを貼り付けても使えます。</p>
           </div>
-          <p>セッションを作成・参加すると、その端末の単独タイマーはリセットされます。進行中のセッションにPresenterを追加した場合は、タイムキーパーの計時がそのまま続きます。</p>
+          <p>セッションの作成・参加が成功すると、その端末の単独タイマーはリセットされます。同じタブを再読み込みすると、単独タイマーの計時を復元できます。進行中のセッションにPresenterを追加した場合は、タイムキーパーの計時がそのまま続きます。</p>
           <p><strong>同じ2台で次の発表へ進むときは、Resetを押します。</strong>接続し直す必要はありません。共有を終えるときは、タイムキーパーの画面上部の6桁コードを押して <b>End session</b> を選びます。Presenter側の <b>Connection → Leave</b> は、その画面だけを退出させます。</p>
           <p>接続は<b>作成から24時間で期限切れ</b>になります。一時停止・リセット・再読み込みでは延長されません。期限が切れたら、新しいセッションを作成してください。</p>
           <details>
@@ -149,7 +149,7 @@
           <p>大学・会場のWi-Fiで接続できない場合は、<strong>片方だけを携帯回線のテザリングなどに切り替えて</strong>試してください。<a href="#connection-help">接続できないときの手順</a></p>
           <h3>中継サーバーを使う場合</h3>
           <p>Cloudflareなどの中継サーバー方式では、操作がPresenterに反映されるまで、通常は最大約2秒と通信時間がかかります。時間の進行は同期され、更新が届くとその時点の経過時間に追いつきます。</p>
-          <p>この方式の <b>Connected</b> はサーバーへの接続を示します。参加の確認には数秒かかる場合があります。Presenter画面が連動することも確認してください。</p>
+          <p>接続ボタンでPresenterの通信状況を確認できます。Timekeeperがリレーへの接続を失ったら、接続画面の <b>Continue on this device</b> で、現在の時間から単独計時を続けられます。共有を再開するときは新しいセッションを作成してください。</p>
           <p>Cloudflareを使う場合は、<a href="https://github.com/icetype/presentation-timer/blob/main/README.md#cloudflare" target="_blank" rel="noopener">READMEの設定手順</a>をご覧ください。</p>
           <details>
             <summary>インターネットなしで2台をつなぐには</summary>
@@ -209,7 +209,7 @@
           <table class="shortcut-table">
             <thead><tr><th scope="col">キー</th><th scope="col">操作</th></tr></thead>
             <tbody>
-              <tr><td><kbd>Space</kbd></td><td>開始・一時停止・再開</td></tr>
+              <tr><td><kbd>Space</kbd></td><td>開始・一時停止・再開。ボタンにフォーカスがあるときは、そのボタンを操作します。</td></tr>
               <tr><td><kbd>B</kbd></td><td>ベルを1回鳴らす</td></tr>
               <tr><td><kbd>R</kbd></td><td>リセット</td></tr>
               <tr><td><kbd>F</kbd></td><td>全画面表示の切替</td></tr>

@@ -86,6 +86,8 @@ If already connected, wait until between talks, then select **End session** on t
 
 You can also open the Worker's HTTPS URL itself on both devices. In that case, **leave Server empty** and create or join a session as usual. The app automatically selects the relay hosted alongside it.
 
+To preconfigure your GitHub Pages app for a venue, set the `content` of the `presentation-timer-relay` meta tag in `dist/index.html` to your Worker’s HTTPS URL. Both devices then start with the same relay. A server preference already saved by the Timekeeper takes precedence.
+
 ## Free allowances and everyday use
 
 Start, pause, and reset changes normally take up to about two seconds plus network delay to appear on the presenter. **Both screens use the same time reference, and the timer keeps advancing between updates.**

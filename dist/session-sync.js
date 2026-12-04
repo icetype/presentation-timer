@@ -153,7 +153,7 @@
   }
 
   class SessionClient {
-    constructor({ baseUrl = "", onChange = () => {}, fetchImpl, now = defaultNow, pollIntervalMs = 2000, requestTimeoutMs = 3500 } = {}) {
+    constructor({ baseUrl = "", onChange = () => {}, fetchImpl, now = defaultNow, pollIntervalMs = 2000, requestTimeoutMs = 3500, trackPresence = false } = {}) {
       if (![pollIntervalMs, requestTimeoutMs].every(value => Number.isSafeInteger(value) && value > 0)
         || pollIntervalMs + requestTimeoutMs >= 2147483647) {
         throw new RangeError("Polling and request timeout intervals must be positive, supported timer durations.");
@@ -165,6 +165,7 @@
       this._now = now;
       this._clock = new ClockEstimator(now);
       this._pollIntervalMs = pollIntervalMs;
+      this._trackPresence = trackPresence;
       this._requestTimeoutMs = requestTimeoutMs;
       // Displays advance from the calibrated clock between requests. Allow a
       // full polling interval and response timeout before declaring it stale.
@@ -187,6 +188,9 @@
       this._sessionId = null;
       this._hostToken = null;
       this._presenterJoined = null;
+      this._presenterOnline = null;
+      this._timekeeperOnline = null;
+      this._presenceObservedAt = -Infinity;
       this._pending = false;
       this._status = "idle";
       this._lastSuccessAt = null;
@@ -270,6 +274,8 @@
         pending: expired ? false : this._pending,
         connectionStatus,
         presenterJoined: this._presenterJoined,
+        presenterOnline: this._presenterOnline,
+        timekeeperOnline: this._timekeeperOnline,
         error: expired ? "This session has ended or expired. Create a new session." : this._lastError?.message || null,
       };
     }
@@ -350,6 +356,11 @@
       // response. An omitted flag keeps older relays compatible.
       if (typeof payload.presenterJoined === "boolean") {
         this._presenterJoined = this._presenterJoined === true || payload.presenterJoined;
+      }
+      if (timing.serverSentAt >= this._presenceObservedAt && Object.prototype.hasOwnProperty.call(payload, "presenterOnline")) {
+        this._presenceObservedAt = timing.serverSentAt;
+        this._presenterOnline = typeof payload.presenterOnline === "boolean" ? payload.presenterOnline : null;
+        this._timekeeperOnline = payload.timekeeperOnline ?? null;
       }
       // A delayed older response is still evidence of connectivity, but must
       // never roll the room state back or change a confirmed run identifier.
@@ -474,9 +485,13 @@
         try {
           // Acknowledge only a state this Presenter has already accepted. The
           // normal next poll carries it, without another request or a host key.
-          const presenter = this.role === "viewer" && this._state && this._sessionId
-            ? `?presenter=${encodeURIComponent(this._sessionId)}` : "";
-          const { payload, timing } = await this._request(`/api/sessions/${encodeURIComponent(this._code)}${presenter}`);
+          const query = new URLSearchParams();
+          if (this._trackPresence) query.set("presence", "1");
+          if (this.role === "viewer" && this._state && this._sessionId) query.set("presenter", this._sessionId);
+          const suffix = query.size ? `?${query}` : "";
+          const { payload, timing } = await this._request(`/api/sessions/${encodeURIComponent(this._code)}${suffix}`, {
+            host: this._trackPresence && this.role === "host",
+          });
           this._assertCurrent(epoch);
           this._accept(payload, timing);
           this._emit();

@@ -58,14 +58,14 @@ A connected Presenter uses the Timekeeper's settings for its display. Its own sa
 
 1. Open the [public app](https://icetype.github.io/presentation-timer/) on both devices.
 2. On the Timekeeper, select **Connect → Create session**.
-3. On the Presenter, open **Connect**, enter the six-digit code, and press **Join**. Include any leading zero. Alternatively, open the display link obtained with **Copy link** on the Timekeeper.
+3. On the Presenter, open **Connect**, enter the six-digit code, and press **Join**. Include any leading zero. Alternatively, scan the QR code or open the display link obtained with **Copy link** on the Timekeeper.
 4. Once the connection is confirmed, the connection dialogs close automatically. Check the large Presenter display, then use the Timekeeper to start, pause, reset, and make other changes.
 
 For normal use, leave **Connect → Server** empty, showing **Automatic**. Both devices need internet access when using the public app.
 
-The Timekeeper's connection dialog shows **Waiting for presenter** before a display joins, **Presenter connected** for one, or the number of connected displays. With a local or Cloudflare relay, described below, **Connected** indicates the server connection and does not report the number of Presenters. Confirming a Presenter has joined through a relay may take a few seconds.
+The Timekeeper’s connection button shows Presenter availability. With a relay, **Presenter offline** appears after about 15 seconds without a Presenter heartbeat, plus the time until the next check.
 
-Connect before the talk and check the time and controls on both screens. Additional Presenters can also join a running session. If a device has a standalone timer running, using **Create session** or **Join** resets that device's timer.
+Connect before the talk and check the time and controls on both screens. Additional Presenters can also join a running session. A successful **Create session** or **Join** resets that device’s standalone timer. Reloading the same tab restores a standalone timer.
 
 ### During and after a session
 
@@ -75,7 +75,7 @@ Use **Reset** for the next talk on the same devices; the connection code stays t
 
 Sessions expire **24 hours after creation**. Reset does not extend this time. If the connection cannot be restored after closing or reloading a tab, create a new session and reconnect.
 
-While **Reconnecting…** appears, the Presenter cannot receive new pause or reset commands. It continues from its last received state, so a moving clock does not by itself confirm that the connection is working.
+While **Reconnecting…** appears, the Presenter cannot receive new pause or reset commands. It continues from its last received state, so a moving clock does not by itself confirm that the connection is working. If the Timekeeper loses the relay, choose **Continue on this device** in the connection dialog to keep timing from the current position. Create a new session to resume sharing. After reloading, press **Enable bell sound** on the Timekeeper if prompted.
 
 With a local or Cloudflare relay, a control change normally takes up to about two seconds plus network delay to appear on the Presenter. **Both clocks use the same time reference, so a delayed update does not leave the Presenter clock that far behind.**
 

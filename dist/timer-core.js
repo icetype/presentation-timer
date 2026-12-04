@@ -204,6 +204,20 @@
       return this;
     }
 
+    restore({ elapsedMs, running, lastBell }) {
+      if (!Number.isFinite(elapsedMs) || elapsedMs < 0 || typeof running !== "boolean") {
+        throw new TypeError("Invalid saved timer state.");
+      }
+      this.reset();
+      this._elapsedMs = elapsedMs;
+      this._lastBell = Math.max(
+        highestPassedBell(elapsedMs, this.preset),
+        Number.isInteger(lastBell) && lastBell >= 0 && lastBell <= 3 ? lastBell : 0,
+      );
+      if (running) this.start();
+      return this;
+    }
+
     setPreset(preset) {
       // Validate before changing a running timer. A valid preset starts a
       // fresh, stopped countdown with all automatic bells armed again.

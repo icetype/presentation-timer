@@ -113,7 +113,7 @@
             <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It also works with Auto bells turned off.</dd></div>
             <div><dt>Auto bells</dt><dd>Turn scheduled bells on or off in Settings. The volume slider controls both automatic and manual bells. Changing sound settings does not reset the timer.</dd></div>
           </dl>
-          <p><strong>When two devices are connected, bells play only on the timekeeper.</strong> Keep the timekeeper tab visible and both devices awake throughout the session.</p>
+          <p><strong>When two devices are connected, bells play only on the timekeeper.</strong> Keep the timekeeper tab visible and both devices awake throughout the session. If <b>Enable bell sound</b> appears after reloading, press it to re-enable automatic bells.</p>
         </section>
 
         <section id="two-screens" aria-labelledby="two-screens-title">
@@ -121,14 +121,14 @@
           <p>Open the <strong>same app URL</strong> on both devices: <b>Timekeeper</b> controls the timer, and <b>Presenter</b> shows a read-only display for the presenter. A laptop or tablet can serve either role.</p>
           <ol class="steps">
             <li><strong>Timekeeper: create the session.</strong>Choose <b>Connect → Create session</b>. A six-digit code appears.</li>
-            <li><strong>Presenter: enter the code.</strong>Choose <b>Connect</b>, enter the six digits under <b>Presenter</b>, then press <b>Join</b>. Alternatively, use <b>Copy link</b> on the timekeeper, then open that link on the presenter device. The connection dialogs close automatically once the connection is confirmed.</li>
+            <li><strong>Presenter: enter the code.</strong>Choose <b>Connect</b>, enter the six digits under <b>Presenter</b>, then press <b>Join</b>. Alternatively, scan the timekeeper’s QR code or open the display link from <b>Copy link</b>. The connection dialogs close automatically once the connection is confirmed.</li>
             <li><strong>Check both screens.</strong>Start and pause on the timekeeper to check that the presenter display follows. Press <b>Reset</b> before the first talk.</li>
           </ol>
           <div class="example">
             <h3>Six digits, including the first zero</h3>
             <p>A code shown as <span class="code">042 718</span> is entered as <b>042718</b>. Pasting a code with a space also works.</p>
           </div>
-          <p>Creating or joining a session resets any standalone timer on that device. Adding a presenter display to a session already in progress leaves the timekeeper's timer running.</p>
+          <p>Successfully creating or joining a session resets any standalone timer on that device. Reloading the same tab restores a standalone timer. Adding a presenter display to a session already in progress leaves the timekeeper's timer running.</p>
           <p><strong>For the next talk on the same two devices, press Reset.</strong> There is no need to reconnect. To finish sharing, select the six-digit code in the timekeeper's top toolbar, then choose <b>End session</b>. <b>Connection → Leave</b> on a presenter display disconnects only that display.</p>
           <p>Sessions expire <b>24 hours after creation</b>. Pausing, resetting or reloading does not extend this period. Create a new session when it expires.</p>
           <details>
@@ -149,7 +149,7 @@
           <p>If pairing fails on university or venue Wi-Fi, <strong>try moving just one device to mobile data or a phone hotspot using mobile data.</strong> See <a href="#connection-help">connection troubleshooting</a>.</p>
           <h3>Using a relay server</h3>
           <p>With a local or Cloudflare relay, changes normally appear on the presenter within about <b>two seconds plus network delay</b>. Timing stays synchronized: the display catches up to the current elapsed time when an update arrives.</p>
-          <p>In this mode, <b>Connected</b> confirms the server connection. Confirming a Presenter has joined may take a few seconds. Also check that the presenter display follows the timekeeper.</p>
+          <p>The connection button shows whether a Presenter has recently checked in. If the Timekeeper loses the relay, open the connection dialog and choose <b>Continue on this device</b> to keep the current time. Create a new session to share again.</p>
           <p>For Cloudflare setup, see the <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#cloudflare" target="_blank" rel="noopener">README instructions</a>.</p>
           <details>
             <summary>Connecting two devices without internet</summary>
@@ -209,7 +209,7 @@
           <table class="shortcut-table">
             <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
             <tbody>
-              <tr><td><kbd>Space</kbd></td><td>Start, pause or resume</td></tr>
+              <tr><td><kbd>Space</kbd></td><td>Start, pause or resume. When a button has focus, Space activates that button.</td></tr>
               <tr><td><kbd>B</kbd></td><td>Ring one bell</td></tr>
               <tr><td><kbd>R</kbd></td><td>Reset</td></tr>
               <tr><td><kbd>F</kbd></td><td>Toggle full screen</td></tr>

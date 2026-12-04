@@ -656,3 +656,33 @@ test('stores reject invalid capacity settings', () => {
     assert.throws(() => new D1Store({}, { maxSessions }), /maxSessions/);
   }
 });
+
+for (const kind of ['memory', 'D1']) {
+  test(`${kind} presence expires independently for each role and survives timer actions`, async (t) => {
+    const store = kind === 'D1' ? new D1Store(sqliteD1(t).db) : new MemoryStore();
+    const env = setup({ store });
+    const room = await env.create();
+    const path = `/api/sessions/${room.state.code}?presence=1`;
+    const host = () => env.request(path, { token: room.hostToken });
+    const viewer = () => env.request(`${path}&presenter=${room.state.sessionId}`);
+    assert.equal((await env.request(path, { token: '1'.repeat(64) })).data.timekeeperOnline, null);
+    assert.equal((await host()).data.presenterOnline, false);
+    const joined = await viewer();
+    assert.equal(joined.data.presenterOnline, true);
+    assert.equal(joined.data.timekeeperOnline, true);
+    env.advance(7000);
+    assert.equal((await env.action(room, 'start')).response.status, 200);
+    assert.equal((await viewer()).data.timekeeperOnline, true);
+    env.advance(8000);
+    const withoutHost = await viewer();
+    assert.equal(withoutHost.data.timekeeperOnline, false);
+    assert.equal(withoutHost.data.presenterOnline, true);
+    assert.equal(withoutHost.data.state.status, 'running');
+    env.advance(15000);
+    const withoutViewer = await host();
+    assert.equal(withoutViewer.data.presenterOnline, false);
+    assert.equal(withoutViewer.data.presenterJoined, true);
+    assert.equal(withoutViewer.data.timekeeperOnline, true);
+    assert.equal(withoutViewer.data.state.revision, 1);
+  });
+}

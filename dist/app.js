@@ -41,7 +41,13 @@
   const secondFields = { warning: $("warning-seconds"), talkEnd: $("talk-seconds"), sessionEnd: $("qa-seconds") };
   const tabs = [...document.querySelectorAll(".preset-tab")];
   const timelineDurations = [$("timeline-reminder-duration"), $("timeline-talk-duration"), $("timeline-qa-duration")];
+  const LOCAL_RUN_KEY = "presentation-timer.local-run.v1";
   let localTimerStarted = false;
+  let localRunSignature = "";
+  let audioNeedsGesture = false;
+  let localRunSuspended = false;
+  let presenterSeen = false;
+  let lastQrLink = "";
   let lastPhase = null;
   let lastEditingBlocked = null;
   let toastTimeout;
@@ -55,6 +61,7 @@
   let wakeGeneration = 0;
   let fitFrame = null;
   let layoutSignature = "";
+  const RELAY_URL_KEY = "presentation-timer.relay-url.v1";
   const ACTIVE_SESSION_KEY = "presentation-timer.active-session.v1";
   const TERMINAL_SYNC_STATUSES = new Set(["expired", "unauthorized", "unavailable", "replaced"]);
   let syncClient = null;
@@ -84,6 +91,52 @@
     return view ? view.running && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus) : timer.running;
   };
 
+  function restoreLocalRun() {
+    try {
+      const saved = readStoredJson(sessionStorage, LOCAL_RUN_KEY);
+      if (!saved || JSON.stringify(saved.preset) !== JSON.stringify(timer.preset) || !Number.isFinite(saved.savedAt)) return;
+      const elapsedMs = saved.elapsedMs + (saved.running ? Math.max(0, Date.now() - saved.savedAt) : 0);
+      // A reload restores the current phase without replaying elapsed bells.
+      timer.restore({ ...saved, elapsedMs });
+      localTimerStarted = true;
+      audioNeedsGesture = timer.running;
+    } catch (_) { /* A missing or invalid snapshot leaves the timer ready. */ }
+  }
+
+  function rememberLocalRun(state, force = false) {
+    if (localRunSuspended || sharedView()?.state) return;
+    const started = localTimerStarted || state.running || state.elapsedMs > 0;
+    const signature = JSON.stringify([started, state.running, state.phase, timer.preset]);
+    if (!force && signature === localRunSignature) return;
+    localRunSignature = signature;
+    try {
+      if (started) sessionStorage.setItem(LOCAL_RUN_KEY, JSON.stringify({
+        elapsedMs: state.elapsedMs, running: state.running, savedAt: Date.now(), preset: timer.preset,
+      }));
+      else sessionStorage.removeItem(LOCAL_RUN_KEY);
+    } catch (_) { /* The timer can still run when storage is disabled. */ }
+  }
+
+  function clearLocalRun() {
+    timer.reset();
+    localTimerStarted = false;
+    localRunSignature = "";
+    try { sessionStorage.removeItem(LOCAL_RUN_KEY); } catch (_) {}
+  }
+
+  function showAudioRecovery() {
+    $("enable-bell-button").hidden = !audioNeedsGesture || isViewer() || !isRunning()
+      || !preferences.autoBells || preferences.volume === 0;
+  }
+
+  function enableBellSound() {
+    return bell.unlock().then((ready) => {
+      audioNeedsGesture = !ready;
+      showAudioRecovery();
+      return ready;
+    });
+  }
+
   function currentState() {
     const view = sharedView();
     if (!view?.state) return timer.tick();
@@ -107,9 +160,12 @@
 
   function sessionStatus(view) {
     if (view?.pending) return "Connecting…";
+    if (view?.connectionStatus === "connected" && view.role === "viewer" && view.timekeeperOnline === false) return "Timekeeper offline";
+    if (view?.connectionStatus === "connected" && view.role === "host" && view.presenterOnline === false && view.presenterJoined) return "Presenter offline";
+    if (view?.connectionStatus === "connected" && view.role === "host" && view.presenterOnline === true) return "Presenter connected";
     if (view?.connectionStatus === "connected") {
       if (syncTransport === "peer" && view.role === "host" && Number.isInteger(view.viewerCount)) {
-        if (view.viewerCount === 0) return "Waiting for presenter";
+        if (view.viewerCount === 0) return presenterSeen ? "Presenter offline" : "Waiting for presenter";
         return view.viewerCount === 1 ? "Presenter connected" : `${view.viewerCount} presenters connected`;
       }
       if (view.role === "host" && view.presenterJoined === false) return "Waiting for presenter";
@@ -135,35 +191,75 @@
     return url.href;
   }
 
+  function renderDisplayQr(link) {
+    if (link === lastQrLink) return;
+    lastQrLink = link;
+    const canvas = $("display-link-qr");
+    canvas.hidden = true;
+    if (!link || typeof window.qrcode !== "function") return;
+    try {
+      const qr = window.qrcode(0, "M");
+      qr.addData(link);
+      qr.make();
+      const modules = qr.getModuleCount();
+      const scale = 4;
+      canvas.width = canvas.height = (modules + 8) * scale;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#000";
+      for (let row = 0; row < modules; row++) {
+        for (let column = 0; column < modules; column++) {
+          if (qr.isDark(row, column)) context.fillRect((column + 4) * scale, (row + 4) * scale, scale, scale);
+        }
+      }
+      canvas.hidden = false;
+    } catch (_) { /* The text link and code remain available. */ }
+  }
+
   function renderSync(view = sharedView()) {
+    if (view?.viewerCount > 0 || view?.presenterJoined === true) presenterSeen = true;
     const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation,
-      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, view?.viewerCount, view?.presenterJoined, isViewer()]);
+      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, view?.viewerCount, view?.presenterJoined, view?.presenterOnline, view?.timekeeperOnline, isViewer()]);
     if (signature === lastSyncRender) return;
     lastSyncRender = signature;
     const active = Boolean(view);
     const terminal = TERMINAL_SYNC_STATUSES.has(view?.connectionStatus);
     $("sync-setup").hidden = active;
     $("sync-connected").hidden = !active;
-    $("sync-overlay-status").hidden = !active || !view.state || terminal || view.connectionStatus === "connected";
+    $("sync-overlay-status").hidden = !active || !view.state || terminal
+      || (view.connectionStatus === "connected" && view.timekeeperOnline !== false);
+    $("continue-local-button").hidden = !active || isViewer() || !view.state || !terminal && view.connected;
+    $("continue-local-button").disabled = syncOperation || Boolean(view?.pending);
+    const presence = $("presenter-status");
+    const presenterOnline = view?.viewerCount > 0 || view?.presenterOnline === true;
+    const presenceKnown = view?.role === "host" && view.connectionStatus === "connected"
+      && (Number.isInteger(view.viewerCount) || typeof view.presenterOnline === "boolean");
+    presence.hidden = !presenceKnown;
+    presence.dataset.online = String(presenterOnline);
+    text(presence, presenterOnline ? "Presenter online" : "Presenter offline");
     document.body.classList.toggle("shared-viewer", isViewer());
     text($("sync-button-label"), active ? prettyCode(syncClient.code) : "Connect");
     text($("exit-speaker-label"), isViewer() ? "Connection" : "Exit display");
     $("sync-button").dataset.connected = String(Boolean(view?.connected));
     $("sync-button").classList.toggle("reconnecting", Boolean(active && view.connectionStatus !== "connected"));
-    $("sync-button").setAttribute("aria-label", active ? `Connection ${prettyCode(syncClient.code)}` : "Connect displays");
+    $("sync-button").setAttribute("aria-label", active ? `Connection ${prettyCode(syncClient.code)}${presenceKnown ? `, ${presence.textContent}` : ""}` : "Connect displays");
     $("create-session-button").disabled = syncOperation;
     $("join-session-button").disabled = syncOperation;
     text($("create-session-button"), syncOperation && syncIntent === "host" ? "Connecting…" : "Create session");
-    if (!active) return;
+    if (!active) { renderDisplayQr(""); return; }
     const status = sessionStatus(view);
     text($("connected-code"), prettyCode(syncClient.code));
     text($("connected-role-caption"), isViewer() ? "PRESENTER" : "TIMEKEEPER");
     text($("connected-state"), status);
-    text($("sync-overlay-status"), status);
+    text($("sync-overlay-status"), view.timekeeperOnline === false ? "Timekeeper offline · last known timing" : status);
     $("host-share-panel").hidden = isViewer() || !view.state || terminal;
     text($("leave-session-button"), isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
     $("leave-session-button").disabled = syncOperation || (!isViewer() && view.pending);
-    $("display-link-input").value = displayLink(view);
+    const link = $("host-share-panel").hidden ? "" : displayLink(view);
+    $("display-link-input").value = link;
+    renderDisplayQr(link);
   }
 
   function rememberSession() {
@@ -184,7 +280,8 @@
 
   function syncConnectionReady(view) {
     return Boolean(view?.state && view.connected && !view.pending && view.connectionStatus === "connected"
-      && (syncIntent !== "host" || (syncTransport === "peer" ? view.viewerCount > 0 : view.presenterJoined === true)));
+      && view.timekeeperOnline !== false
+      && (syncIntent !== "host" || (syncTransport === "peer" ? view.viewerCount > 0 : (view.presenterOnline ?? view.presenterJoined) === true)));
   }
 
   function updateSyncDialogClose(view) {
@@ -222,7 +319,12 @@
   }
 
   function onSessionChange(view) {
-    if (view.state) {
+    if (view.state && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+      if (localRunSuspended && !view.pending) {
+        clearLocalRun();
+        localRunSuspended = false;
+        stopBells();
+      }
       if (syncCueRun !== null && syncCueRun !== view.state.runId) stopBells();
       const signature = JSON.stringify(view.state.preset);
       if (signature !== remotePresetSignature) {
@@ -296,13 +398,14 @@
     syncClient?.leave();
     syncIntent = role;
     syncTransport = transport;
+    presenterSeen = false;
     syncCueRun = null;
     syncCueCount = 0;
     remotePresetSignature = "";
     viewerDisplayReady = false;
     const Client = transport === "peer" ? window.PresentationTimerPeer?.SessionClient : window.PresentationTimerSync.SessionClient;
     if (!Client) throw new Error("Connection service unavailable. Reload this page.");
-    syncClient = new Client({ baseUrl, onChange: onSessionChange });
+    syncClient = new Client({ baseUrl, onChange: onSessionChange, trackPresence: true });
     if (role === "viewer") setSpeakerView(true);
   }
 
@@ -323,19 +426,26 @@
       renderSync();
       const transport = await selectTransport(baseUrl, restored?.transport || requestedTransport || new URL(window.location.href).searchParams.get("transport"));
       makeSyncClient(baseUrl, role, transport);
-      if (!restored) {
-        timer.reset();
-        localTimerStarted = false;
-        stopBells();
-        updateWakeLock();
-      }
+      localRunSuspended = true;
       renderSync();
       if (restored) await syncClient.restore(restored);
       else if (role === "host") await syncClient.create(preferences.presets[preferences.selectedIndex]);
       else await syncClient.join(code, { sessionId });
       rememberSession();
+      if (!restored && role === "host") {
+        try { localStorage.setItem(RELAY_URL_KEY, JSON.stringify(baseUrl)); } catch (_) {}
+      }
     } catch (error) {
-      text($("sync-error"), error.message || "Could not connect. Please try again.");
+      localRunSuspended = false;
+      if (!restored && !sharedView()?.state && localTimerStarted) {
+        syncClient?.leave();
+        syncClient = null;
+        syncIntent = null;
+        setSpeakerView(false);
+      }
+      const hint = error.code === "CONNECTION_TIMEOUT" && syncTransport === "peer"
+        ? " If the code is correct, try a different network or an HTTPS relay." : "";
+      text($("sync-error"), (error.message || "Could not connect. Please try again.") + hint);
       if (!syncClient?.code) {
         cancelSyncDialogClose(true);
         syncClient?.leave();
@@ -351,7 +461,8 @@
     }
   }
 
-  function leaveSession() {
+  function leaveSession(continueLocally = false) {
+    const previous = continueLocally ? sharedView() : null;
     cancelSyncDialogClose(true);
     const old = syncClient;
     syncClient = null;
@@ -361,8 +472,14 @@
     remotePresetSignature = "";
     viewerDisplayReady = false;
     stopBells();
+    localRunSuspended = false;
+    clearLocalRun();
     timer.setPreset(preferences.presets[preferences.selectedIndex]);
-    localTimerStarted = false;
+    if (previous?.state && previous.state.status !== "ready") {
+      timer.restore({ elapsedMs: previous.elapsedMs, running: previous.state.status === "running" });
+      localTimerStarted = true;
+      notify("Continuing on this device. Reconnect the presenter display before sharing again.");
+    }
     try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
     lastSessionSnapshot = "";
     const url = new URL(window.location.href);
@@ -382,6 +499,10 @@
   async function bootstrapSession() {
     const url = new URL(window.location.href);
     const code = url.searchParams.get("room");
+    const defaultRelay = document.querySelector('meta[name="presentation-timer-relay"]')?.getAttribute("content")?.trim() || "";
+    let savedRelay;
+    try { savedRelay = readStoredJson(localStorage, RELAY_URL_KEY); } catch (_) {}
+    $("sync-server-input").value = typeof savedRelay === "string" ? savedRelay : defaultRelay || $("sync-server-input").value;
     if (code) {
       $("sync-server-input").value = url.searchParams.get("server") || "";
       const sessionId = url.searchParams.get("session");
@@ -398,6 +519,7 @@
     try { saved = readStoredJson(sessionStorage, ACTIVE_SESSION_KEY, ["stage-timer.active-session.v1"]); } catch (_) {}
     if (saved?.code && typeof saved.baseUrl === "string") {
       $("sync-server-input").value = saved.baseUrl;
+      if (saved.hostToken) audioNeedsGesture = true;
       await connectSession(saved.hostToken ? "host" : "viewer", saved.code, saved);
     }
   }
@@ -608,6 +730,14 @@
     $("bell-button").classList.add("ringing");
     bellFlashTimeout = setTimeout(() => $("bell-button").classList.remove("ringing"), 180 + (count - 1) * window.PresentationTimerBell.STRIKE_INTERVAL_SECONDS * 1000);
     bell.ring(count, { automatic }).then((played) => {
+      if (!played && epoch === audioEpoch && automatic) {
+        audioNeedsGesture = true;
+        showAudioRecovery();
+      }
+      if (played && epoch === audioEpoch && !automatic) {
+        audioNeedsGesture = false;
+        showAudioRecovery();
+      }
       if (!played && epoch === audioEpoch && !audioWarningShown) {
         audioWarningShown = true;
         notify("Sound is unavailable. Check your browser’s audio settings.");
@@ -729,6 +859,8 @@
     const blocked = controlBlocked(shared);
     const runState = state.running ? "running" : activeTime ? "paused" : "ready";
     const showPhase = activeTime || Boolean(shared && (!shared.state || TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)));
+    rememberLocalRun(state);
+    showAudioRecovery();
     if (state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
     renderSync(shared);
     updateSyncDialogClose(shared);
@@ -788,7 +920,7 @@
 
   async function toggleTimer() {
     if (controlBlocked()) return;
-    bell.unlock();
+    enableBellSound();
     const shared = sharedView();
     if (shared) {
       if (shared.elapsedMs === 0 && !(await applyDraft(false))) return;
@@ -808,8 +940,6 @@
       paint(currentState());
     } else {
       if (timer.getElapsedMs() === 0 && !(await applyDraft(false))) return;
-      // Start audio in the original user gesture, before any asynchronous work.
-      bell.unlock();
       timer.start();
       localTimerStarted = true;
       paint(currentState());
@@ -827,8 +957,7 @@
       try { await withQuietBells(() => syncClient.command("reset")); }
       catch (error) { notify(error.message); return; }
     }
-    timer.reset();
-    localTimerStarted = false;
+    clearLocalRun();
     stopBells();
     updateWakeLock(true);
     paint(currentState());
@@ -854,6 +983,17 @@
     }
   }
 
+  $("enable-bell-button").addEventListener("click", async () => {
+    if (await enableBellSound()) $("timer-panel").focus({ preventScroll: true });
+    else notify("Sound is unavailable. Check your browser’s audio settings.");
+  });
+  $("continue-local-button").addEventListener("click", () => {
+    const view = sharedView();
+    if (!isViewer() && view?.state && !view.connected && !view.pending && !syncOperation) leaveSession(true);
+  });
+  window.addEventListener("pagehide", () => {
+    if (!sharedView()?.state) rememberLocalRun(currentState(), true);
+  });
   $("settings-button").addEventListener("click", () => $("settings-dialog").showModal());
   $("close-settings").addEventListener("click", () => $("settings-dialog").close());
   $("settings-dialog").addEventListener("close", populateForm);
@@ -1023,6 +1163,7 @@
     updateWakeLock(true);
     syncClient?.refresh().catch(() => {});
   });
+  window.addEventListener("online", () => syncClient?.refresh().catch(() => {}));
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
     if (document.querySelector("dialog[open]")) return;
@@ -1044,7 +1185,10 @@
   document.addEventListener("visibilitychange", () => {
     paint(currentState());
     if (document.visibilityState === "visible" && isRunning()) {
-      if (!isViewer()) bell.unlock();
+      if (!isViewer() && preferences.autoBells && preferences.volume > 0 && bell.context?.state !== "running") {
+        audioNeedsGesture = true;
+        showAudioRecovery();
+      }
     }
     updateWakeLock(true);
     if (document.visibilityState === "visible") syncClient?.refresh().catch(() => {});
@@ -1056,8 +1200,8 @@
     displayObserver.observe(document.querySelector(".timeline-track"));
   }
 
+  restoreLocalRun();
   populateForm();
-
 
   paint(currentState());
   setInterval(() => paint(currentState()), 100);

@@ -111,6 +111,7 @@
       this._expiryTimer = null;
       this._retries = 0;
       this._diagnosticConnections = new WeakSet();
+      this._viewerHeartbeats = new WeakMap();
     }
 
     _later(callback, delay, keepAlive = false) {
@@ -222,7 +223,8 @@
         role: this._role, connected: Boolean(hostUsable || connectionStatus === "connected"),
         pending: this._pending, connectionStatus, error: expired ? "This session has expired." : this._error?.message || null,
         transport: "peer", signalingConnected: this._signalingConnected,
-        viewerCount: this._role === "host" ? [...this._channels].filter((channel) => channel.open).length : null,
+        viewerCount: this._role === "host" ? [...this._channels].filter((channel) => channel.open
+          && this._now() - (this._viewerHeartbeats.get(channel) ?? -Infinity) <= this._staleAfterMs).length : null,
       };
     }
 
@@ -398,7 +400,9 @@
         if (!message || message.protocol !== PROTOCOL || message.type !== "ping"
           || typeof message.requestId !== "string" || message.requestId.length > 128) return;
         const received = this._hostNow();
+        this._viewerHeartbeats.set(connection, this._now());
         this._sendState(connection, message.requestId, received);
+        this._emit();
       });
       const remove = () => {
         if (!current()) return;

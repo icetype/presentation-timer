@@ -86,6 +86,8 @@ npx wrangler deploy
 
 両端末で、発行されたWorkerのHTTPS URL自体を開いて使うこともできます。この場合は **Server欄を空欄**にして、通常どおりCreate session／Joinします。同じ場所にある中継が自動で選ばれます。
 
+自分のGitHub Pagesを会場用に固定する場合は、`dist/index.html` の `presentation-timer-relay` メタタグの `content` に、そのWorkerのHTTPS URLを設定します。初めて開く両端末で同じ中継先が選ばれます。Timekeeperがブラウザーに保存したサーバー設定は、この既定値より優先されます。
+
 ## 無料枠と日常の運用
 
 開始・一時停止・リセットなどがPresenterへ反映されるまで、通常は最大約2秒と通信時間がかかります。**時間の進行は共通の基準時刻に同期しており、更新を待っている間も表示は進みます。**

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="presentation-timer-relay" content="">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
@@ -15,6 +16,7 @@
   <script defer src="./session-sync.js"></script>
   <script defer src="./peerjs.min.js"></script>
   <script defer src="./peer-sync.js"></script>
+  <script defer src="./qrcode.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
@@ -44,7 +46,7 @@
         <button class="preset-tab" id="preset-tab-2" role="tab" aria-selected="false" type="button" data-index="2"><span class="preset-tab-name">Long talk</span><span class="preset-tab-duration">30 + 10 min</span></button>
       </div>
       <nav class="header-actions" aria-label="Timer options">
-        <button id="sync-button" class="button quiet" type="button" title="Connect displays"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span id="sync-button-label">Connect</span></button>
+        <button id="sync-button" class="button quiet" type="button" title="Connect displays"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span id="sync-button-label">Connect</span><span id="presenter-status" class="presenter-status" aria-hidden="true" hidden></span></button>
         <button id="settings-button" class="button quiet" type="button" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
         <button id="speaker-button" class="button quiet" type="button" title="Display mode (S)"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Display</span></button>
         <button id="help-button" class="button quiet" type="button" data-help aria-label="Help" aria-haspopup="dialog" aria-controls="help-dialog" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>
@@ -85,6 +87,7 @@
     <button id="display-fullscreen-button" class="button quiet icon-button" type="button" aria-label="Full screen" title="Full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
     <button id="exit-speaker-button" class="button quiet" type="button"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span id="exit-speaker-label">Exit display</span></button>
   </div>
+  <button id="enable-bell-button" class="button audio-recovery" type="button" hidden>Enable bell sound</button>
   <div id="sync-overlay-status" class="sync-overlay-status" role="status" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <div id="phase-announcement" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
@@ -110,7 +113,7 @@
   </dialog>
 
   <dialog id="sync-dialog" class="app-dialog sync-dialog" aria-labelledby="sync-title">
-    <button class="button quiet icon-button dialog-close" id="close-sync" type="button" aria-label="Close connection"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    <button class="button quiet icon-button dialog-close" id="close-sync" type="button" aria-label="Close connection dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     <h2 id="sync-title">Connect displays</h2>
     <div id="sync-setup">
       <section class="sync-option"><h3>Timekeeper</h3><button class="button primary" id="create-session-button" type="button">Create session</button></section>
@@ -120,7 +123,8 @@
     <div id="sync-connected" hidden>
       <div class="session-code-card"><span id="connected-role-caption">TIMEKEEPER</span><strong id="connected-code">000 000</strong><span id="connected-state">Connected</span></div>
       <div id="host-share-panel" class="share-link-row"><label class="sr-only" for="display-link-input">Display link</label><input id="display-link-input" readonly><button class="button secondary" id="copy-display-link" type="button">Copy link</button></div>
-      <div class="sync-connected-actions"><button class="button quiet" id="leave-session-button" type="button">Leave</button></div>
+      <canvas id="display-link-qr" class="display-link-qr" width="180" height="180" role="img" aria-label="Scan to open the presenter display" hidden></canvas>
+      <div class="sync-connected-actions"><button class="button secondary" id="continue-local-button" type="button" hidden>Continue on this device</button><button class="button quiet" id="leave-session-button" type="button">Leave</button></div>
     </div>
     <p id="sync-error" class="field-error" role="alert"></p>
     <div class="settings-footer"><button class="button quiet help-link" type="button" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>

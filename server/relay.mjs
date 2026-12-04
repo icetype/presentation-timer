@@ -4,13 +4,16 @@
  * createRelayHandler(store, { now, allowedOrigins }) returns a Request handler.
  * Store contract (all async): get(code), insert(record),
  * compareAndSwap(code, revision, nextRecord, validAt), delete(code, hostHash),
- * markPresenterJoined(code, sessionId, validAt), and optional deleteExpired(now)
+ * markPresenterJoined(code, sessionId, validAt), touchPresence(code, sessionId, field, observedAt),
+ * and optional deleteExpired(now)
  * and health(). Records are private; viewer responses use explicit allowlists.
  * The host token itself is never retained by the store.
  */
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_SESSIONS = 1000;
+const PRESENCE_WRITE_MS = 6000;
+const PRESENCE_TIMEOUT_MS = 15000;
 const MAX_BODY_BYTES = 8192;
 const VALID_ROOM_CODE = /^(?:[0-9]{6}|[A-HJ-NP-Z2-9]{8})$/;
 const encoder = new TextEncoder();
@@ -239,7 +242,27 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
             if (!liveRecord(record)) return notFound();
           }
         }
-        return respond({ state: publicState(record), presenterJoined: record.state.presenterJoined === true });
+        if (url.searchParams.get('presence') !== '1') {
+          return respond({ state: publicState(record), presenterJoined: record.state.presenterJoined === true });
+        }
+        const observedAt = now();
+        const roomId = record.state.sessionId;
+        const hostMatch = /^Bearer ([a-fA-F0-9]{64})$/.exec(request.headers.get('authorization') || '');
+        const isHost = hostMatch && equalHash(await hashToken(hostMatch[1]), record.hostHash);
+        const field = isHost ? 'hostSeenAt' : presenterSession === roomId ? 'presenterSeenAt' : null;
+        if (field && (record.state[field] == null || observedAt - record.state[field] >= PRESENCE_WRITE_MS)) {
+          await store.touchPresence(code, roomId, field, observedAt);
+          record = await store.get(code);
+          if (!liveRecord(record) || record.state.sessionId !== roomId) return notFound();
+        }
+        const online = fieldName => typeof record.state[fieldName] === 'number' &&
+          Math.max(0, observedAt - record.state[fieldName]) < PRESENCE_TIMEOUT_MS;
+        return respond({
+          state: publicState(record),
+          presenterJoined: record.state.presenterJoined === true,
+          presenterOnline: record.state.presenterJoined && record.state.presenterSeenAt == null ? null : online('presenterSeenAt'),
+          timekeeperOnline: record.state.hostSeenAt == null ? null : online('hostSeenAt')
+        });
       }
 
       const authorization = request.headers.get('authorization') || '';
@@ -332,6 +355,8 @@ export class MemoryStore {
     // The join acknowledgement is independent of timer revisions. Preserve a
     // join that arrived after the action's read instead of overwriting it.
     next.state.presenterJoined = existing.state.presenterJoined === true;
+    if (existing.state.presenterSeenAt != null) next.state.presenterSeenAt = existing.state.presenterSeenAt;
+    if (existing.state.hostSeenAt != null) next.state.hostSeenAt = existing.state.hostSeenAt;
     this.records.set(code, next);
     return true;
   }
@@ -341,6 +366,12 @@ export class MemoryStore {
         || record.state.presenterJoined === true) return false;
     record.state.presenterJoined = true;
     return true;
+  }
+  async touchPresence(code, sessionId, field, observedAt) {
+    const record = this.records.get(code);
+    if (!record || record.state.sessionId !== sessionId || record.expiresAt <= observedAt) return;
+    const lastSeen = record.state[field];
+    if (lastSeen == null || observedAt - lastSeen >= PRESENCE_WRITE_MS) record.state[field] = observedAt;
   }
   async delete(code, hostHash) {
     const existing = this.records.get(code);
@@ -389,7 +420,7 @@ export class D1Store {
     return false;
   }
   async compareAndSwap(code, revision, record, validAt = 0) {
-    const result = await this.db.prepare("UPDATE timer_sessions SET revision = ?, last_request_id = ?, state_json = json_set(?, '$.presenterJoined', json(CASE WHEN json_extract(state_json, '$.presenterJoined') = 1 THEN 'true' ELSE 'false' END)), expires_at = ? WHERE code = ? AND host_hash = ? AND revision = ? AND expires_at > ?")
+    const result = await this.db.prepare("UPDATE timer_sessions SET revision = ?, last_request_id = ?, state_json = json_set(?, '$.presenterJoined', json(CASE WHEN json_extract(state_json, '$.presenterJoined') = 1 THEN 'true' ELSE 'false' END), '$.hostSeenAt', json_extract(state_json, '$.hostSeenAt'), '$.presenterSeenAt', json_extract(state_json, '$.presenterSeenAt')), expires_at = ? WHERE code = ? AND host_hash = ? AND revision = ? AND expires_at > ?")
       .bind(record.revision, record.lastRequestId, JSON.stringify(record.state), record.expiresAt, code, record.hostHash, revision, validAt).run();
     return Number(result.meta?.changes || 0) > 0;
   }
@@ -397,6 +428,11 @@ export class D1Store {
     const result = await this.db.prepare("UPDATE timer_sessions SET state_json = json_set(state_json, '$.presenterJoined', json('true')) WHERE code = ? AND json_extract(state_json, '$.sessionId') = ? AND expires_at > ? AND COALESCE(json_extract(state_json, '$.presenterJoined'), 0) != 1")
       .bind(code, sessionId, validAt).run();
     return Number(result.meta?.changes || 0) > 0;
+  }
+  async touchPresence(code, sessionId, field, observedAt) {
+    const jsonPath = '$.' + field;
+    await this.db.prepare("UPDATE timer_sessions SET state_json = json_set(state_json, ?, ?) WHERE code = ? AND json_extract(state_json, '$.sessionId') = ? AND expires_at > ? AND (json_extract(state_json, ?) IS NULL OR json_extract(state_json, ?) <= ?)")
+      .bind(jsonPath, observedAt, code, sessionId, observedAt, jsonPath, jsonPath, observedAt - PRESENCE_WRITE_MS).run();
   }
   async delete(code, hostHash) {
     const result = await this.db.prepare('DELETE FROM timer_sessions WHERE code = ? AND host_hash = ?').bind(code, hostHash).run();

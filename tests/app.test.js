@@ -131,20 +131,25 @@ function sessionState(preset, extra = {}) {
     elapsedAtAnchorMs: 0, anchorServerMs: 1700000000000, expiresAt: 1700086400000, preset: copy(preset), ...extra };
 }
 
-async function appFixture({ transport = "peer", activeSession, deferJoin = false, wake = "resolve",
+async function appFixture({ transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, wake = "resolve",
   url = "https://icetype.github.io/presentation-timer/", fetchImpl } = {}) {
   const document = documentFromHtml();
   const localStorage = storage({ [SETTINGS_KEY]: LOCAL });
-  const sessionStorage = storage(activeSession ? { [SESSION_KEY]: activeSession } : {});
+  const sessionStorage = storage({
+    ...(activeSession ? { [SESSION_KEY]: activeSession } : {}),
+    ...(savedRun ? { "presentation-timer.local-run.v1": savedRun } : {}),
+  });
   const clients = [];
   const locks = [];
   const wakeRequests = [];
   const intervals = [];
   const timeouts = new Map();
   let now = 0;
+  const wallOrigin = Date.now();
   let timerId = 0;
   const windowEvents = new Target();
   const context = vm.createContext({ document, localStorage, sessionStorage, URL, AbortController, HTMLElement: Element, console,
+    Date: class extends Date { static now() { return wallOrigin + now; } },
     performance: { now: () => now }, location: new URL(url),
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     setTimeout(callback, delay = 0) {
@@ -203,7 +208,10 @@ async function appFixture({ transport = "peer", activeSession, deferJoin = false
         viewerCount: kind === "peer" && role === "host" ? 0 : null,
         presenterJoined: kind === "relay" ? false : null });
     }
-    async create(preset) { return this.activate("host", sessionState(preset)); }
+    async create(preset) {
+      if (failCreate) throw new Error("Relay unreachable");
+      return this.activate("host", sessionState(preset));
+    }
     async join(code) {
       this.code = code;
       if (deferJoin) {
@@ -236,6 +244,7 @@ async function appFixture({ transport = "peer", activeSession, deferJoin = false
   const dispatch = async (id, type = "click", extra) => { await element(id).emit(type, extra); await flush(); };
   return { document, element, clients, locks, wakeRequests, dispatch,
     settings: () => JSON.parse(localStorage.getItem(SETTINGS_KEY)),
+    savedLocalRun: () => JSON.parse(sessionStorage.getItem("presentation-timer.local-run.v1")),
     join: async () => { element("join-code-input").value = "012345"; await dispatch("join-session-form", "submit"); },
     create: () => dispatch("create-session-button"),
     tick: async (ms = 100) => {
@@ -304,7 +313,7 @@ test("Timekeeper connection status updates without a new timer revision for peer
   await app.create();
   const client = app.clients[0];
   const revision = client.view.state.revision;
-  for (const [viewerCount, expected] of [[0, "Waiting for presenter"], [1, "Presenter connected"], [2, "2 presenters connected"], [0, "Waiting for presenter"]]) {
+  for (const [viewerCount, expected] of [[0, "Waiting for presenter"], [1, "Presenter connected"], [2, "2 presenters connected"], [0, "Presenter offline"]]) {
     client.publish({ viewerCount });
     assert.equal(client.view.state.revision, revision);
     assert.equal(app.element("connected-state").textContent, expected);
@@ -663,4 +672,47 @@ test("denied or OS-released wake locks do not cause heartbeat retry storms", asy
     await app.focus();
     assert.equal(app.wakeRequests.length, 2, "an explicit foreground return can retry once");
   }
+});
+
+test("a restored standalone pause survives a failed attempt to create a session", async () => {
+  const savedRun = { preset: LOCAL.presets[0], elapsedMs: 3200, running: false, savedAt: Date.now() };
+  const app = await appFixture({ savedRun, failCreate: true, transport: "relay" });
+  assert.equal(app.element("time-digits").textContent, "01:57");
+  assert.equal(app.document.body.dataset.state, "paused");
+  await app.dispatch("sync-button");
+  await app.create();
+  assert.equal(app.element("sync-error").textContent, "Relay unreachable");
+  await app.dispatch("close-sync");
+  assert.equal(app.element("time-digits").textContent, "01:57");
+  assert.equal(app.document.body.dataset.state, "paused");
+  assert.equal(app.savedLocalRun().elapsedMs, 3200);
+  await app.dispatch("reset-button");
+  assert.equal(app.savedLocalRun(), null);
+});
+
+test("a disconnected relay Timekeeper can continue locally from the current time", async () => {
+  const app = await appFixture({ transport: "relay" });
+  await app.dispatch("sync-button");
+  await app.create();
+  app.clients[0].publish({ state: sessionState(LOCAL.presets[0], { status: "running" }),
+    elapsedMs: 5300, connectionStatus: "reconnecting" });
+  assert.equal(app.element("start-button").disabled, true);
+  assert.equal(app.element("continue-local-button").hidden, false);
+  await app.dispatch("continue-local-button");
+  assert.equal(app.document.body.dataset.state, "running");
+  assert.equal(app.element("time-digits").textContent, "01:55");
+  assert.equal(app.element("start-button").disabled, false);
+  await app.dispatch("start-button");
+  assert.equal(app.document.body.dataset.state, "paused");
+  assert.equal(app.savedLocalRun().elapsedMs, 5300);
+});
+
+test("restoring a running Timekeeper shows the audio activation control", async () => {
+  const state = sessionState(LOCAL.presets[0], { status: "running" });
+  const app = await appFixture({ activeSession: {
+    code: state.code, baseUrl: "", transport: "peer", hostToken: "host-token", state,
+  } });
+  assert.equal(app.element("enable-bell-button").hidden, false);
+  await app.dispatch("enable-bell-button");
+  assert.equal(app.element("enable-bell-button").hidden, true);
 });
