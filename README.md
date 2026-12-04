@@ -12,6 +12,8 @@
 
 詳しい操作方法と困ったときの対処は、アプリの **Help**（日本語・英語）をご覧ください。
 
+[![プリセットの選択、演台との接続、ベルと画面の変化、時計係の交代を示す図](docs/presentation-timer-guide-ja.png)](docs/presentation-timer-guide-ja.png)
+
 ## 基本の使い方
 
 1. 画面上部で3つのプリセットから1つを選びます。
@@ -67,7 +69,7 @@ QRの代わりに **Connect → Join session** に6桁のコードを入力し�
 
 **Timekeeper 1台に、複数のPresenterを同時に接続できます。** 追加する各端末で、Timekeeperに表示された同じQRを読むか、6桁コードを入力します。Presenterから招待した場合、最初のTimekeeper 1台が参加した後は、そのTimekeeperのコードを使います。
 
-接続・交代後、開始前のTimekeeperには **Sound check** と表示されます。携帯端末は消音モードを解除し、**Ring bell** を押して音を確認してください。
+セッション作成・交代後、Timekeeperが操作可能になると、タイマーの開始前に **Sound check** と表示されます。携帯端末は消音モードを解除し、**Ring bell** を押して音を確認してください。
 
 ### 休憩中に時計係の端末を交代する
 

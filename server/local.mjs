@@ -36,6 +36,7 @@ const MIME = {
 const assets = new Set([
   'index.html', 'style.css', 'app.js', 'timer-core.js', 'browser-support.js', 'bell-sample.js', 'bell-audio.js',
   'handover-state.js', 'session-sync.js', 'qrcode.js', 'peerjs.min.js', 'peer-sync.js', 'guide.html', 'guide.ja.html', 'guide.css', 'guide.js', 'third-party-notices.txt',
+  'timer-overview-en.svg', 'timer-overview-ja.svg',
   'config.js', 'icon.svg', 'favicon.ico', 'manifest.webmanifest'
 ]);
 

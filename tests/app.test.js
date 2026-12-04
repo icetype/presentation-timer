@@ -367,7 +367,7 @@ test("Timekeeper connection status updates without a new timer revision for peer
   assert.equal(relay.clients[0].view.state.revision, 0);
 });
 
-test("P2P Create keeps the code visible until a Presenter is ready, then closes after 500 ms", async () => {
+test("P2P Create keeps the code visible until a Presenter is ready, then exposes Sound check immediately", async () => {
   const app = await appFixture();
   const dialog = app.element("sync-dialog");
   assert(!dialog.querySelectorAll("button").some((button) => button.id === "sync-fullscreen-button"));
@@ -381,6 +381,7 @@ test("P2P Create keeps the code visible until a Presenter is ready, then closes 
   await app.create();
   const client = app.clients[0];
   assert.equal(app.element("connected-state").textContent, "Waiting for presenter");
+  assert.equal(app.element("bell-check-hint").hidden, false, "sound can be checked locally before the Presenter joins");
   await app.tick(3000);
   assert.equal(dialog.open, true, "creating a P2P code alone is not a Presenter connection");
   client.publish({ viewerCount: 1, pending: true });
@@ -388,12 +389,8 @@ test("P2P Create keeps the code visible until a Presenter is ready, then closes 
   assert.equal(dialog.open, true, "a pending connection cannot dismiss the dialog");
   client.publish({ pending: false });
   assert.equal(app.element("connected-state").textContent, "Presenter connected");
-  await app.tick(250);
-  client.publish();
-  await app.tick(249);
-  assert.equal(dialog.open, true, "the success status stays visible for the full 500 ms");
-  await app.tick(1);
-  assert.equal(dialog.open, false, "a repeated state update does not restart the countdown");
+  assert.equal(dialog.open, false);
+  assert.equal(app.element("bell-check-hint").hidden, false);
 });
 
 test("relay Timekeeper waits for Presenter acknowledgement and successful joins show Connected for 500 ms", async () => {
@@ -417,6 +414,11 @@ test("relay Timekeeper waits for Presenter acknowledgement and successful joins 
       await flush();
     }
     assert.equal(app.element("connected-state").textContent, "Connected");
+    if (role === "host") {
+      assert.equal(dialog.open, false);
+      assert.equal(app.element("bell-check-hint").hidden, false);
+      continue;
+    }
     assert.equal(dialog.open, true, `${transport} ${role}: success must be visible`);
     await app.tick(499);
     assert.equal(dialog.open, true);
@@ -455,7 +457,7 @@ test("an interrupted connection cancels dismissal and transient recovery starts 
     await app.dispatch("sync-button");
     await (host ? app.create() : app.join());
     const client = app.clients[0];
-    if (host) client.publish({ viewerCount: 1 });
+    if (host) client.publish({ viewerCount: 1, state: sessionState(REMOTE, { status: "paused" }) });
     await app.tick(200);
     client.publish(change);
     await app.tick(500);
@@ -496,7 +498,7 @@ test("dialogs reopened after connection success remain open through later update
   }
 });
 
-test("Create closes after 500 ms of success even when its waiting dialog was reopened during detection", async () => {
+test("Create closes as soon as Sound check is ready even when its waiting dialog was reopened during detection", async () => {
   for (const manuallyReopened of [false, true]) {
     let finishDetection;
     const app = await appFixture({ url: "https://timer.example/", fetchImpl: (url) => {
@@ -518,9 +520,6 @@ test("Create closes after 500 ms of success even when its waiting dialog was reo
     const client = app.clients[0];
     client.publish({ viewerCount: 1 });
     assert.equal(app.element("connected-state").textContent, "Presenter connected");
-    await app.tick(499);
-    assert.equal(dialog.open, true);
-    await app.tick(1);
     assert.equal(dialog.open, false, "a dialog opened while waiting closes after connection succeeds");
   }
 });
@@ -543,9 +542,6 @@ test("reopening a waiting dialog closes after connection, including after a dela
       assert.equal(app.element("connected-state").textContent, "Waiting for presenter");
       app.clients[0].publish(transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true });
       if (delayedCloseEvent) await dialog.emit("close");
-      await app.tick(499);
-      assert.equal(dialog.open, true, "the newly opened dialog shows the complete success interval");
-      await app.tick(1);
       assert.equal(dialog.open, false, "an old close event cannot cancel dismissal of the new opening");
     }
   }
@@ -560,9 +556,6 @@ test("the regular paint detects Presenter presence even without a client change 
     Object.assign(app.clients[0].view, transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true });
     await app.tick(100);
     assert.equal(app.element("connected-state").textContent, transport === "peer" ? "Presenter connected" : "Connected");
-    await app.tick(499);
-    assert.equal(dialog.open, true, "the 500 ms interval begins when presence is rendered");
-    await app.tick(1);
     assert.equal(dialog.open, false);
   }
 });
@@ -580,10 +573,7 @@ test("leaving and creating a new session prevents the earlier success timer from
   await app.tick(400);
   assert.equal(dialog.open, true, "the new P2P host is still waiting for its Presenter");
   app.clients[1].publish({ viewerCount: 1 });
-  await app.tick(499);
-  assert.equal(dialog.open, true);
-  await app.tick(1);
-  assert.equal(dialog.open, false, "the new session has its own success interval");
+  assert.equal(dialog.open, false, "the new session is ready for Sound check");
 });
 
 test("a restored host keeps the dialog closed until opened, then dismisses it when a Presenter joins", async () => {
@@ -598,9 +588,6 @@ test("a restored host keeps the dialog closed until opened, then dismisses it wh
     await app.dispatch("sync-button");
     assert.equal(app.element("connected-state").textContent, "Waiting for presenter");
     client.publish(transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true });
-    await app.tick(499);
-    assert.equal(dialog.open, true);
-    await app.tick(1);
     assert.equal(dialog.open, false, "opening while waiting arms dismissal even for a restored session");
   }
 });

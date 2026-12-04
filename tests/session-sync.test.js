@@ -147,6 +147,22 @@ test("Presenter join acknowledgement rides the next normal poll after an accepte
   }
 });
 
+test("a display reports relay presence immediately after joining and then every two seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture(t, ({ answer }) => answer({ state: state() }, 200, 0), {
+    trackPresence: true, pollIntervalMs: 2000,
+  });
+  await f.client.join("012345");
+  assert.equal(new URL(f.calls[0].url).searchParams.has("presenter"), false);
+  await tick(t, f, 0);
+  assert.equal(f.calls.length, 2);
+  assert.equal(new URL(f.calls[1].url).searchParams.get("presenter"), SESSION_ID);
+  await tick(t, f, 1999);
+  assert.equal(f.calls.length, 2);
+  await tick(t, f, 1);
+  assert.equal(f.calls.length, 3);
+});
+
 test("Timekeeper verification, restoration and later polling never acknowledge a Presenter", async (t) => {
   for (const entry of ["create", "restore"]) {
     const f = fixture(t, ({ request, answer }) => answer({ state: state(), presenterJoined: false,

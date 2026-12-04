@@ -12,6 +12,8 @@ A conference presentation timer for phones, tablets and computers, with a large 
 
 For detailed instructions and troubleshooting, open **Help** in the app, available in English and Japanese.
 
+[![Visual guide to presets, presenter displays, bell signals and timekeeper handover](docs/presentation-timer-guide-en.png)](docs/presentation-timer-guide-en.png)
+
 ## Quick start
 
 1. Choose one of the three presets in the top toolbar.
@@ -67,7 +69,7 @@ Alternatively, enter all six digits under **Connect → Join session** and press
 
 **One Timekeeper can connect to multiple Presenter displays at once.** On each additional display, scan the same QR code or enter the six-digit code shown on the Timekeeper. If a Presenter created the session, its invitation accepts one Timekeeper. Use that Timekeeper’s code for all additional displays.
 
-After connecting or taking over, the Timekeeper shows **Sound check** on the bell button while the timer is ready. On mobile, turn off silent mode. Press **Ring bell** to test the sound.
+Once the Timekeeper can control a new or handed-over session, it shows **Sound check** on the bell button while the timer is ready. On mobile, turn off silent mode. Press **Ring bell** to test the sound.
 
 ### Change timekeeper devices during a break
 

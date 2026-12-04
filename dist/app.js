@@ -358,7 +358,7 @@
       && (syncIntent !== "host" || (syncTransport === "peer" ? view.viewerCount > 0 : (view.presenterOnline ?? view.presenterJoined) === true)));
   }
 
-  function updateSyncDialogClose(view) {
+  function updateSyncDialogClose(view, showBellCheck) {
     if (!syncDialogAutoClose || handoverModeFor(view)) return;
     if (TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)) {
       cancelSyncDialogClose(true);
@@ -374,6 +374,11 @@
       cancelSyncDialogClose(true);
       return;
     }
+    if (showBellCheck) {
+      cancelSyncDialogClose(true);
+      closeSyncToTimer();
+      return;
+    }
     if (syncDialogCloseTimer !== null) return;
     const client = syncClient;
     const sessionId = view.state.sessionId;
@@ -387,7 +392,7 @@
         return;
       }
       cancelSyncDialogClose(true);
-      dialog.close();
+      closeSyncToTimer();
     }, 500);
     syncDialogCloseTimer = timeout;
   }
@@ -827,12 +832,17 @@
   });
   $("handover-done").addEventListener("click", () => {
     if (handoverResult === "sent") leaveSession();
-    else { handoverResult = ""; $("sync-dialog").close(); }
+    else { handoverResult = ""; closeSyncToTimer(); }
     paint(currentState());
   });
   $("sync-dialog").addEventListener("cancel", event => {
     if (handoverModeFor(sharedView())) event.preventDefault();
   });
+
+  function closeSyncToTimer() {
+    $("sync-dialog").close();
+    $("timer-panel").focus({ preventScroll: true });
+  }
 
   function openSyncDialog() {
     const dialog = $("sync-dialog");
@@ -925,7 +935,7 @@
     syncClient = host;
     pendingInvitation = address;
     host.onChange = onSessionChange;
-    setSpeakerView(false);
+    setSpeakerView(false, "timer-panel");
     onSessionChange(host.getView());
     try { await publishTimekeeper(invitation); }
     finally { invitation.leave(); }
@@ -1487,10 +1497,10 @@
     showAudioRecovery();
     if (!recovering && !restoringHost && state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
     renderSync(shared);
-    const showBellCheck = Boolean(syncIntent === "host" && presenterSeen && shared?.connected && shared.state?.status === "ready"
+    const showBellCheck = Boolean(syncIntent === "host" && shared?.connected && shared.state?.status === "ready"
       && !blocked && shared.state.sessionId !== bellTestSessionId);
     if ($("bell-check-hint").hidden === showBellCheck) $("bell-check-hint").hidden = !showBellCheck;
-    updateSyncDialogClose(shared);
+    updateSyncDialogClose(shared, showBellCheck);
     // The marker follows the timestamp on every paint, including subsecond
     // updates. The much larger timer text only needs changing once per second.
     paintTimeline(state, shared);
@@ -1630,12 +1640,12 @@
     (document.body.classList.contains("speaker-mode") ? $("timer-panel") : $("start-button")).focus({ preventScroll: true });
   }
 
-  function setSpeakerView(enabled) {
+  function setSpeakerView(enabled, focusTarget = enabled ? "timer-panel" : "speaker-button") {
     if (!enabled && isViewer()) { openSyncDialog(); return; }
     document.body.classList.toggle("speaker-mode", enabled);
     updateWakeLock(true);
     $("speaker-button").setAttribute("aria-pressed", String(enabled));
-    (enabled ? $("timer-panel") : $("speaker-button")).focus({ preventScroll: true });
+    if (!document.querySelector("dialog[open]")) $(focusTarget).focus({ preventScroll: true });
     scheduleDisplayFit();
   }
 

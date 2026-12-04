@@ -437,14 +437,14 @@
       }
     }
 
-    _schedulePoll() {
+    _schedulePoll(interval = this._pollIntervalMs) {
       clearTimeout(this._pollTimer);
       this._pollTimer = null;
       this._expireIfNeeded();
       if (!this._code || terminalStatuses.has(this._status)) return;
       // Failed requests back off to 30 seconds (or the configured interval,
       // if longer); reconnecting must not create more traffic than normal.
-      const delay = this._failures ? Math.min(Math.max(30000, this._pollIntervalMs), this._pollIntervalMs * Math.pow(2, Math.min(this._failures, 4))) : this._pollIntervalMs;
+      const delay = this._failures ? Math.min(Math.max(30000, this._pollIntervalMs), this._pollIntervalMs * Math.pow(2, Math.min(this._failures, 4))) : interval;
       this._pollTimer = setTimeout(() => { this.refresh().catch(() => {}); }, delay);
       if (this._pollTimer?.unref) this._pollTimer.unref();
     }
@@ -528,7 +528,11 @@
         if (epoch === this._epoch) {
           this._pending = false;
           this._emit();
-          this._schedulePoll();
+          // A real display can acknowledge its accepted room immediately.
+          // Invitations and handover previews must not announce a Presenter.
+          const announce = this._trackPresence && !hostToken && !this._observer && !this._preview
+            && this._state && !this._state.invitation && !this._state.awaitingHandover;
+          this._schedulePoll(announce ? 0 : this._pollIntervalMs);
         }
       }
       return this.getView();
@@ -544,7 +548,7 @@
       const poll = (async () => {
         try {
           // Acknowledge only a state this Presenter has already accepted. The
-          // normal next poll carries it, without another request or a host key.
+          // first presence report carries the accepted identity without a host key.
           const query = new URLSearchParams();
           if (this._trackPresence) query.set("presence", "1");
           if (this._preview) query.set("preview", "1");

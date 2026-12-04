@@ -7,7 +7,7 @@
   <meta name="description" content="学会タイマー Presentation Timer のヘルプ。ベル時刻の設定、時間バーと超過時間の見方、6桁コードでの画面同期、困ったときの対処方法。">
   <title>ヘルプ · Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./guide.css?v=0c24cee07ff9">
+  <link rel="stylesheet" href="./guide.css?v=0cee305a9855">
   <link rel="alternate" hreflang="en" href="./guide.html">
   <script defer src="./guide.js?v=b8c6ad30cb6a"></script>
 </head>
@@ -45,6 +45,10 @@
       <main>
         <section id="quick-start" aria-labelledby="quick-start-title">
           <h2 id="quick-start-title">まず使ってみる</h2>
+          <a class="overview" href="./timer-overview-ja.svg?v=cdd65765ffed" target="_blank" rel="noopener">
+            <img src="./timer-overview-ja.svg?v=cdd65765ffed" width="1200" height="1480" alt="プリセット選択、演台との接続、ベルと画面色の変化、時計係の交代">
+            <span>模式図を拡大 ↗</span>
+          </a>
           <ol class="steps">
             <li><strong>プリセットを選ぶ</strong>画面上部の3種類から選びます。変更するときは <b>Settings</b> を開き、分・秒を入力して <b>Save</b> を押します。</li>
             <li><strong>ベルの音を確かめる</strong>携帯端末は消音モードを解除し、時計係の端末で <b>Ring bell</b> を押して音を確認します。</li>
@@ -80,7 +84,7 @@
             </table>
           </div>
           <h3>設定の保存</h3>
-          <p>プリセットと音の設定は、このサイトを開いたブラウザーに保存されます。ページを閉じたり <b>End session</b> を押したりしても残ります。別の端末やブラウザーには引き継がれず、サイトデータを削除すると消えます。</p>
+          <p>プリセットと音の設定は、このサイトを開いたブラウザーに保存されます。ページを閉じたり <b>End session</b> を押したりしても残ります。サイトデータを削除すると、保存した設定は消えます。時計係を交代すると、3つのプリセットの名前と時刻は後任の端末に引き継がれます。音量と自動ベルは後任の端末の設定を使います。</p>
           <p>接続したPresenterには、タイムキーパーの設定が自動で表示されます。Presenter端末に保存したプリセットは上書きされず、<b>Leave</b> で退出すると接続前のプリセットに戻ります。</p>
         </section>
 
@@ -127,7 +131,7 @@
           </ul>
           <p>QRの代わりに <b>Connect → Join session</b> に6桁のコードを入力し、<b>Join</b> を押しても接続できます。先頭の0も入力してください。接続・交代のどちらも、<b>Copy link</b> で招待リンクを渡せます。</p>
           <p><b>Timekeeper 1台に、複数のPresenterを同時に接続できます。</b>追加する各端末で、Timekeeperに表示された同じQRを読むか、6桁コードを入力します。Presenterから招待した場合、最初のTimekeeper 1台が参加した後は、そのTimekeeperのコードを使います。</p>
-          <p>接続・交代後、開始前のTimekeeperには <b>Sound check</b> と表示されます。携帯端末は消音モードを解除し、<b>Ring bell</b> を押して音を確認してください。</p>
+          <p>セッション作成・交代後、Timekeeperが操作可能になると、タイマーの開始前に <b>Sound check</b> と表示されます。携帯端末は消音モードを解除し、<b>Ring bell</b> を押して音を確認してください。</p>
           <div class="example">
             <h3>先頭の0も含めて6桁</h3>
             <p><span class="code">042 718</span> と表示されたら、<b>042718</b> と入力します。空白付きのコードを貼り付けても使えます。</p>

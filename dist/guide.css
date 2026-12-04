@@ -127,3 +127,7 @@ footer { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 24px;
   .clock-sample.qa { color: #ffa15b; }
   .clock-sample.overtime { color: #ff6975; }
 }
+
+.overview { display: block; margin: 0 0 20px; }
+.overview img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.overview span { display: block; padding-top: 5px; text-align: end; font-size: .9rem; }
