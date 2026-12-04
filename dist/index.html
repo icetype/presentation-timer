@@ -4,21 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
+  <meta name="presentation-timer-version" content="d49bb9fbbb45">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./style.css">
-  <script defer src="./timer-core.js"></script>
-  <script defer src="./browser-support.js"></script>
-  <script defer src="./bell-sample.js"></script>
-  <script defer src="./bell-audio.js"></script>
-  <script defer src="./handover-state.js"></script>
-  <script defer src="./session-sync.js"></script>
-  <script defer src="./peerjs.min.js"></script>
-  <script defer src="./peer-sync.js"></script>
-  <script defer src="./qrcode.js"></script>
-  <script defer src="./app.js"></script>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
+  <link rel="stylesheet" href="./style.css?v=cd93b8e2ae96">
+  <script defer src="./timer-core.js?v=254cbecbf6c6"></script>
+  <script defer src="./browser-support.js?v=76bf5cb8a62e"></script>
+  <script defer src="./bell-sample.js?v=645d71164106"></script>
+  <script defer src="./bell-audio.js?v=d65e085fae7e"></script>
+  <script defer src="./handover-state.js?v=0e058fc752de"></script>
+  <script defer src="./session-sync.js?v=a1f528188fe9"></script>
+  <script defer src="./peerjs.min.js?v=95f57b9e94e1"></script>
+  <script defer src="./peer-sync.js?v=ee61e457355b"></script>
+  <script defer src="./qrcode.js?v=79ec86f82856"></script>
+  <script defer src="./app.js?v=0084b5536f38"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -42,8 +43,8 @@
   <main class="app-shell">
     <header class="app-header">
       <div id="preset-tabs" class="preset-tabs" role="tablist" aria-label="Presets">
-        <button class="preset-tab" id="preset-tab-0" role="tab" aria-selected="false" type="button" data-index="0"><span class="preset-tab-name">Short talk</span><span class="preset-tab-duration">10 + 5 min</span></button>
-        <button class="preset-tab selected" id="preset-tab-1" role="tab" aria-selected="true" type="button" data-index="1"><span class="preset-tab-name">Standard talk</span><span class="preset-tab-duration">15 + 5 min</span></button>
+        <button class="preset-tab" id="preset-tab-0" role="tab" aria-selected="false" type="button" data-index="0"><span class="preset-tab-name">Short talk</span><span class="preset-tab-duration">12 + 3 min</span></button>
+        <button class="preset-tab selected" id="preset-tab-1" role="tab" aria-selected="true" type="button" data-index="1"><span class="preset-tab-name">Standard talk</span><span class="preset-tab-duration">20 + 5 min</span></button>
         <button class="preset-tab" id="preset-tab-2" role="tab" aria-selected="false" type="button" data-index="2"><span class="preset-tab-name">Long talk</span><span class="preset-tab-duration">30 + 10 min</span></button>
       </div>
       <nav class="header-actions" aria-label="Timer options">
@@ -61,12 +62,12 @@
           <div class="phase-heading phase-hidden" id="phase-heading" aria-hidden="true">PRESENTATION</div>
           <div class="pause-indicator" id="pause-indicator" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>PAUSED</div>
         </div>
-        <div class="countdown" id="countdown" role="timer" aria-live="off" aria-label="15 minutes remaining"><span id="time-digits">15:00</span></div>
+        <div class="countdown" id="countdown" role="timer" aria-live="off" aria-label="20 minutes remaining"><span id="time-digits">20:00</span></div>
       </div>
       <div class="timeline" id="timeline" role="img" aria-label="Timeline: presentation and Q&amp;A, followed by overtime.">
         <div class="timeline-track" aria-hidden="true">
           <div class="timeline-bar"></div>
-          <span class="timeline-segment timeline-segment-reminder"><span class="timeline-duration" id="timeline-reminder-duration">13:00</span></span>
+          <span class="timeline-segment timeline-segment-reminder"><span class="timeline-duration" id="timeline-reminder-duration">18:00</span></span>
           <span class="timeline-segment timeline-segment-talk"><span class="timeline-duration" id="timeline-talk-duration">2:00</span></span>
           <span class="timeline-segment timeline-segment-qa"><span class="timeline-duration" id="timeline-qa-duration">5:00</span></span>
           <span class="timeline-tick timeline-start"></span>
@@ -110,9 +111,9 @@
       <fieldset id="preset-editor">
         <div class="name-field"><label for="preset-name">Preset name</label><input id="preset-name" name="name" maxlength="40" autocomplete="off" value="Standard talk" aria-describedby="name-error"><span class="field-error" id="name-error"></span></div>
         <div class="time-unit-labels" aria-hidden="true"><span>From start</span><span>min</span><span></span><span>sec</span></div>
-        <div class="time-setting"><div class="time-setting-label">Reminder<span class="bell-count" aria-label="1 bell"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>1</span></div><div class="time-inputs"><input id="warning-input" name="warningMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="13" autocomplete="off" aria-label="Reminder minutes from start" aria-describedby="warning-error"><span aria-hidden="true">:</span><input id="warning-seconds" name="warningSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Reminder seconds from start" aria-describedby="warning-error"></div><span class="field-error" id="warning-error"></span></div>
-        <div class="time-setting"><div class="time-setting-label">Talk ends<span class="bell-count" aria-label="2 bells"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>2</span></div><div class="time-inputs"><input id="talk-input" name="talkEndMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="15" autocomplete="off" aria-label="Talk ends minutes from start" aria-describedby="talkEnd-error"><span aria-hidden="true">:</span><input id="talk-seconds" name="talkEndSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Talk ends seconds from start" aria-describedby="talkEnd-error"></div><span class="field-error" id="talkEnd-error"></span></div>
-        <div class="time-setting"><div class="time-setting-label">Q&A ends<span class="bell-count" aria-label="3 bells"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>3</span></div><div class="time-inputs"><input id="qa-input" name="sessionEndMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="20" autocomplete="off" aria-label="Q&A ends minutes from start" aria-describedby="sessionEnd-error"><span aria-hidden="true">:</span><input id="qa-seconds" name="sessionEndSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Q&A ends seconds from start" aria-describedby="sessionEnd-error"></div><span class="field-error" id="sessionEnd-error"></span></div>
+        <div class="time-setting"><div class="time-setting-label">Reminder<span class="bell-count" aria-label="1 bell"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>1</span></div><div class="time-inputs"><input id="warning-input" name="warningMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="18" autocomplete="off" aria-label="Reminder minutes from start" aria-describedby="warning-error"><span aria-hidden="true">:</span><input id="warning-seconds" name="warningSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Reminder seconds from start" aria-describedby="warning-error"></div><span class="field-error" id="warning-error"></span></div>
+        <div class="time-setting"><div class="time-setting-label">Talk ends<span class="bell-count" aria-label="2 bells"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>2</span></div><div class="time-inputs"><input id="talk-input" name="talkEndMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="20" autocomplete="off" aria-label="Talk ends minutes from start" aria-describedby="talkEnd-error"><span aria-hidden="true">:</span><input id="talk-seconds" name="talkEndSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Talk ends seconds from start" aria-describedby="talkEnd-error"></div><span class="field-error" id="talkEnd-error"></span></div>
+        <div class="time-setting"><div class="time-setting-label">Q&A ends<span class="bell-count" aria-label="3 bells"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>3</span></div><div class="time-inputs"><input id="qa-input" name="sessionEndMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="25" autocomplete="off" aria-label="Q&A ends minutes from start" aria-describedby="sessionEnd-error"><span aria-hidden="true">:</span><input id="qa-seconds" name="sessionEndSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Q&A ends seconds from start" aria-describedby="sessionEnd-error"></div><span class="field-error" id="sessionEnd-error"></span></div>
         <button class="button primary save-preset" id="save-preset-button" type="submit" disabled>Save</button>
       </fieldset>
     </form>

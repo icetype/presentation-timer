@@ -200,7 +200,7 @@ test("reset re-arms bells and restores the full countdown", () => {
   advance(8000);
   assert.equal(timer.tick().bell, 1);
   timer.reset().setPreset(DEFAULT_PRESETS[1]);
-  assert.equal(timer.tick().displaySeconds, 900);
+  assert.equal(timer.tick().displaySeconds, 1200);
   assert.equal(timer.running, false);
 });
 

@@ -4,6 +4,18 @@
   const { DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, getTimeline, Timer } = window.PresentationTimerCore;
   const { readStoredJson, detectTransport } = window.PresentationTimerBrowser;
   const STORAGE_KEY = "presentation-timer.settings.v1";
+  const LOCAL_RUN_KEY = "presentation-timer.local-run.v1";
+  const previousTimings = {
+    short: [480, 600, 900],
+    standard: [780, 900, 1200],
+  };
+  function isPreviousDefault(preset, index) {
+    const factory = DEFAULT_PRESETS[index];
+    const times = previousTimings[factory.id];
+    return times && preset?.id === factory.id && preset.name === factory.name
+      && preset.warning === times[0] && preset.talkEnd === times[1] && preset.sessionEnd === times[2];
+  }
+
   const AUDIO_PROFILE = "recorded-desk-bell-v1";
   const $ = (id) => document.getElementById(id);
   let storageAvailable = true;
@@ -15,11 +27,26 @@
     try { saved = readStoredJson(localStorage, STORAGE_KEY, ["stage-timer.settings.v1"]); }
     catch (_) { storageAvailable = false; }
     const presets = defaults();
+    const selectedIndex = Number.isInteger(saved?.selectedIndex) && saved.selectedIndex >= 0 && saved.selectedIndex < 3 ? saved.selectedIndex : 1;
+    let defaultsVersion = 2;
     if (saved && Array.isArray(saved.presets) && saved.presets.length === 3) {
       saved.presets.forEach((preset, index) => {
-        if (validatePreset(preset).valid) presets[index] = { ...preset, id: DEFAULT_PRESETS[index].id, name: preset.name.trim() };
+        if (!validatePreset(preset).valid) return;
+        if (!saved.defaultsVersion && isPreviousDefault(preset, index)) return;
+        presets[index] = { ...preset, id: DEFAULT_PRESETS[index].id, name: preset.name.trim() };
       });
     }
+    // An older tab may still be timing a talk with the previous schedule.
+    // Keep its bells and countdown intact until it has finished.
+    try {
+      const run = readStoredJson(sessionStorage, LOCAL_RUN_KEY);
+      if (isPreviousDefault(run?.preset, selectedIndex)
+          && presets[selectedIndex].name === DEFAULT_PRESETS[selectedIndex].name
+          && ["warning", "talkEnd", "sessionEnd"].every(key => presets[selectedIndex][key] === DEFAULT_PRESETS[selectedIndex][key])) {
+        presets[selectedIndex] = { ...run.preset };
+        defaultsVersion = undefined;
+      }
+    } catch (_) { /* Session storage may be unavailable. */ }
     const savedVolume = typeof saved?.volume === "number" && Number.isFinite(saved.volume)
       ? Math.max(0, Math.min(1, saved.volume)) : 1;
     // Raise the previous default once; preserve deliberate muting and other
@@ -27,7 +54,8 @@
     const volume = saved?.audioProfile !== AUDIO_PROFILE && savedVolume === 0.65 ? 1 : savedVolume;
     return {
       presets,
-      selectedIndex: Number.isInteger(saved?.selectedIndex) && saved.selectedIndex >= 0 && saved.selectedIndex < 3 ? saved.selectedIndex : 1,
+      selectedIndex,
+      defaultsVersion,
       autoBells: typeof saved?.autoBells === "boolean" ? saved.autoBells : true,
       volume,
       audioProfile: AUDIO_PROFILE,
@@ -41,7 +69,6 @@
   const secondFields = { warning: $("warning-seconds"), talkEnd: $("talk-seconds"), sessionEnd: $("qa-seconds") };
   const tabs = [...document.querySelectorAll(".preset-tab")];
   const timelineDurations = [$("timeline-reminder-duration"), $("timeline-talk-duration"), $("timeline-qa-duration")];
-  const LOCAL_RUN_KEY = "presentation-timer.local-run.v1";
   let localTimerStarted = false;
   let localRunSignature = "";
   let audioNeedsGesture = false;
@@ -207,6 +234,8 @@
     const url = new URL(window.location.href);
     url.search = "";
     url.hash = "";
+    const version = document.querySelector('meta[name="presentation-timer-version"]')?.content;
+    if (version) url.searchParams.set("v", version);
     url.searchParams.set("room", client.code);
     url.searchParams.set("session", view.state.sessionId);
     url.searchParams.set("transport", syncTransport);

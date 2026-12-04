@@ -9,8 +9,8 @@
 
   const MAX_SECONDS = 999 * 60 + 59;
   const DEFAULT_PRESETS = Object.freeze([
-    Object.freeze({ id: "short", name: "Short talk", warning: 480, talkEnd: 600, sessionEnd: 900 }),
-    Object.freeze({ id: "standard", name: "Standard talk", warning: 780, talkEnd: 900, sessionEnd: 1200 }),
+    Object.freeze({ id: "short", name: "Short talk", warning: 600, talkEnd: 720, sessionEnd: 900 }),
+    Object.freeze({ id: "standard", name: "Standard talk", warning: 1080, talkEnd: 1200, sessionEnd: 1500 }),
     Object.freeze({ id: "long", name: "Long talk", warning: 1500, talkEnd: 1800, sessionEnd: 2400 }),
   ]);
 

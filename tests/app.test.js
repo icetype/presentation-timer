@@ -935,3 +935,23 @@ for (const first of ["Timekeeper", "Presenter"]) {
     devices.forEach(device => device.clients.forEach(client => client.leave()));
   });
 }
+
+test("previous factory schedules update and ring once with two minutes left", async () => {
+  const initialSettings = copy(LOCAL);
+  initialSettings.presets[0] = { id: "short", name: "Short talk", warning: 480, talkEnd: 600, sessionEnd: 900 };
+  initialSettings.presets[1] = { id: "standard", name: "Standard talk", warning: 780, talkEnd: 900, sessionEnd: 1200 };
+  for (const [index, warningMinutes, talkMinutes, qaMinutes] of [[0, 10, 12, 3], [1, 18, 20, 5]]) {
+    const app = await appFixture({ initialSettings: { ...initialSettings, selectedIndex: index } });
+    assert.equal(app.element("time-digits").textContent, talkMinutes + ":00");
+    await app.dispatch("start-button");
+    await app.tick(warningMinutes * 60000);
+    assert.deepEqual(app.audio.strikes, [1]);
+    assert.equal(app.element("time-digits").textContent, "02:00");
+    await app.tick(120000);
+    assert.equal(app.element("time-digits").textContent, "0" + qaMinutes + ":00");
+  }
+  const savedRun = { preset: initialSettings.presets[0], elapsedMs: 60000, running: false, savedAt: Date.now() };
+  const app = await appFixture({ initialSettings, savedRun });
+  checkRecovery(app, true);
+  assert.equal(app.element("time-digits").textContent, "09:00");
+});

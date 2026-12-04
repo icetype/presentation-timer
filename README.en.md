@@ -19,13 +19,13 @@ For detailed instructions and troubleshooting, open **Help** in the app, availab
 3. On a phone or tablet, turn off silent mode. Press **Ring bell** on the Timekeeper to check the sound. Press **Start** when the talk begins.
 4. Choose **Display** to enlarge the timer for the presenter. Use the **Full screen** icon to fill the screen where supported.
 
-**All three bell times are elapsed times from the start.** For a ten-minute presentation followed by five minutes of Q&A:
+**All three bell times are elapsed times from the start.** Standard (20-minute talk, 5-minute Q&A) uses the settings below. Short (12-minute talk, 3-minute Q&A) also rings the reminder two minutes before the talk ends.
 
 | Setting | Input | Meaning |
 | --- | --- | --- |
-| Reminder | 08:00 | Reminder eight minutes after starting |
-| Talk ends | 10:00 | Presentation ends ten minutes after starting |
-| Q&A ends | 15:00 | Q&A ends fifteen minutes after starting |
+| Reminder | 18:00 | Reminder eighteen minutes after starting |
+| Talk ends | 20:00 | Presentation ends twenty minutes after starting |
+| Q&A ends | 25:00 | Q&A ends twenty-five minutes after starting |
 
 The timer counts down the remaining presentation time, then switches automatically to Q&A.
 
@@ -155,6 +155,7 @@ The guide covers account preparation, deployment, connecting, updates, free-plan
 The files at the top level of `dist/` are the frontend source. `server/` contains the local server and relay, and `worker/` contains the Cloudflare code. Check changes with:
 
 ```sh
+npm run version:assets
 npm run check
 npm test
 npm run validate:artifact

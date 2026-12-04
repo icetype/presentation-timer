@@ -10,17 +10,17 @@ function near(actual, expected) {
 
 test("timeline uses one proportional scale with Q&A ending at 95%", () => {
   const preset = DEFAULT_PRESETS[1];
-  const timeline = getTimeline(17 * 60 * 1000, preset);
-  near(timeline.reminderFraction, 0.6175);
-  near(timeline.talkEndFraction - timeline.reminderFraction, 0.095);
-  near(timeline.sessionEndFraction - timeline.talkEndFraction, 0.2375);
+  const timeline = getTimeline(22 * 60 * 1000, preset);
+  near(timeline.reminderFraction, 0.684);
+  near(timeline.talkEndFraction - timeline.reminderFraction, 0.076);
+  near(timeline.sessionEndFraction - timeline.talkEndFraction, 0.19);
   near(1 - timeline.sessionEndFraction, 0.05);
-  near(timeline.positionFraction, 0.8075);
+  near(timeline.positionFraction, 0.836);
   assert.equal(timeline.sessionEndFraction, 0.95);
   assert.equal(timeline.fadeStartFraction, 0.975);
-  assert.equal(getPhase(17 * 60 * 1000, preset).displaySeconds, 180);
+  assert.equal(getPhase(22 * 60 * 1000, preset).displaySeconds, 180);
 
-  for (const [seconds, fraction] of [[0, 0], [780, 0.6175], [900, 0.7125], [1200, 0.95]]) {
+  for (const [seconds, fraction] of [[0, 0], [1080, 0.684], [1200, 0.76], [1500, 0.95]]) {
     near(getTimeline(seconds * 1000, preset).positionFraction, fraction);
   }
 });
@@ -68,7 +68,7 @@ test("timeline rejects invalid elapsed time and invalid schedules before produci
     assert.throws(() => getTimeline(elapsedMs, DEFAULT_PRESETS[1]), TypeError);
   }
   for (const preset of [null, {}, { ...DEFAULT_PRESETS[1], warning: 0 },
-    { ...DEFAULT_PRESETS[1], talkEnd: 1200 }, { ...DEFAULT_PRESETS[1], sessionEnd: 60000 }]) {
+    { ...DEFAULT_PRESETS[1], talkEnd: DEFAULT_PRESETS[1].sessionEnd }, { ...DEFAULT_PRESETS[1], sessionEnd: 60000 }]) {
     assert.throws(() => getTimeline(0, preset), RangeError);
   }
   assert.equal(getTimeline(Number.MAX_VALUE, DEFAULT_PRESETS[1]).positionFraction, 1);

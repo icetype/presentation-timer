@@ -7,6 +7,9 @@
   "scripts": {
     "dev": "node server/local.mjs",
     "start": "node server/local.mjs",
+    "version:assets": "node scripts/version-assets.mjs",
+    "prebuild": "npm run version:assets",
+    "prevalidate:artifact": "node scripts/version-assets.mjs --check",
     "build": "node scripts/build-worker.mjs",
     "validate:artifact": "node scripts/validate-artifact.mjs",
     "db:generate": "drizzle-kit generate",
