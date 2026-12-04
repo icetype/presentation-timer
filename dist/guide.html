@@ -35,7 +35,7 @@
           <li><a href="#quick-start">Quick start</a></li>
           <li><a href="#bell-times">Set the bell times</a></li>
           <li><a href="#timer-sound">Timer &amp; sound</a></li>
-          <li><a href="#two-screens">Connect two screens</a></li>
+          <li><a href="#two-screens">Connect presenter displays</a></li>
           <li><a href="#handover">Change timekeeper</a></li>
           <li><a href="#connections">Connection options</a></li>
           <li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -47,10 +47,10 @@
           <h2 id="quick-start-title">Quick start</h2>
           <ol class="steps">
             <li><strong>Choose a preset.</strong>Use the three presets at the top. To change the selected preset, open <b>Settings</b>, enter minutes and seconds, then press <b>Save</b>.</li>
-            <li><strong>Check the bell.</strong>On a phone or tablet, turn off silent mode. Press <b>Ring bell</b> once on the Timekeeper and listen through the room speakers.</li>
+            <li><strong>Check the bell.</strong>On a phone or tablet, turn off silent mode. Press <b>Ring bell</b> on the Timekeeper to check the sound.</li>
             <li><strong>Start the presentation.</strong>Press <b>Start</b>. The timer changes to Q&amp;A and then overtime automatically. Use <b>Pause</b> and <b>Resume</b> as needed.</li>
           </ol>
-          <p>For one device, <b>Display</b> hides the controls and enlarges the clock. For two devices, <a href="#two-screens">connect the presenter display</a>. Use the full-screen icon if your browser supports it.</p>
+          <p>For one device, <b>Display</b> hides the controls and enlarges the clock. To show the timer on other devices, <a href="#two-screens">connect one or more Presenter displays</a>. Use the full-screen icon if your browser supports it.</p>
           <p class="subtle">Timing continues while Help is open. Close it with the × button or <kbd>Esc</kbd> to return.</p>
         </section>
 
@@ -114,32 +114,34 @@
             <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It also works with Auto bells turned off.</dd></div>
             <div><dt>Auto bells</dt><dd>Turn scheduled bells on or off in Settings. The volume slider controls both automatic and manual bells. Changing sound settings does not reset the timer.</dd></div>
           </dl>
-          <p><strong>When two devices are connected, bells play only on the timekeeper.</strong> Keep the timekeeper tab visible and both devices awake throughout the session. Reloading a running or paused timer opens a dialog. If the timer is running, press <b>Continue</b> to enable bell audio. The clock keeps counting during the reload. If the timer was paused, press <b>Resume</b> to restart it and enable bell audio. Reset returns to the start of the preset.</p>
+          <p><strong>During sync, bells play only on the Timekeeper.</strong> Keep the timekeeper tab visible and both devices awake throughout the session. Reloading a running or paused timer opens a dialog. If the timer is running, press <b>Continue</b> to enable bell audio. The clock keeps counting during the reload. If the timer was paused, press <b>Resume</b> to restart it and enable bell audio. Reset returns to the start of the preset.</p>
         </section>
 
         <section id="two-screens" aria-labelledby="two-screens-title">
-          <h2 id="two-screens-title">Connect two screens</h2>
-          <p>Open the <strong>same app URL</strong> on both devices: <b>Timekeeper</b> controls the timer, and <b>Presenter</b> shows a read-only display for the presenter. A laptop or tablet can serve either role.</p>
+          <h2 id="two-screens-title">Connect presenter displays</h2>
+          <p>Open the <strong>same app URL</strong> on both devices: <b>Timekeeper</b> controls the timer, and <b>Presenter</b> shows a read-only display for the presenter. A phone, tablet or computer can serve either role.</p>
           <p>Under <b>How will you use this device?</b>, choose the role for the device in your hands. The device scanning the QR automatically takes the other role.</p>
           <ul class="steps">
-            <li><b>Clock desk ready first?</b> Choose <b>Connect → Create session → Timekeeper</b> there. Scan its QR at the lectern.</li>
-            <li><b>Lectern ready first?</b> Choose <b>Connect → Create session → Presenter</b> there. Scan its QR at the clock desk.</li>
+            <li><b>Clock desk ready first?</b> Select <b>Connect</b>, then <b>Timekeeper</b> on that device. Scan its QR at the lectern.</li>
+            <li><b>Lectern ready first?</b> Select <b>Connect</b>, then <b>Presenter</b> on that device. Scan its QR at the clock desk.</li>
           </ul>
-          <p>Alternatively, enter all six digits under <b>Connect → Join session</b> and press <b>Join</b>, including any leading zero. A Presenter invitation accepts one timekeeper. To add more displays, use the code shown on the connected Timekeeper. Once connected, turn off silent mode if using a phone or tablet as Timekeeper, then press <b>Ring bell</b> once to check the sound.</p>
+          <p>Alternatively, enter all six digits under <b>Connect → Join session</b> and press <b>Join</b>, including any leading zero.</p>
+          <p><b>One Timekeeper can connect to multiple Presenter displays at once.</b> On each additional display, scan the same QR code or enter the six-digit code shown on the Timekeeper. If a Presenter created the session, its invitation accepts one Timekeeper. Use that Timekeeper’s code for all additional displays.</p>
+          <p>After connecting or taking over, the Timekeeper shows <b>Sound check</b> on the bell button while the timer is ready. On mobile, turn off silent mode. Press <b>Ring bell</b> to test the sound.</p>
           <div class="example">
             <h3>Six digits, including the first zero</h3>
             <p>A code shown as <span class="code">042 718</span> is entered as <b>042718</b>. Pasting a code with a space also works.</p>
           </div>
           <p>Successfully creating or joining a session resets any standalone timer on that device. Reloading the same tab restores a standalone timer. Adding a presenter display to a session already in progress leaves the timekeeper's timer running.</p>
-          <p><strong>For the next talk on the same two devices, press Reset.</strong> There is no need to reconnect. To finish sharing, select the six-digit code in the timekeeper's top toolbar, then choose <b>End session</b>. <b>Connection → Leave</b> on a presenter display disconnects only that display.</p>
+          <p><strong>For the next talk on the same devices, press Reset.</strong> There is no need to reconnect. To finish sharing, select the six-digit code in the timekeeper's top toolbar, then choose <b>End session</b>. <b>Connection → Leave</b> on a presenter display disconnects only that display.</p>
           <p>Sessions expire <b>24 hours after creation</b>. Pausing, resetting or reloading does not extend this period. Create a new session when it expires.</p>
           <h3 id="handover">Change timekeeper devices during a break</h3>
           <ol class="steps">
-            <li>After the talk, the outgoing timekeeper presses <b>Reset</b>. If the timer is already ready, skip Reset. Select the six-digit code at the top of the timer, then <b>Hand over</b>. A one-time QR and six-digit handover code appear.</li>
-            <li>On the incoming device, scan the QR or enter the handover code under <b>Connect → Join session</b>. Check the reminder, talk and Q&A times, then select <b>Take over</b> to enable bell audio on this device. Volume and the Auto bells setting come from the new device.</li>
-            <li>The lectern display switches automatically. When the incoming device says <b>You are the timekeeper</b>, select <b>Show timer</b>. On a phone or tablet, turn off silent mode. Press <b>Ring bell</b> once to check the room speakers. The outgoing operator can close their tab once it says <b>Handover complete</b>.</li>
+            <li>Select the six-digit code at the top of the timer, then <b>Hand over</b>. If the timer is running or paused, choose <b>Reset &amp; hand over</b> to reset all displays and show the handover QR and six-digit code. <b>Cancel</b> keeps the timer running or paused. If the timer is already ready, the code appears immediately.</li>
+            <li>On the incoming device, scan the handover QR. To join by code, open <b>Connect</b>, enter the handover code under <b>Join session</b>, then select <b>Join</b>. Check the reminder, talk and Q&A times, then select <b>Take over</b> to enable bell audio on this device. Volume and the Auto bells setting come from the new device.</li>
+            <li>Keep the Presenter displays open. They switch to the new Timekeeper automatically. When the incoming device says <b>You are the timekeeper</b>, select <b>Show timer</b>. On a phone or tablet, turn off silent mode. Check the sound with <b>Ring bell</b>. The outgoing operator can close their tab once it says <b>Handover complete</b>.</li>
           </ol>
-          <p>These steps work whichever device created the initial invitation. While waiting, the outgoing operator can select <b>Cancel handover</b> to return to the timer. An unused handover code expires after 10 minutes. If both operators use the same device, simply pass it to the next operator.</p>
+          <p>These steps work whichever device created the initial invitation. While waiting, the outgoing operator can select <b>Cancel handover</b> to withdraw the offer. If the timer was reset, it stays ready for the next talk. An unused handover code expires after 10 minutes. If both operators use the same device, simply pass it to the next operator.</p>
           <details>
             <summary>How do I avoid connecting to the wrong timer?</summary>
             <div>
@@ -154,7 +156,7 @@
           <p>Normally, leave <b>Connect → Server</b> empty, showing Automatic.</p>
           <h3>Using the GitHub Pages app</h3>
           <p>Both devices need internet access. No account or server setup is required.</p>
-          <p>The timekeeper's connection dialog shows <b>Waiting for presenter</b> when no display is connected, <b>Presenter connected</b> for one, or a count such as <b>2 presenters connected</b>.</p>
+          <p>The Timekeeper shows <b>Waiting for presenter</b> until the first display connects. P2P shows a count such as <b>2 presenters connected</b> when several displays join. With a relay, <b>Presenter connected</b> means at least one display is online.</p>
           <p>If pairing fails on university or venue Wi-Fi, <strong>try moving just one device to mobile data or a phone hotspot using mobile data.</strong> See <a href="#connection-help">connection troubleshooting</a>.</p>
           <h3>Mobile data use</h3>
           <p>With one Timekeeper and one Presenter on a stable connection, <b>relay sync used about 2.2 MB per device per hour (0.0022 GB/hour)</b>, extrapolated from local HTTP traffic. For a direct P2P connection, the timer messages sent and received about every two seconds total about 1.0 MB per device per hour before network overhead. Actual mobile data use varies with the connection, initial page load and reconnections.</p>

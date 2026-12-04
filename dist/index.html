@@ -77,11 +77,10 @@
       </div>
     </section>
 
-    <p id="bell-check-hint" class="bell-check-hint" role="status" hidden>On phones and tablets, turn off silent mode. Press <strong>Ring bell</strong> once and listen through the room speakers.</p>
     <div id="timer-controls" class="timer-controls" role="group" aria-label="Timer controls">
       <button id="reset-button" class="button control reset-control" type="button" title="Reset (R)" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
       <button id="start-button" class="button control start-control" type="button"><svg class="icon" id="start-icon" aria-hidden="true"><use href="#i-play"/></svg><span id="start-label">Start</span></button>
-      <button id="bell-button" class="button control bell-control" type="button" title="Ring once (B)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Ring bell</span></button>
+      <button id="bell-button" class="button control bell-control" type="button" title="Ring once (B)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span><small id="bell-check-hint" hidden>Sound check</small>Ring bell</span></button>
     </div>
   </main>
 
@@ -140,23 +139,31 @@
       <details class="sync-advanced"><summary>Server</summary><label class="sr-only" for="sync-server-input">Server URL</label><input id="sync-server-input" type="url" placeholder="Automatic" autocomplete="off"></details>
     </div>
     <div id="sync-connected" hidden>
-      <div class="session-code-card"><span id="connected-role-caption">TIMEKEEPER</span><strong id="connected-code">000 000</strong><span id="connected-state">Connected</span></div>
+      <div class="session-code-card"><span id="connected-role-caption">Session code</span><strong id="connected-code">000 000</strong><span id="connected-state">Connected</span></div>
+      <div class="sync-connected-actions"><button class="button secondary" id="handover-open" type="button" hidden>Hand over</button><button class="button secondary" id="continue-local-button" type="button" hidden>Continue on this device</button><button class="button quiet" id="leave-session-button" type="button">Leave</button></div>
       <div id="host-share-panel" class="share-link-row"><label class="sr-only" for="display-link-input">Invitation link</label><input id="display-link-input" readonly><button class="button secondary" id="copy-display-link" type="button">Copy link</button></div>
       <canvas id="display-link-qr" class="display-link-qr" width="180" height="180" role="img" aria-label="Scan to open the presenter display" hidden></canvas>
-      <div class="sync-connected-actions"><button class="button secondary" id="handover-open" type="button" hidden>Hand over</button><button class="button secondary" id="continue-local-button" type="button" hidden>Continue on this device</button><button class="button quiet" id="leave-session-button" type="button">Leave</button></div>
     </div>
     <section id="handover-panel" hidden aria-labelledby="sync-title">
       <p id="handover-instruction" role="status" aria-live="polite"></p>
-      <div id="handover-share" hidden><span>Handover code · valid for 10 minutes</span><strong id="handover-code"></strong>
-        <canvas id="handover-qr" class="display-link-qr" role="img" aria-label="Scan to take over as timekeeper" hidden></canvas>
-        <button id="handover-copy" class="button quiet" type="button">Copy handover link</button></div>
       <p id="handover-preset" hidden></p>
       <div class="handover-actions"><button class="button primary" id="handover-take" type="button" hidden>Take over</button>
         <button class="button secondary" id="handover-back" type="button" hidden>Cancel handover</button>
         <button class="button primary" id="handover-done" type="button" hidden>Done</button></div>
+      <div id="handover-share" hidden><span>Handover code · valid for 10 minutes</span><strong id="handover-code"></strong>
+        <canvas id="handover-qr" class="display-link-qr" role="img" aria-label="Scan to take over as timekeeper" hidden></canvas>
+        <button id="handover-copy" class="button quiet" type="button">Copy handover link</button></div>
     </section>
     <p id="sync-error" class="field-error" role="alert"></p>
     <div class="settings-footer"><button class="button quiet help-link" type="button" id="sync-help" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
+  </dialog>
+  <dialog id="handover-reset-dialog" class="app-dialog" aria-labelledby="handover-reset-title" aria-describedby="handover-reset-message">
+    <h2 id="handover-reset-title">Reset and hand over?</h2>
+    <p id="handover-reset-message">The timer will reset on all displays. Your time settings will be kept.</p>
+    <div class="handover-actions">
+      <button id="handover-reset-cancel" class="button secondary" type="button" autofocus>Cancel</button>
+      <button id="handover-reset-confirm" class="button primary" type="button">Reset &amp; hand over</button>
+    </div>
   </dialog>
   <dialog id="help-dialog" class="app-dialog help-dialog" aria-labelledby="help-title">
     <div class="help-dialog-header"><h2 id="help-title">Help</h2><button id="close-help" class="button quiet icon-button" type="button" aria-label="Close help" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>

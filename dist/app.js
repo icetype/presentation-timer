@@ -256,6 +256,8 @@
     $("sync-setup").hidden = active || Boolean(handoverMode);
     $("sync-connected").hidden = !active || Boolean(handoverMode);
     $("handover-open").hidden = !active || syncIntent !== "host" || terminal || Boolean(pendingInvitation) || !view?.connected;
+    const confirmation = $("handover-reset-dialog");
+    if (confirmation.open && ($("handover-open").hidden || confirmation.dataset.run !== view?.state?.runId)) confirmation.close();
     $("sync-overlay-status").hidden = !active || !view.state || terminal
       || (view.connectionStatus === "connected" && view.timekeeperOnline !== false);
     $("continue-local-button").hidden = !active || Boolean(pendingInvitation) || isViewer() || !view.state || !terminal && view.connected;
@@ -276,14 +278,20 @@
     $("create-session-button").disabled = syncOperation;
     $("create-presenter-button").disabled = syncOperation;
     $("join-session-button").disabled = syncOperation;
-    if (!active) { renderDisplayQr(""); return; }
+    if (!active) {
+      if (!handoverMode) text($("sync-title"), "Connect displays");
+      renderDisplayQr("");
+      return;
+    }
     const status = sessionStatus(view);
     text($("connected-code"), prettyCode(syncClient.code));
-    text($("connected-role-caption"), isViewer() ? "PRESENTER" : "TIMEKEEPER");
     text($("connected-state"), status);
     text($("sync-overlay-status"), view.timekeeperOnline === false ? "Timekeeper offline · last known timing" : status);
     const inviting = syncIntent === "inviter";
     $("host-share-panel").hidden = (isViewer() && !inviting) || !view.state || terminal || Boolean(view.state.destination);
+    const codeCaption = inviting ? "Invite a timekeeper" : "Invite presenter displays";
+    text($("connected-role-caption"), $("host-share-panel").hidden ? "Session code" : codeCaption);
+    if (!handoverMode) text($("sync-title"), isViewer() ? "Presenter connection" : "Timekeeper connection");
     $("display-link-qr").setAttribute("aria-label", inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
     text($("leave-session-button"), inviting ? "Cancel invitation" : pendingInvitation ? "Cancel pairing" : isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
     $("leave-session-button").disabled = syncOperation || (!isViewer() && view.pending);
@@ -503,13 +511,13 @@
     $("close-sync").hidden = Boolean(mode);
     const copy = {
       creating: ["Hand over timer", "Creating a code for the next timekeeper…"],
-      offering: ["Hand over timer", "Ask the next timekeeper to scan this QR or enter the code under Connect → Join. Keep this tab open."],
+      offering: ["Hand over timer", "Keep this tab open. On the next timekeeper’s device, scan the QR or enter the handover code under Join session."],
       checking: ["Connecting the presenter", "The next timekeeper has accepted. Keep this tab open until the presenter connects. You can still cancel."],
       finishing: ["Finishing handover", "The presenter reached the new device. Keep this tab open while the new timekeeper takes control."],
-      take: ["Take over as timekeeper?", "These times will be used for the next talk. Select Take over to enable the bell on this device."],
-      receiving: ["Waiting for the presenter", "Keep this tab open. You can start the next talk once the presenter connects."],
+      take: ["Take over as timekeeper?", "Check the times, then select Take over to control the next talk from this device."],
+      receiving: ["Waiting for the presenter", "Keep this tab and the lectern display open. The display will switch automatically."],
       sent: ["Handover complete", "The next timekeeper has control. You can close this tab."],
-      received: ["You are the timekeeper", "Presenter connected. On mobile, turn off silent mode. Select Show timer, then press Ring bell once to check the room speakers."],
+      received: ["You are the timekeeper", "On mobile, turn off silent mode. Show timer → Ring bell."],
     };
     text($("sync-title"), copy[mode]?.[0] || "Connect displays");
     if (!mode) return "";
@@ -537,11 +545,16 @@
     return mode;
   }
 
-  async function beginHandover() {
+  async function beginHandover(confirmedRun = null) {
     const view = sharedView();
     if (syncIntent !== "host" || !view?.connected || controlBlocked()) return;
-    if (view.state.status !== "ready") {
-      text($("sync-error"), "After the talk, press Reset on the timer. Then open Hand over again.");
+    const needsReset = view.state.status !== "ready";
+    if (confirmedRun !== null && confirmedRun !== view.state.runId) return;
+    if (needsReset && confirmedRun === null) {
+      const confirmation = $("handover-reset-dialog");
+      cancelSyncDialogClose(true);
+      confirmation.dataset.run = view.state.runId;
+      confirmation.showModal();
       return;
     }
     const original = syncClient;
@@ -551,6 +564,12 @@
     const invitation = offerClient = newSideClient();
     paint(currentState());
     try {
+      if (needsReset) {
+        await withQuietBells(() => original.command("reset"));
+        if (syncClient !== original || offerClient !== invitation) return;
+        clearLocalRun();
+        updateWakeLock(true);
+      }
       await invitation.create(view.state.preset, { invitation: true, handoverFrom: Transfer.ref(view.state) });
       if (offerClient !== invitation || syncClient !== original) return;
       if (!Transfer.same(invitation.getView().state?.handoverFrom, view.state)) throw Error("Update the relay to use Hand over.");
@@ -749,7 +768,14 @@
     text($("sync-error"), message);
   }
 
-  $("handover-open").addEventListener("click", beginHandover);
+  $("handover-open").addEventListener("click", () => beginHandover());
+  $("handover-reset-cancel").addEventListener("click", () => $("handover-reset-dialog").close());
+  $("handover-reset-confirm").addEventListener("click", () => {
+    const confirmation = $("handover-reset-dialog");
+    if (!confirmation.open) return;
+    confirmation.close();
+    return beginHandover(confirmation.dataset.run);
+  });
   $("handover-take").addEventListener("click", takeHandover);
   $("handover-back").addEventListener("click", async () => {
     const mode = handoverModeFor(sharedView());

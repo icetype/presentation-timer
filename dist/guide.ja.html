@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10151d">
-  <meta name="description" content="学会タイマー Presentation Timer のヘルプ。ベル時刻の設定、時間バーと超過時間の見方、6桁コードでの2台接続、困ったときの対処方法。">
+  <meta name="description" content="学会タイマー Presentation Timer のヘルプ。ベル時刻の設定、時間バーと超過時間の見方、6桁コードでの画面同期、困ったときの対処方法。">
   <title>ヘルプ · Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="stylesheet" href="./guide.css">
@@ -35,7 +35,7 @@
           <li><a href="#quick-start">まず使ってみる</a></li>
           <li><a href="#bell-times">ベル時刻を設定する</a></li>
           <li><a href="#timer-sound">表示とベルの使い方</a></li>
-          <li><a href="#two-screens">2台の画面を接続する</a></li>
+          <li><a href="#two-screens">Presenterを接続する</a></li>
           <li><a href="#handover">時計係の交代</a></li>
           <li><a href="#connections">接続方法について</a></li>
           <li><a href="#troubleshooting">困ったときは</a></li>
@@ -47,10 +47,10 @@
           <h2 id="quick-start-title">まず使ってみる</h2>
           <ol class="steps">
             <li><strong>プリセットを選ぶ</strong>画面上部の3種類から選びます。変更するときは <b>Settings</b> を開き、分・秒を入力して <b>Save</b> を押します。</li>
-            <li><strong>ベルの音を確かめる</strong>携帯端末を使う時計係は消音モードを解除してください。<b>Ring bell</b> を1回押し、会場のスピーカーから音が聞こえることを確認します。</li>
+            <li><strong>ベルの音を確かめる</strong>携帯端末は消音モードを解除し、時計係の端末で <b>Ring bell</b> を押して音を確認します。</li>
             <li><strong>発表を始める</strong><b>Start</b> を押します。発表から質疑応答、超過時間へ自動で切り替わります。<b>Pause</b> で一時停止し、<b>Resume</b> で再開できます。</li>
           </ol>
-          <p>1台で講演者に見せるときは、<b>Display</b> を押すと操作ボタンが隠れ、時間が大きく表示されます。2台で使う場合は、<a href="#two-screens">Presenter画面を接続</a>してください。対応ブラウザーでは全画面アイコンも使えます。</p>
+          <p>1台で講演者に見せるときは、<b>Display</b> を押すと操作ボタンが隠れ、時間が大きく表示されます。別の端末にも表示するには、<a href="#two-screens">Presenter画面を接続</a>してください。対応ブラウザーでは全画面アイコンも使えます。</p>
           <p class="subtle">ヘルプを開いている間も計時は続きます。×ボタンまたは <kbd>Esc</kbd> で元の画面に戻れます。</p>
         </section>
 
@@ -110,36 +110,38 @@
           <h3>操作とベル</h3>
           <dl class="controls">
             <div><dt>Pause / Resume</dt><dd>一時停止し、同じ位置から再開します。一時停止中は <b>PAUSED</b> と表示されます。</dd></div>
-            <div><dt>Reset</dt><dd>開始前に戻って停止します。次の発表を始めるときに使います。2台接続中も同じコードを使い続けられます。</dd></div>
+            <div><dt>Reset</dt><dd>開始前に戻って停止します。次の発表を始めるときに使います。同期中も同じコードを使い続けられます。</dd></div>
             <div><dt>Ring bell</dt><dd><strong>1回押すと1回鳴ります。</strong>3回鳴らす場合は3回押してください。Auto bells がオフでも使えます。</dd></div>
             <div><dt>Auto bells</dt><dd>Settings で自動ベルをオン／オフにします。音量スライダーは自動・手動の両方に適用されます。音の設定を変えてもタイマーはリセットされません。</dd></div>
           </dl>
-          <p><strong>2台接続時、ベルが鳴るのはタイムキーパー側だけです。</strong>使用中はタイムキーパーのタブを表示したままにし、両端末がスリープしないようにしてください。計時中または一時停止中に再読み込みすると、操作を選ぶ画面が開きます。計時中は、<b>Continue</b> を押すとベルを有効にして計時を引き継げます。再読み込み中の時間も計時に含まれます。一時停止中なら、<b>Resume</b> を押した時点でベルを有効にして計時を再開します。Reset はプリセットの開始前に戻します。</p>
+          <p><strong>同期中、ベルが鳴るのはタイムキーパー側だけです。</strong>使用中はタイムキーパーのタブを表示したままにし、両端末がスリープしないようにしてください。計時中または一時停止中に再読み込みすると、操作を選ぶ画面が開きます。計時中は、<b>Continue</b> を押すとベルを有効にして計時を引き継げます。再読み込み中の時間も計時に含まれます。一時停止中なら、<b>Resume</b> を押した時点でベルを有効にして計時を再開します。Reset はプリセットの開始前に戻します。</p>
         </section>
 
         <section id="two-screens" aria-labelledby="two-screens-title">
-          <h2 id="two-screens-title">2台の画面を接続する</h2>
-          <p><b>Timekeeper（操作側）</b>と<b>Presenter（講演者側・表示専用）</b>の両方で、<strong>同じアプリのURL</strong>を開きます。どちらもノートパソコン・タブレットで利用できます。</p>
+          <h2 id="two-screens-title">Presenterを接続する</h2>
+          <p><b>Timekeeper（操作側）</b>と<b>Presenter（講演者側・表示専用）</b>の両方で、<strong>同じアプリのURL</strong>を開きます。スマートフォン、タブレット、パソコンのいずれも使えます。</p>
           <p><b>How will you use this device?</b> では、いま操作している端末の役割を選びます。QRを読む端末には、もう一方の役割が自動で割り当てられます。</p>
           <ul class="steps">
-            <li><b>時計係が先なら</b> 時計係で <b>Connect → Create session → Timekeeper</b> を選び、演台の端末でQRを読みます。</li>
-            <li><b>演台が先なら</b> 演台で <b>Connect → Create session → Presenter</b> を選び、時計係の端末でQRを読みます。</li>
+            <li><b>時計係が先なら</b> 時計係の端末で <b>Connect</b> を押し、<b>Timekeeper</b> を選び、演台の端末でQRを読みます。</li>
+            <li><b>演台が先なら</b> 演台の端末で <b>Connect</b> を押し、<b>Presenter</b> を選び、時計係の端末でQRを読みます。</li>
           </ul>
-          <p>QRの代わりに <b>Connect → Join session</b> に6桁のコードを入力し、<b>Join</b> を押しても接続できます。先頭の0も入力してください。Presenterの招待に参加できるTimekeeperは先着1台です。表示端末を追加するには、接続後のTimekeeperのコードを使います。接続画面が閉じたら、時計係は携帯端末の消音モードを解除し、<b>Ring bell</b> を1回押して音を確かめてください。</p>
+          <p>QRの代わりに <b>Connect → Join session</b> に6桁のコードを入力し、<b>Join</b> を押しても接続できます。先頭の0も入力してください。</p>
+          <p><b>Timekeeper 1台に、複数のPresenterを同時に接続できます。</b>追加する各端末で、Timekeeperに表示された同じQRを読むか、6桁コードを入力します。Presenterから招待した場合、最初のTimekeeper 1台が参加した後は、そのTimekeeperのコードを使います。</p>
+          <p>接続・交代後、開始前のTimekeeperには <b>Sound check</b> と表示されます。携帯端末は消音モードを解除し、<b>Ring bell</b> を押して音を確認してください。</p>
           <div class="example">
             <h3>先頭の0も含めて6桁</h3>
             <p><span class="code">042 718</span> と表示されたら、<b>042718</b> と入力します。空白付きのコードを貼り付けても使えます。</p>
           </div>
           <p>セッションの作成・参加が成功すると、その端末の単独タイマーはリセットされます。同じタブを再読み込みすると、単独タイマーの計時を復元できます。進行中のセッションにPresenterを追加した場合は、タイムキーパーの計時がそのまま続きます。</p>
-          <p><strong>同じ2台で次の発表へ進むときは、Resetを押します。</strong>接続し直す必要はありません。共有を終えるときは、タイムキーパーの画面上部の6桁コードを押して <b>End session</b> を選びます。Presenter側の <b>Connection → Leave</b> は、その画面だけを退出させます。</p>
+          <p><strong>同じ端末で次の発表へ進むときは、Resetを押します。</strong>接続し直す必要はありません。共有を終えるときは、タイムキーパーの画面上部の6桁コードを押して <b>End session</b> を選びます。Presenter側の <b>Connection → Leave</b> は、その画面だけを退出させます。</p>
           <p>接続は<b>作成から24時間で期限切れ</b>になります。一時停止・リセット・再読み込みでは延長されません。期限が切れたら、新しいセッションを作成してください。</p>
           <h3 id="handover">休憩中に時計係の端末を交代する</h3>
           <ol class="steps">
-            <li>前任者は発表が終わったら <b>Reset</b> を押します。すでに開始前ならそのまま、画面上部の6桁コードを押し、<b>Hand over</b> を選びます。前任者の画面に交代専用のQRと6桁コードが現れます。</li>
-            <li>後任者は自分の端末でQRを読むか、<b>Connect → Join session</b> に交代コードを入力します。画面の予鈴・発表・質疑の時間を確認し、<b>Take over</b> を押します。この操作で後任者の端末のベルが使えるようになります。音量と自動ベルの設定は各端末のものを使います。</li>
-            <li>演台のPresenterは自動で切り替わります。後任者に <b>You are the timekeeper</b> と表示されたら <b>Show timer</b> を押し、次の発表に備えます。携帯端末は消音モードを解除し、<b>Ring bell</b> を1回押して会場のスピーカーから音が聞こえることを確認します。前任者は <b>Handover complete</b> が出てからタブを閉じます。</li>
+            <li>前任者は画面上部の6桁コードを押し、<b>Hand over</b> を選びます。計時中・一時停止中は、<b>Reset &amp; hand over</b> で全画面を開始前に戻し、交代用QRと6桁コードを表示します。<b>Cancel</b> なら計時状態を保ちます。すでに開始前なら、交代コードがすぐに表示されます。</li>
+            <li>後任者は自分の端末で交代用QRを読みます。数字で参加する場合は <b>Connect</b> の <b>Join session</b> 欄に交代コードを入力して <b>Join</b> を押します。画面の予鈴・発表・質疑の時間を確認し、<b>Take over</b> を押します。この操作で後任者の端末のベルが使えるようになります。音量と自動ベルの設定は各端末のものを使います。</li>
+            <li>演台のPresenterは開いたままにします。後任の端末への切り替えは自動です。後任者に <b>You are the timekeeper</b> と表示されたら <b>Show timer</b> を押し、次の発表に備えます。携帯端末は消音モードを解除し、<b>Ring bell</b> で音を確認します。前任者は <b>Handover complete</b> が出てからタブを閉じます。</li>
           </ol>
-          <p>最初にどちらが招待した場合も手順は同じです。後任者を待っている間は前任者が <b>Cancel handover</b> を押して元のタイマーに戻れます。未使用の交代コードは10分で失効します。同じ端末を次の時計係に手渡す場合は、そのまま使えます。</p>
+          <p>最初にどちらが招待した場合も手順は同じです。後任者を待っている間は前任者が <b>Cancel handover</b> を押して交代を取り消せます。リセット後のタイマーは開始前の状態に留まります。未使用の交代コードは10分で失効します。同じ端末を次の時計係に手渡す場合は、そのまま使えます。</p>
           <details>
             <summary>接続先を間違えないためには</summary>
             <div>
@@ -154,7 +156,7 @@
           <p>通常は <b>Connect → Server</b> を空欄（Automatic）のまま使います。</p>
           <h3>GitHub Pages版を使う場合</h3>
           <p>両端末にインターネット接続が必要です。アカウント登録やサーバー設定は不要です。</p>
-          <p>タイムキーパーの接続画面は、Presenterが0台なら <b>Waiting for presenter</b>、1台なら <b>Presenter connected</b>、複数なら <b>2 presenters connected</b> のように表示します。</p>
+          <p>最初のPresenterを待つ間は <b>Waiting for presenter</b> と表示されます。P2Pでは複数台が接続すると <b>2 presenters connected</b> のように台数が表示されます。リレーでは1台以上がオンラインなら <b>Presenter connected</b> と表示されます。</p>
           <p>大学・会場のWi-Fiで接続できない場合は、<strong>片方だけを携帯回線のテザリングなどに切り替えて</strong>試してください。<a href="#connection-help">接続できないときの手順</a></p>
           <h3>携帯回線での通信量</h3>
           <p>Timekeeper 1台とPresenter 1台を安定した回線で同期した場合、<b>中継サーバー方式では端末1台あたり約2.2 MB/時（0.0022 GB/時）</b> です。これはローカルで測ったHTTP通信量を1時間に換算した値です。P2P方式では、約2秒ごとに送受信するタイマーデータ本体が約1.0 MB/時です。携帯回線の実際の使用量は、通信方式、初回の読み込み、再接続などで変わります。</p>

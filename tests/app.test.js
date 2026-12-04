@@ -859,8 +859,8 @@ for (const first of ["Timekeeper", "Presenter"]) {
     const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
     const handle = createRelayHandler(new MemoryStore());
     const relayFetch = (url, options) => handle(new Request(url, options));
-    const devices = await Promise.all(Array.from({ length: 3 }, () => appFixture({ transport: "relay", relayFetch })));
-    const [old, display, incoming] = devices;
+    const devices = await Promise.all(Array.from({ length: 4 }, () => appFixture({ transport: "relay", relayFetch })));
+    const [old, display, incoming, secondDisplay] = devices;
     async function until(condition) {
       for (let i = 0; i < 80; i++) {
         if (condition()) return;
@@ -885,9 +885,22 @@ for (const first of ["Timekeeper", "Presenter"]) {
     await until(() => old.element("bell-check-hint").hidden);
     assert.deepEqual(old.audio.strikes, [1]);
     assert.deepEqual(display.audio.strikes, []);
+    await join(secondDisplay, code(old));
     await old.dispatch("preset-tab-2");
+    await old.dispatch("start-button");
+    const status = first === "Presenter" ? "paused" : "running";
+    if (status === "paused") await old.dispatch("start-button");
+    await until(() => display.document.body.dataset.state === status);
     await old.dispatch("sync-button");
     await old.dispatch("handover-open");
+    assert.equal(old.element("handover-reset-dialog").open, true);
+    await old.dispatch("handover-reset-cancel");
+    assert.equal(old.element("handover-reset-dialog").open, false);
+    assert.equal(old.document.body.dataset.state, status);
+    assert.equal(display.document.body.dataset.state, status);
+    await old.dispatch("handover-open");
+    await old.dispatch("handover-reset-confirm");
+    await until(() => display.document.body.dataset.state === "ready" && secondDisplay.document.body.dataset.state === "ready");
     await join(incoming, old.element("handover-code").textContent.replace(/ /g, ""));
     assert.equal(incoming.element("handover-take").hidden, false);
     assert.equal(incoming.element("handover-preset").textContent, old.element("handover-preset").textContent);
@@ -896,7 +909,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
     assert(incoming.audio.unlocks > 0);
     await until(() => old.element("sync-title").textContent === "Handover complete"
       && incoming.element("sync-title").textContent === "You are the timekeeper"
-      && code(display) === code(incoming));
+      && code(display) === code(incoming) && code(secondDisplay) === code(incoming));
     assert.equal(display.element("sync-dialog").open, false);
     assert.equal(incoming.element("time-digits").textContent, "08:00");
     assert.match(incoming.element("handover-instruction").textContent, /silent mode.*Ring bell/);
@@ -910,7 +923,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
     assert.deepEqual(incoming.audio.strikes, [1]);
     assert.deepEqual(display.audio.strikes, []);
     await incoming.dispatch("start-button");
-    await until(() => display.document.body.dataset.state === "running");
+    await until(() => display.document.body.dataset.state === "running" && secondDisplay.document.body.dataset.state === "running");
     assert.equal(old.document.body.dataset.state, "ready");
     devices.forEach(device => device.clients.forEach(client => client.leave()));
   });
