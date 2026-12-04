@@ -103,7 +103,10 @@ test("create preserves host credentials, verifies immediately, and finishes pend
   assert.equal(view.role, "host");
   assert.equal(view.pending, false);
   assert.equal(view.connected, true);
-  assert.deepEqual(f.client.exportCredentials(), { code: "012345", sessionId: SESSION_ID, hostToken: TOKEN, baseUrl: "https://timer.example" });
+  const { checkpoint, ...credentials } = f.client.exportCredentials();
+  assert.deepEqual(credentials, { code: "012345", sessionId: SESSION_ID, hostToken: TOKEN, baseUrl: "https://timer.example" });
+  assert.deepEqual(checkpoint.state, view.state);
+  assert.ok(Number.isFinite(checkpoint.serverMs) && Number.isFinite(checkpoint.savedAt));
   assert.ok(f.changes.filter(change => change.state).every(change => change.state.sessionId === SESSION_ID));
   assert.equal(f.calls.some(({ url }) => url.includes(TOKEN)), false);
   assert.equal(f.calls[1].request.headers.Authorization, undefined);
@@ -792,4 +795,40 @@ test("leaving aborts in-flight work and prevents late responses from reviving a 
   await Promise.resolve();
   assert.equal(f.client.getView().state, null);
   assert.equal(f.client.getView().connectionStatus, "idle");
+});
+
+for (const status of ["running", "paused"]) {
+  test(`an offline reload retains a ${status} clock for local use and later accepts server state`, async t => {
+    let offline = true;
+    const saved = state({ status, elapsedAtAnchorMs: 4000, revision: 4 });
+    const credentials = { code: saved.code, sessionId: saved.sessionId, hostToken: TOKEN,
+      checkpoint: { state: saved, serverMs: EPOCH, savedAt: Date.now() - 1000 } };
+    const f = fixture(t, ({ answer }) => {
+      if (offline) throw new Error("offline");
+      return answer({ state: state({ status: "paused", revision: 5, elapsedAtAnchorMs: 2500 }) });
+    });
+    await assert.rejects(f.client.restore(credentials), { code: "NETWORK_ERROR" });
+    const prior = f.client.getView();
+    assert.equal(prior.connected, false);
+    assert.equal(prior.state.status, status);
+    if (status === "running") assert.ok(prior.elapsedMs >= 5000);
+    else assert.equal(prior.elapsedMs, 4000);
+    f.advance(1000);
+    assert.equal(f.client.getView().elapsedMs, prior.elapsedMs + (status === "running" ? 1000 : 0));
+    await assert.rejects(f.client.command("reset"), { code: "READ_ONLY" });
+    offline = false;
+    await f.client.refresh();
+    assert.equal(f.client.getView().elapsedMs, 2500);
+    assert.equal(f.client.getView().state.status, "paused");
+  });
+}
+
+test("an expired, mismatched or view-only snapshot cannot supply an offline host clock", async t => {
+  const s = state();
+  for (const [token, snapshot] of [[null, s], [TOKEN, { ...s, expiresAt: EPOCH - 1 }], [TOKEN, { ...s, sessionId: REPLACEMENT_ID }]]) {
+    const f = fixture(t, () => { throw Error("offline"); });
+    await assert.rejects(f.client.restore({ code: s.code, sessionId: s.sessionId, hostToken: token,
+      checkpoint: { state: snapshot, serverMs: EPOCH, savedAt: Date.now() } }));
+    assert.equal(f.client.getView().state, null);
+  }
 });

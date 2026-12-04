@@ -16,7 +16,7 @@ For detailed instructions and troubleshooting, open **Help** in the app, availab
 
 1. Choose one of the three presets in the top toolbar.
 2. To change the times, open **Settings**, enter each bell time in the **min** and **sec** fields, then press **Save**.
-3. Press **Ring bell** to check the sound, then **Start**.
+3. On a phone or tablet, turn off silent mode. Press **Ring bell** once on the Timekeeper and listen through the room speakers. Press **Start** when the talk begins.
 4. Choose **Display** to enlarge the timer for the presenter. Use the **Full screen** icon to fill the screen where supported.
 
 **All three bell times are elapsed times from the start.** For a ten-minute presentation followed by five minutes of Q&A:
@@ -44,7 +44,7 @@ The time bar uses the same colors. Segment widths are proportional to time; the 
 
 Each press of **Ring bell** produces **one strike**. Press it repeatedly for multiple strikes. In Settings, **Auto bells** turns scheduled bells on or off, and the volume slider adjusts both automatic and manual bells.
 
-With two devices, **bells play only on the Timekeeper**. Check the sound through the actual speakers before the event.
+During sync, bells play on the **Timekeeper only**. Silent mode may mute the bell in Safari on iPhone. On Android, the bell can still play with the ringer muted if media volume is turned up. Before the event and after changing timekeepers, press **Ring bell** once and listen through the speakers you will use.
 
 ### Saved settings
 
@@ -56,10 +56,22 @@ A connected Presenter uses the Timekeeper's settings for its display. Its own sa
 
 ## Connect two displays
 
-1. Open the [public app](https://icetype.github.io/presentation-timer/) on both devices.
-2. On the Timekeeper, select **Connect → Create session**.
-3. On the Presenter, open **Connect**, enter the six-digit code, and press **Join**. Include any leading zero. Alternatively, scan the QR code or open the display link obtained with **Copy link** on the Timekeeper.
-4. Once the connection is confirmed, the connection dialogs close automatically. Check the large Presenter display, then use the Timekeeper to start, pause, reset, and make other changes.
+Open [Presentation Timer](https://icetype.github.io/presentation-timer/) on both devices. On **whichever device is ready first**, open **Connect → Create session** and answer **How will you use this device?** The device scanning the QR automatically takes the other role.
+
+| First device available | Select | On the other device |
+|---|---|---|
+| Clock desk | **Timekeeper** | Scan the QR at the lectern to join as Presenter. |
+| Lectern | **Presenter** | Scan the QR at the clock desk to join as Timekeeper. |
+
+Alternatively, enter all six digits under **Connect → Join session** and press **Join**, including any leading zero. A Presenter invitation accepts one timekeeper. To add more displays, use the code shown on the connected Timekeeper. Once connected, turn off silent mode if using a phone or tablet as Timekeeper, then press **Ring bell** once to check the sound.
+
+### Change timekeeper devices during a break
+
+1. After the talk, the outgoing timekeeper presses **Reset**. If the timer is already ready, skip Reset. Select the six-digit code at the top of the timer, then **Hand over**. A one-time QR and six-digit handover code appear.
+2. On the incoming device, scan the QR or enter the handover code under **Connect → Join session**. Check the reminder, talk and Q&A times, then select **Take over** to enable bell audio on this device. Volume and the Auto bells setting come from the new device.
+3. The lectern display switches automatically. When the incoming device says **You are the timekeeper**, select **Show timer**. On a phone or tablet, turn off silent mode. Press **Ring bell** once to check the room speakers. The outgoing operator can close their tab once it says **Handover complete**.
+
+These steps work whichever device created the initial invitation. While waiting, the outgoing operator can select **Cancel handover** to return to the timer. An unused handover code expires after 10 minutes. If both operators use the same device, simply pass it to the next operator.
 
 For normal use, leave **Connect → Server** empty, showing **Automatic**. Both devices need internet access when using the public app.
 
@@ -75,11 +87,15 @@ Use **Reset** for the next talk on the same devices; the connection code stays t
 
 Sessions expire **24 hours after creation**. Reset does not extend this time. If the connection cannot be restored after closing or reloading a tab, create a new session and reconnect.
 
-While **Reconnecting…** appears, the Presenter cannot receive new pause or reset commands. It continues from its last received state, so a moving clock does not by itself confirm that the connection is working. If the Timekeeper loses the relay, choose **Continue on this device** in the connection dialog to keep timing from the current position. Create a new session to resume sharing. After reloading, press **Enable bell sound** on the Timekeeper if prompted.
+While **Reconnecting…** appears, the Presenter cannot receive new pause or reset commands. It continues from its last received state, so a moving clock does not by itself confirm that the connection is working. If the Timekeeper loses the relay, choose **Continue on this device** in the connection dialog to keep timing from the current position. The same tab can continue from its last confirmed timing after reloading while the relay is offline. Create a new session to resume sharing. Reloading a running or paused timer opens a dialog. If the timer is running, press **Continue** to enable bell audio. The clock keeps counting during the reload. If the timer was paused, press **Resume** to restart it and enable bell audio. Reset returns to the start of the preset.
 
 With a local or Cloudflare relay, a control change normally takes up to about two seconds plus network delay to appear on the Presenter. **Both clocks use the same time reference, so a delayed update does not leave the Presenter clock that far behind.**
 
 Anyone with the code or display link can view the timer. The app prevents duplicate active codes and unintended reconnection when an ended code is reused. However, entering another valid code on the first connection opens that timer. Check both screens before starting.
+
+### Mobile data use
+
+With one Timekeeper and one Presenter on a stable connection, **relay sync used about 2.2 MB per device per hour (0.0022 GB/hour)**, extrapolated from local HTTP traffic. For a direct P2P connection, the timer messages sent and received about every two seconds total about 1.0 MB per device per hour before network overhead. Actual mobile data use varies with the connection, initial page load and reconnections.
 
 ### Unable to connect on the same Wi-Fi?
 

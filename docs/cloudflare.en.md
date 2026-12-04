@@ -76,7 +76,7 @@ In a browser, open that URL with **`/api/health`** appended and check that the r
 ## 6. Connect from the GitHub Pages app
 
 1. Open the **[public Presentation Timer app](https://icetype.github.io/presentation-timer/)** on both devices, or use the same URL of your own GitHub Pages copy on both.
-2. On the timekeeper, open **Connect → Server** and enter the Worker's HTTPS URL. **Do not append `/api` or `/api/health`.** Select **Create session**.
+2. On the timekeeper, open **Connect → Server** and enter the Worker's HTTPS URL. **Do not append `/api` or `/api/health`.** Under **Create session**, select **Timekeeper**. To pair from the Presenter first, update the relay Worker and select **Presenter** on that device.
 3. On the presenter, enter the same URL under **Connect → Server**, then **Join** with the six-digit code shown on the timekeeper. Alternatively, open the timekeeper's **Copy link** on the presenter; the link supplies the relay URL and session information automatically.
 4. Try **Start → Pause → Resume** on the timekeeper and check that the presenter follows. Changes normally take up to about two seconds plus network delay to appear. After checking, press **Reset** to prepare for the first talk.
 

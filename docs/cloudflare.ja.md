@@ -76,7 +76,7 @@ npx wrangler deploy
 ## 6. GitHub Pagesの画面から接続する
 
 1. 両端末で **[Presentation Timerの公開版](https://icetype.github.io/presentation-timer/)** を開きます。自分のGitHub Pagesで公開している場合は、両端末でそのURLを開きます。
-2. Timekeeper側で **Connect → Server** を開き、発行されたWorkerのHTTPS URLを入力します。**`/api` や `/api/health` は付けません。** そのまま **Create session** を押します。
+2. Timekeeper側で **Connect → Server** を開き、発行されたWorkerのHTTPS URLを入力します。**`/api` や `/api/health` は付けません。** **Create session** の下の **Timekeeper** を選びます。演台を先に準備する場合は、Workerを更新し、演台側で **Presenter** を選んでください。
 3. Presenter側でも **Connect → Server** に同じURLを入力し、Timekeeperに表示された6桁コードで **Join** します。Timekeeperの **Copy link** をPresenter側で開く方法なら、接続先のURLとセッション情報も自動で引き継がれます。
 4. Timekeeperで **Start → Pause → Resume** を試し、Presenter側にも反映されることを確認します。反映には通常、最大約2秒と通信時間がかかります。確認後は **Reset** で最初の発表に備えます。
 

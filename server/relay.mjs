@@ -1,3 +1,4 @@
+import Transfer from '../dist/handover-state.js';
 /**
  * Portable, dependency-free session relay for Cloudflare Workers and Node 22+.
  *
@@ -5,13 +6,14 @@
  * Store contract (all async): get(code), insert(record),
  * compareAndSwap(code, revision, nextRecord, validAt), delete(code, hostHash),
  * markPresenterJoined(code, sessionId, validAt), touchPresence(code, sessionId, field, observedAt),
- * and optional deleteExpired(now)
+ * retireInvitations(destinationId, deadline), optional deleteExpired(now)
  * and health(). Records are private; viewer responses use explicit allowlists.
  * The host token itself is never retained by the store.
  */
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_SESSIONS = 1000;
+const PAIRED_INVITATION_GRACE_MS = 60000;
 const PRESENCE_WRITE_MS = 6000;
 const PRESENCE_TIMEOUT_MS = 15000;
 const MAX_BODY_BYTES = 8192;
@@ -134,7 +136,9 @@ function publicState(record) {
       talkEnd: state.preset.talkEnd,
       sessionEnd: state.preset.sessionEnd
     },
-    expiresAt: state.expiresAt
+    expiresAt: state.expiresAt,
+    ...Transfer.fields(state),
+    ...(state.invitation ? { invitation: true, destination: state.destination || null } : {})
   };
 }
 
@@ -191,10 +195,12 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         return respond({ ok: true });
       }
 
-      if (path === '/api/sessions') {
+      if (path === '/api/sessions' || path === '/api/invitations') {
         if (request.method !== 'POST') return respond({ error: 'method_not_allowed' }, 405);
         const body = await readJson(request);
         const preset = validatedPreset(body.preset);
+        const source = body.handoverFrom;
+        if (source && !Transfer.address(source)) throw new ClientError("invalid_source", "Invalid handover session.");
         const hostToken = randomHex(32);
         const hostHash = await hashToken(hostToken);
         if (store.deleteExpired) await store.deleteExpired(now());
@@ -210,7 +216,9 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
             elapsedAtAnchorMs: 0,
             anchorServerMs: createdAt,
             preset,
-            expiresAt: createdAt + SESSION_TTL_MS,
+            expiresAt: createdAt + (source && path === "/api/invitations" ? Transfer.inviteTtl : SESSION_TTL_MS),
+            ...(source ? { handoverFrom: Transfer.ref(source), awaitingHandover: path !== "/api/invitations" } : {}),
+            ...(path === '/api/invitations' ? { invitation: true, destination: null } : {}),
             presenterJoined: false
           };
           const record = { code, hostHash, revision: 0, lastRequestId: null, state, expiresAt: state.expiresAt };
@@ -219,7 +227,7 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         return respond({ error: 'session_unavailable', message: 'Could not allocate a session. Please try again.' }, 503);
       }
 
-      const match = /^\/api\/sessions\/([^/]+)(\/actions)?$/.exec(path);
+      const match = /^\/api\/sessions\/([^/]+)(\/actions|\/pair)?$/.exec(path);
       if (!match) return respond({ error: 'not_found' }, 404);
       const code = normalizedRoomCode(decodeURIComponent(match[1]));
       if (!VALID_ROOM_CODE.test(code)) return notFound();
@@ -229,15 +237,49 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
       }
       let record = await store.get(code);
       if (!liveRecord(record)) return notFound();
+      if (match[2] === '/pair') {
+        const { sessionId, destination } = await readJson(request);
+        if (!record.state.invitation || record.state.sessionId !== sessionId) return notFound();
+        if (!destination || typeof destination.code !== 'string' || !/^\d{6}$/.test(destination.code)
+            || destination.code === code || !/^[a-f0-9]{32}$/.test(destination.sessionId || '')) {
+          throw new ClientError('invalid_destination', 'Invalid timekeeper session.');
+        }
+        let target = await store.get(destination.code);
+        if (!liveRecord(target) || target.state.invitation || target.state.sessionId !== destination.sessionId) return notFound();
+        if (record.state.handoverFrom && (!Transfer.same(target.state.handoverFrom, record.state.handoverFrom)
+            || !target.state.awaitingHandover || JSON.stringify(target.state.preset) !== JSON.stringify(record.state.preset))) {
+          throw new ClientError('invalid_destination', 'Use the handover screen on the next timekeeper.', 409);
+        }
+        if (!record.state.destination) {
+          const state = { ...record.state, revision: record.revision + 1, destination: { code: destination.code, sessionId: destination.sessionId } };
+          await store.compareAndSwap(code, record.revision, { ...record, revision: state.revision, state }, now());
+          record = await store.get(code);
+          // A display can acknowledge, or the host can end, while the claim is being stored.
+          target = await store.get(destination.code);
+          if (!liveRecord(target) || target.state.sessionId !== destination.sessionId) {
+            await store.retireInvitations(destination.sessionId, now());
+            return notFound();
+          }
+        }
+        if (!liveRecord(record) || record.state.sessionId !== sessionId) return notFound();
+        if (record.state.destination?.sessionId !== destination.sessionId || record.state.destination?.code !== destination.code) {
+          return respond({ error: 'invitation_used', message: 'Another timekeeper has already paired with this presenter.' }, 409);
+        }
+        // The target may already have acknowledged a display before this claim.
+        if (target.state.presenterJoined) await store.retireInvitations(target.state.sessionId, now() + PAIRED_INVITATION_GRACE_MS);
+        return respond({ state: publicState(record) });
+      }
       if (request.method === 'GET') {
         const presenterSession = url.searchParams.get('presenter');
-        if (record.state.presenterJoined !== true && /^[a-f0-9]{32}$/.test(presenterSession || '')
+        if (url.searchParams.get('preview') !== '1' && !record.state.awaitingHandover && record.state.presenterJoined !== true && /^[a-f0-9]{32}$/.test(presenterSession || '')
             && presenterSession === record.state.sessionId) {
           // Piggyback the first confirmed join on the Presenter's normal poll.
           // A host read cannot acknowledge itself, and reused codes stay pinned
           // to the immutable session identity. No later poll needs a write.
-          if (await store.markPresenterJoined(code, presenterSession, now())) record.state.presenterJoined = true;
-          else {
+          if (await store.markPresenterJoined(code, presenterSession, now())) {
+            record.state.presenterJoined = true;
+            if (!record.state.invitation) await store.retireInvitations(presenterSession, now() + PAIRED_INVITATION_GRACE_MS);
+          } else {
             record = await store.get(code);
             if (!liveRecord(record)) return notFound();
           }
@@ -272,12 +314,14 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
       }
       if (request.method === 'DELETE') {
         await store.delete(code, record.hostHash);
+        if (!record.state.invitation) await store.retireInvitations(record.state.sessionId, now());
         return respond({ ok: true });
       }
 
       const body = await readJson(request);
+      if (record.state.invitation) throw new ClientError('read_only', 'A pairing invitation cannot control a timer.', 403);
       const { type, expectedRevision, requestId } = body;
-      if (!['start', 'pause', 'reset', 'set-preset'].includes(type)) {
+      if (!['start', 'pause', 'reset', 'set-preset', ...Transfer.actions].includes(type)) {
         throw new ClientError('invalid_action', 'This timer action is not supported.');
       }
       if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
@@ -292,9 +336,31 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         return respond({ error: 'revision_conflict', state: publicState(record) }, 409);
       }
 
+      if (type === 'prepare-handover' || type === 'commit-handover') {
+        const other = Transfer.address(body.target) && await store.get(body.target.code);
+        if (!liveRecord(other) || !Transfer.same(other.state, body.target) || !other.state.awaitingHandover
+            || !Transfer.same(other.state.handoverFrom, record.state)
+            || JSON.stringify(other.state.preset) !== JSON.stringify(record.state.preset)) {
+          throw new ClientError('handover_changed', 'The next timekeeper is no longer waiting for this timer.', 409);
+        }
+        if (type === 'commit-handover' && !(other.state.presenterSeenAt > now() - PRESENCE_TIMEOUT_MS
+            && other.state.hostSeenAt > now() - PRESENCE_TIMEOUT_MS)) {
+          throw new ClientError('handover_pending', 'Waiting for the presenter and the next timekeeper.', 409);
+        }
+      }
+      if (type === 'accept-handover') {
+        const from = record.state.handoverFrom;
+        const original = from && await store.get(from.code);
+        if (!liveRecord(original) || !Transfer.same(original.state, from) || !original.state.handoverCommitted
+            || !Transfer.same(original.state.handoverTo, record.state)) {
+          throw new ClientError('handover_pending', 'The current timekeeper still controls the timer.', 409);
+        }
+      }
       const actionAt = now();
       if (record.expiresAt <= actionAt) return notFound();
       const state = publicState(record);
+      try { Transfer.apply(state, type, body.target); }
+      catch (error) { throw new ClientError("handover_changed", error.message, 409); }
       if (type === 'start') {
         if (state.status === 'running') throw new ClientError('invalid_transition', 'The timer is already running.');
         state.status = 'running';
@@ -304,7 +370,7 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         state.elapsedAtAnchorMs += Math.max(0, actionAt - state.anchorServerMs);
         state.anchorServerMs = actionAt;
         state.status = 'paused';
-      } else {
+      } else if (type === 'reset' || type === 'set-preset') {
         // Reset and preset edits share one atomic revision. A display cannot
         // observe a reset with the previous preset between two requests.
         state.status = 'ready';
@@ -378,6 +444,13 @@ export class MemoryStore {
     if (!existing || existing.hostHash !== hostHash) return false;
     return this.records.delete(code);
   }
+  async retireInvitations(destinationId, deadline) {
+    for (const record of this.records.values()) {
+      if (record.state.destination?.sessionId === destinationId && record.expiresAt > deadline) {
+        record.expiresAt = record.state.expiresAt = deadline;
+      }
+    }
+  }
   async deleteExpired(now) {
     for (const [code, record] of this.records) if (record.expiresAt <= now) this.records.delete(code);
   }
@@ -437,6 +510,10 @@ export class D1Store {
   async delete(code, hostHash) {
     const result = await this.db.prepare('DELETE FROM timer_sessions WHERE code = ? AND host_hash = ?').bind(code, hostHash).run();
     return Number(result.meta?.changes || 0) > 0;
+  }
+  async retireInvitations(destinationId, deadline) {
+    await this.db.prepare("UPDATE timer_sessions SET expires_at = ?, state_json = json_set(state_json, '$.expiresAt', ?) WHERE json_extract(state_json, '$.destination.sessionId') = ? AND expires_at > ?")
+      .bind(deadline, deadline, destinationId, deadline).run();
   }
   async deleteExpired(now) {
     await this.db.prepare('DELETE FROM timer_sessions WHERE expires_at <= ?').bind(now).run();

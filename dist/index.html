@@ -13,6 +13,7 @@
   <script defer src="./browser-support.js"></script>
   <script defer src="./bell-sample.js"></script>
   <script defer src="./bell-audio.js"></script>
+  <script defer src="./handover-state.js"></script>
   <script defer src="./session-sync.js"></script>
   <script defer src="./peerjs.min.js"></script>
   <script defer src="./peer-sync.js"></script>
@@ -76,7 +77,8 @@
       </div>
     </section>
 
-    <div class="timer-controls">
+    <p id="bell-check-hint" class="bell-check-hint" role="status" hidden>On phones and tablets, turn off silent mode. Press <strong>Ring bell</strong> once and listen through the room speakers.</p>
+    <div id="timer-controls" class="timer-controls" role="group" aria-label="Timer controls">
       <button id="reset-button" class="button control reset-control" type="button" title="Reset (R)" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
       <button id="start-button" class="button control start-control" type="button"><svg class="icon" id="start-icon" aria-hidden="true"><use href="#i-play"/></svg><span id="start-label">Start</span></button>
       <button id="bell-button" class="button control bell-control" type="button" title="Ring once (B)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Ring bell</span></button>
@@ -87,10 +89,20 @@
     <button id="display-fullscreen-button" class="button quiet icon-button" type="button" aria-label="Full screen" title="Full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
     <button id="exit-speaker-button" class="button quiet" type="button"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span id="exit-speaker-label">Exit display</span></button>
   </div>
-  <button id="enable-bell-button" class="button audio-recovery" type="button" hidden>Enable bell sound</button>
+  <button id="resume-sound-button" class="button audio-recovery" type="button" hidden>Resume sound</button>
   <div id="sync-overlay-status" class="sync-overlay-status" role="status" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <div id="phase-announcement" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <dialog id="recovery-dialog" class="app-dialog recovery-dialog" closedby="none" aria-label="Timer recovery" aria-describedby="recovery-message">
+    <div class="recovery-clock"><span id="recovery-phase"></span><span id="recovery-time" role="timer" aria-live="off"></span></div>
+    <p id="recovery-message"></p>
+    <div class="recovery-actions">
+      <button id="recovery-reset" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Reset</button>
+      <button id="recovery-continue" class="button primary" autofocus type="button"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="recovery-action-label">Continue</span></button>
+    </div>
+    <div id="recovery-failure" hidden><p role="alert">Bell audio is unavailable. Check your audio settings and try again.</p><button id="recovery-silent" class="button quiet" type="button">Continue without sound</button></div>
+  </dialog>
 
   <dialog id="settings-dialog" class="app-dialog" aria-labelledby="settings-title">
     <button class="button quiet icon-button dialog-close" id="close-settings" type="button" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
@@ -116,18 +128,35 @@
     <button class="button quiet icon-button dialog-close" id="close-sync" type="button" aria-label="Close connection dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     <h2 id="sync-title">Connect displays</h2>
     <div id="sync-setup">
-      <section class="sync-option"><h3>Timekeeper</h3><button class="button primary" id="create-session-button" type="button">Create session</button></section>
-      <section class="sync-option"><h3>Presenter</h3><form id="join-session-form"><label class="sr-only" for="join-code-input">6-digit code</label><input id="join-code-input" placeholder="000000" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="sync-error"><button class="button secondary" id="join-session-button" type="submit">Join</button></form></section>
+      <section class="sync-option">
+        <h3>Create session</h3>
+        <p id="role-question" class="role-question">How will you use this device?</p>
+        <div class="sync-role-buttons" role="group" aria-labelledby="role-question">
+          <button class="button secondary" id="create-session-button" type="button"><span>Timekeeper</span><small>Control the timer</small></button>
+          <button class="button secondary" id="create-presenter-button" type="button"><span>Presenter</span><small>Display only</small></button>
+        </div>
+      </section>
+      <section class="sync-option"><h3>Join session</h3><form id="join-session-form"><label class="sr-only" for="join-code-input">6-digit code</label><input id="join-code-input" placeholder="000000" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="sync-error"><button class="button secondary" id="join-session-button" type="submit">Join</button></form></section>
       <details class="sync-advanced"><summary>Server</summary><label class="sr-only" for="sync-server-input">Server URL</label><input id="sync-server-input" type="url" placeholder="Automatic" autocomplete="off"></details>
     </div>
     <div id="sync-connected" hidden>
       <div class="session-code-card"><span id="connected-role-caption">TIMEKEEPER</span><strong id="connected-code">000 000</strong><span id="connected-state">Connected</span></div>
-      <div id="host-share-panel" class="share-link-row"><label class="sr-only" for="display-link-input">Display link</label><input id="display-link-input" readonly><button class="button secondary" id="copy-display-link" type="button">Copy link</button></div>
+      <div id="host-share-panel" class="share-link-row"><label class="sr-only" for="display-link-input">Invitation link</label><input id="display-link-input" readonly><button class="button secondary" id="copy-display-link" type="button">Copy link</button></div>
       <canvas id="display-link-qr" class="display-link-qr" width="180" height="180" role="img" aria-label="Scan to open the presenter display" hidden></canvas>
-      <div class="sync-connected-actions"><button class="button secondary" id="continue-local-button" type="button" hidden>Continue on this device</button><button class="button quiet" id="leave-session-button" type="button">Leave</button></div>
+      <div class="sync-connected-actions"><button class="button secondary" id="handover-open" type="button" hidden>Hand over</button><button class="button secondary" id="continue-local-button" type="button" hidden>Continue on this device</button><button class="button quiet" id="leave-session-button" type="button">Leave</button></div>
     </div>
+    <section id="handover-panel" hidden aria-labelledby="sync-title">
+      <p id="handover-instruction" role="status" aria-live="polite"></p>
+      <div id="handover-share" hidden><span>Handover code · valid for 10 minutes</span><strong id="handover-code"></strong>
+        <canvas id="handover-qr" class="display-link-qr" role="img" aria-label="Scan to take over as timekeeper" hidden></canvas>
+        <button id="handover-copy" class="button quiet" type="button">Copy handover link</button></div>
+      <p id="handover-preset" hidden></p>
+      <div class="handover-actions"><button class="button primary" id="handover-take" type="button" hidden>Take over</button>
+        <button class="button secondary" id="handover-back" type="button" hidden>Cancel handover</button>
+        <button class="button primary" id="handover-done" type="button" hidden>Done</button></div>
+    </section>
     <p id="sync-error" class="field-error" role="alert"></p>
-    <div class="settings-footer"><button class="button quiet help-link" type="button" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
+    <div class="settings-footer"><button class="button quiet help-link" type="button" id="sync-help" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
   </dialog>
   <dialog id="help-dialog" class="app-dialog help-dialog" aria-labelledby="help-title">
     <div class="help-dialog-header"><h2 id="help-title">Help</h2><button id="close-help" class="button quiet icon-button" type="button" aria-label="Close help" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>

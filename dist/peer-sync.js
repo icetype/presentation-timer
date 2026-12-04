@@ -8,6 +8,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root, Sync) {
   "use strict";
 
+  const Transfer = typeof require === "function" ? require("./handover-state.js") : root.PresentationTimerHandover;
   const PROTOCOL = "presentation-timer-v3";
   const PREFIX = `${PROTOCOL}-`;
   const TTL_MS = 24 * 60 * 60 * 1000;
@@ -19,7 +20,7 @@
     return Object.freeze({
       code: state.code, sessionId: state.sessionId, revision: state.revision, runId: state.runId, status: state.status,
       elapsedAtAnchorMs: state.elapsedAtAnchorMs, anchorServerMs: state.anchorServerMs,
-      preset: Object.freeze({ ...state.preset }), expiresAt: state.expiresAt,
+      preset: Object.freeze({ ...state.preset }), expiresAt: state.expiresAt, ...Sync.invitationFields(state), ...Transfer.fields(state),
     });
   }
 
@@ -36,7 +37,7 @@
   class SessionClient {
     constructor({ PeerClass, now = defaultNow, wallNow = () => Date.now(), cryptoImpl = root.crypto, onChange = () => {},
       pollIntervalMs = 2000, requestTimeoutMs = 3500, openTimeoutMs = 12000, reconnectDelayMs = 1000,
-      restoreRetryDelaysMs = [400, 800, 1600, 2500, 4000], endDelayMs = 120, sessionTtlMs = TTL_MS, diagnostics = true } = {}) {
+      restoreRetryDelaysMs = [400, 800, 1600, 2500, 4000], endDelayMs = 120, sessionTtlMs = TTL_MS, diagnostics = true, observer = false, preview = false } = {}) {
       this.baseUrl = "";
       this._Peer = PeerClass || root.Peer || root.peerjs?.Peer;
       if (!this._Peer) throw new SyncError("The display connection library is unavailable. Reload this page and try again.", "UNSUPPORTED");
@@ -56,6 +57,8 @@
       this._endDelayMs = endDelayMs;
       this._sessionTtlMs = sessionTtlMs;
       this._diagnostics = diagnostics;
+      this._observer = observer;
+      this._preview = preview;
       this._clock = new ClockEstimator(now);
       this._epoch = 0;
       this._timers = new Set();
@@ -70,6 +73,7 @@
     get sessionId() { return this._sessionId; }
     get role() { return this._role; }
     get pending() { return this._pending; }
+    confirmDisplay() { this._preview = false; this.refresh().catch(() => {}); }
 
     _randomHex(bytes = 16) {
       return Array.from(this._crypto.getRandomValues(new Uint8Array(bytes)), (value) => value.toString(16).padStart(2, "0")).join("");
@@ -104,6 +108,7 @@
       this._elapsedKey = "";
       this._lastElapsed = 0;
       this._ping = null;
+      this._pairAck = null;
       this._connectionAttempt = null;
       this._pollTimer = null;
       this._healthTimer = null;
@@ -112,6 +117,8 @@
       this._retries = 0;
       this._diagnosticConnections = new WeakSet();
       this._viewerHeartbeats = new WeakMap();
+      this._reportedViewerCount = null;
+      this._presenterArrived = false;
     }
 
     _later(callback, delay, keepAlive = false) {
@@ -222,9 +229,10 @@
         state: expired ? null : this._state, elapsedMs: expired ? 0 : this._elapsed(), running: !expired && this._state?.status === "running",
         role: this._role, connected: Boolean(hostUsable || connectionStatus === "connected"),
         pending: this._pending, connectionStatus, error: expired ? "This session has expired." : this._error?.message || null,
+        ...(this._state?.handoverFrom && !this._state.invitation ? { presenterJoined: this._presenterArrived } : {}),
         transport: "peer", signalingConnected: this._signalingConnected,
         viewerCount: this._role === "host" ? [...this._channels].filter((channel) => channel.open
-          && this._now() - (this._viewerHeartbeats.get(channel) ?? -Infinity) <= this._staleAfterMs).length : null,
+          && this._now() - (this._viewerHeartbeats.get(channel) ?? -Infinity) <= this._staleAfterMs).length : this._reportedViewerCount,
       };
     }
 
@@ -395,13 +403,27 @@
       });
       connection.on("data", (message) => {
         if (!current() || !this._hostReady || !this._state || !connection.open) return;
-        // Remote screens never get a mutation protocol or the host capability.
-        // Ignore every incoming message other than a bounded clock/state ping.
+        // A waiting Presenter accepts one public display address. No controller key
+        // or timer command crosses this channel.
+        if (this._state.invitation && message?.protocol === PROTOCOL && message.type === "pair"
+          && (!this._state.handoverFrom || Transfer.same(message.handoverFrom, this._state.handoverFrom))
+          && message.sessionId === this._sessionId && Sync.validDestination(message.destination, this._code)
+          && !this._expireHostIfNeeded()) {
+          if (!this._state.destination) {
+            this._state = frozenState({ ...this._state, revision: this._state.revision + 1, destination: message.destination });
+          }
+          this._sendState(connection);
+          this._emit();
+          return;
+        }
         if (!message || message.protocol !== PROTOCOL || message.type !== "ping"
           || typeof message.requestId !== "string" || message.requestId.length > 128) return;
         const received = this._hostNow();
-        this._viewerHeartbeats.set(connection, this._now());
-        this._sendState(connection, message.requestId, received);
+        if (!message.observer) {
+          this._viewerHeartbeats.set(connection, this._now());
+          if (!message.preview && this._state.handoverFrom && !this._state.awaitingHandover) this._presenterArrived = true;
+        }
+        this._sendState(connection, message.requestId, received, message.observer === true);
         this._emit();
       });
       const remove = () => {
@@ -413,10 +435,10 @@
       connection.on("error", () => { remove(); try { connection.close(); } catch (_) {} });
     }
 
-    _sendState(connection, requestId = null, received = this._hostNow()) {
+    _sendState(connection, requestId = null, received = this._hostNow(), observer = false) {
       if (this._expireHostIfNeeded() || !connection.open || !this._state) return;
       try {
-        connection.send({ protocol: PROTOCOL, type: "state", requestId, state: this._state,
+        connection.send({ protocol: PROTOCOL, type: "state", requestId, state: this._state, ...(observer ? { viewerCount: this.getView().viewerCount, presenterJoined: this._presenterArrived } : {}),
           serverReceivedAt: received, serverSentAt: this._hostNow() });
       } catch (_) { try { connection.close(); } catch (_) {} }
     }
@@ -594,6 +616,11 @@
           serverReceivedAt: message.serverReceivedAt, serverSentAt: message.serverSentAt });
       }
       if (!this._state || message.state.revision > this._state.revision) this._state = frozenState(message.state);
+      if (this._observer && Number.isInteger(message.viewerCount)) {
+        this._reportedViewerCount = message.viewerCount;
+        this._presenterArrived = message.presenterJoined === true;
+      }
+      if (this._pairAck && this._state.invitation && this._state.destination) this._pairAck.resolve(this._state.destination);
       if (!this._clock.best) return; // Initial joining waits for a measured clock exchange.
       if (this._viewerExpired()) { this._receiveEnded(); return; }
       this._lastSuccessAt = this._now();
@@ -640,7 +667,7 @@
         if (this._ping === ping) this._ping = null;
         if (epoch === this._epoch) this._schedulePoll();
       });
-      try { this._connection.send({ protocol: PROTOCOL, type: "ping", requestId: ping.id }); }
+      try { this._connection.send({ protocol: PROTOCOL, type: "ping", requestId: ping.id, ...(this._observer ? { observer: true } : {}), ...(this._preview ? { preview: true } : {}) }); }
       catch (_) { operation.reject(new SyncError("The display connection was interrupted.", "CONNECTION_LOST")); }
       return ping.promise;
     }
@@ -691,6 +718,7 @@
       for (const cancel of [...this._cancelers]) cancel(error);
       this._cancelers.clear();
       this._ping = null;
+      this._pairAck = null;
       this._connectionAttempt = null;
       for (const timer of this._timers) clearTimeout(timer);
       this._timers.clear();
@@ -699,7 +727,7 @@
       this._emit();
     }
 
-    async create(preset) {
+    async create(preset, { invitation = false, handoverFrom } = {}) {
       if (!this._presetValid(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._begin("host", "", this._randomHex(24), this._randomHex(16));
       try {
@@ -714,7 +742,8 @@
         if (!opened) throw new SyncError("Could not reserve a room code. Please try creating the session again.", "CODE_IN_USE");
         const now = this._hostNow();
         this._state = frozenState({ code: this._code, sessionId: this._sessionId, revision: 0, runId: this._randomHex(), status: "ready",
-          elapsedAtAnchorMs: 0, anchorServerMs: now, preset, expiresAt: now + this._sessionTtlMs });
+          ...(invitation ? { invitation: true } : {}), ...(handoverFrom ? { handoverFrom, awaitingHandover: !invitation } : {}),
+          elapsedAtAnchorMs: 0, anchorServerMs: now, preset, expiresAt: now + (invitation && handoverFrom ? Math.min(Transfer.inviteTtl, this._sessionTtlMs) : this._sessionTtlMs) });
         this._hostReady = true;
         this._status = "connected";
         this._error = null;
@@ -726,6 +755,22 @@
         if (epoch === this._epoch) { this._pending = false; this._emit(); }
       }
       return this.getView();
+    }
+
+    async pair(target) {
+      if (!this._state?.invitation || !this._connection?.open || !Sync.validDestination(target, this._code)) throw new SyncError("Invalid pairing invitation.", "INVALID_INVITATION");
+      const ack = this._operation(this._requestTimeoutMs, new SyncError("Pairing was not confirmed. Check the presenter display.", "TIMEOUT"));
+      this._pairAck = ack;
+      try {
+        try {
+          this._connection.send({ protocol: PROTOCOL, type: "pair", sessionId: this._sessionId, ...(this._state.handoverFrom ? { handoverFrom: this._state.handoverFrom } : {}),
+            destination: { code: target.code, sessionId: target.sessionId } });
+        } catch (error) { ack.reject(peerError(error)); }
+        const result = await ack.promise;
+        if (result.code !== target.code || result.sessionId !== target.sessionId) {
+          throw new SyncError("Another timekeeper has already paired with this presenter.", "INVITATION_USED", 409);
+        }
+      } finally { if (this._pairAck === ack) this._pairAck = null; }
     }
 
     async join(code, { sessionId } = {}) {
@@ -801,7 +846,8 @@
       if (this._expireHostIfNeeded()) throw new SyncError("This session has expired. Create a new session.", "EXPIRED", 404);
       if (this._role !== "host" || !this._hostToken || !this._hostReady || !this._state) throw new SyncError("Only the timekeeper can control this session.", "READ_ONLY");
       if (this._pending) throw new SyncError("Wait for the current operation to finish.", "BUSY");
-      if (!["start", "pause", "reset", "set-preset"].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
+      if (this._state.invitation) throw new SyncError("A pairing invitation cannot control a timer.", "READ_ONLY");
+      if (!["start", "pause", "reset", "set-preset", ...Transfer.actions].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
       if (type === "start" && this._state.status === "running") throw new SyncError("The timer is already running.", "INVALID_ACTION");
       if (type === "pause" && this._state.status !== "running") throw new SyncError("Only a running timer can be paused.", "INVALID_ACTION");
       if (type === "set-preset" && !this._presetValid(extra.preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
@@ -809,6 +855,7 @@
       this._emit();
       try {
         const next = { ...this._state, revision: this._state.revision + 1 };
+        Transfer.apply(next, type, extra.target);
         const now = this._hostNow();
         if (type === "start") { next.status = "running"; next.anchorServerMs = now; }
         if (type === "pause") { next.elapsedAtAnchorMs = this._elapsed(); next.anchorServerMs = now; next.status = "paused"; }

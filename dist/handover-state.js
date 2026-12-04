@@ -1,0 +1,56 @@
+/* Wire fields and transitions shared by the two-device transports. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.PresentationTimerHandover = api;
+})(globalThis, function () {
+  "use strict";
+  function address(value) {
+    return value && typeof value.code === "string" && /^\d{6}$/.test(value.code)
+      && typeof value.sessionId === "string" && /^[a-f0-9]{32}$/.test(value.sessionId);
+  }
+  function same(a, b) {
+    return Boolean(a && b && a.code === b.code && a.sessionId === b.sessionId);
+  }
+  function ref(value) { return Object.freeze({ code: value.code, sessionId: value.sessionId }); }
+  function fields(state) {
+    const result = {};
+    if (address(state.handoverFrom)) result.handoverFrom = ref(state.handoverFrom);
+    if (address(state.handoverTo)) result.handoverTo = ref(state.handoverTo);
+    if (state.awaitingHandover === true) result.awaitingHandover = true;
+    if (state.handoverCommitted === true) result.handoverCommitted = true;
+    return result;
+  }
+  function validate(state) {
+    return (!state.handoverFrom || (address(state.handoverFrom) && state.handoverFrom.code !== state.code))
+      && (!state.handoverTo || (address(state.handoverTo) && state.handoverTo.code !== state.code && state.status === "ready" && !state.invitation && !state.awaitingHandover))
+      && (!state.handoverCommitted || Boolean(state.handoverTo))
+      && (!state.awaitingHandover || (Boolean(state.handoverFrom) && !state.invitation && state.status === "ready"));
+  }
+  const actions = ["prepare-handover", "commit-handover", "cancel-handover", "accept-handover"];
+  // Apply to a private copy before publishing its revision. A committed source
+  // is read-only even if a delayed controller retries an old timer action.
+  function apply(state, type, target) {
+    if (state.handoverCommitted) throw Error("The next timekeeper now controls the timer.");
+    if (type === "accept-handover" && state.awaitingHandover) {
+      delete state.awaitingHandover;
+      return;
+    }
+    if (state.awaitingHandover) throw Error("Waiting for the current timekeeper to finish the handover.");
+    if (type === "prepare-handover" && state.status === "ready" && !state.handoverTo && address(target) && target.code !== state.code) {
+      state.handoverTo = ref(target);
+      return;
+    }
+    if (type === "commit-handover" && same(state.handoverTo, target)) {
+      state.handoverCommitted = true;
+      return;
+    }
+    if (type === "cancel-handover" && same(state.handoverTo, target)) {
+      delete state.handoverTo;
+      return;
+    }
+    if (actions.includes(type)) throw Error("Handover changed. Check the current connection and try again.");
+    if (state.handoverTo) throw Error("Cancel handover before starting or editing this timer.");
+  }
+  return Object.freeze({ address, same, ref, fields, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
+});

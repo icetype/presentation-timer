@@ -33,6 +33,11 @@ let relaySource = await readFile(path("server/relay.mjs"), "utf8");
 // The relay deliberately has no module imports, so this small build needs no bundler.
 relaySource = relaySource.replace(/^\s*export\s+(?=(?:async\s+)?function\b|class\b|const\b|let\b|var\b)/gm, "");
 relaySource = relaySource.replace(/^\s*export\s*\{[^}]*\};?\s*$/gm, "");
+const transferSource = assets["/handover-state.js"];
+relaySource = relaySource.replace("import Transfer from '../dist/handover-state.js';",
+  () => `const Transfer = (() => { const module = { exports: {} };
+${transferSource}
+return module.exports; })();`);
 if (/^\s*(?:import|export)\b/m.test(relaySource)) {
   throw new Error("server/relay.mjs must have no imports or default export. Use named, import-free exports.");
 }

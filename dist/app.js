@@ -45,8 +45,12 @@
   let localTimerStarted = false;
   let localRunSignature = "";
   let audioNeedsGesture = false;
+  let recoveryPending = false;
+  let recoveryBusy = false;
+  let restoringHost = false;
   let localRunSuspended = false;
   let presenterSeen = false;
+  let bellTestSessionId = null;
   let lastQrLink = "";
   let lastPhase = null;
   let lastEditingBlocked = null;
@@ -66,6 +70,20 @@
   const TERMINAL_SYNC_STATUSES = new Set(["expired", "unauthorized", "unavailable", "replaced"]);
   let syncClient = null;
   let syncIntent = null;
+  let pendingInvitation = null;
+  const Transfer = window.PresentationTimerHandover;
+  let offerClient = null;
+  let handoverProbe = null;
+  let handoverProbeId = "";
+  let handoverProbeRetryAt = 0;
+  let handoverBusy = false;
+  let handoverStarting = false;
+  let handoverResult = "";
+  let handoverClaimSeen = false;
+  let handoverOfferId = null;
+  let lastHandoverQr = "";
+  let handoverRetryAfter = 0;
+  let joinMayPair = false;
   let syncOperation = false;
   let syncCueRun = null;
   let syncCueCount = 0;
@@ -85,7 +103,7 @@
   let lastTimelineAvailable = null;
 
   const sharedView = () => syncClient?.code ? syncClient.getView() : null;
-  const isViewer = () => Boolean(syncClient && syncIntent === "viewer");
+  const isViewer = () => Boolean(syncClient && (syncIntent === "viewer" || syncIntent === "inviter"));
   const isRunning = () => {
     const view = sharedView();
     return view ? view.running && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus) : timer.running;
@@ -99,7 +117,7 @@
       // A reload restores the current phase without replaying elapsed bells.
       timer.restore({ ...saved, elapsedMs });
       localTimerStarted = true;
-      audioNeedsGesture = timer.running;
+      recoveryPending = true;
     } catch (_) { /* A missing or invalid snapshot leaves the timer ready. */ }
   }
 
@@ -125,7 +143,7 @@
   }
 
   function showAudioRecovery() {
-    $("enable-bell-button").hidden = !audioNeedsGesture || isViewer() || !isRunning()
+    $("resume-sound-button").hidden = recoveryPending || !audioNeedsGesture || isViewer() || !isRunning()
       || !preferences.autoBells || preferences.volume === 0;
   }
 
@@ -153,13 +171,17 @@
   }
 
   function controlBlocked(view = sharedView()) {
-    return isViewer() || syncOperation || Boolean(view && (view.pending || !view.connected || !view.state));
+    return isViewer() || syncOperation || handoverStarting || Boolean(offerClient || view?.state?.awaitingHandover || view?.state?.handoverTo || handoverOfferId) || Boolean(pendingInvitation) || Boolean(view && (view.pending || !view.connected || !view.state));
   }
 
   function prettyCode(code) { return /^\d{6}$/.test(code || "") ? `${code.slice(0, 3)} ${code.slice(3)}` : code || ""; }
 
   function sessionStatus(view) {
     if (view?.pending) return "Connecting…";
+    if (view?.connectionStatus === "connected" && view.state?.invitation) {
+      if (view.state.destination) return "Connecting to timekeeper…";
+      return syncIntent === "inviter" ? "Waiting for timekeeper" : "Pairing…";
+    }
     if (view?.connectionStatus === "connected" && view.role === "viewer" && view.timekeeperOnline === false) return "Timekeeper offline";
     if (view?.connectionStatus === "connected" && view.role === "host" && view.presenterOnline === false && view.presenterJoined) return "Presenter offline";
     if (view?.connectionStatus === "connected" && view.role === "host" && view.presenterOnline === true) return "Presenter connected";
@@ -179,22 +201,26 @@
     return "Reconnecting…";
   }
 
-  function displayLink(view = sharedView()) {
+  function displayLink(view = sharedView(), client = syncClient) {
     if (!window.PresentationTimerSync.isValidSessionId(view?.state?.sessionId)) return "";
     const url = new URL(window.location.href);
     url.search = "";
     url.hash = "";
-    url.searchParams.set("room", syncClient.code);
+    url.searchParams.set("room", client.code);
     url.searchParams.set("session", view.state.sessionId);
     url.searchParams.set("transport", syncTransport);
-    if (syncClient.baseUrl) url.searchParams.set("server", syncClient.baseUrl);
+    if (view.state.invitation) url.searchParams.set("pair", "1");
+    if (client.baseUrl) url.searchParams.set("server", client.baseUrl);
     return url.href;
   }
 
   function renderDisplayQr(link) {
     if (link === lastQrLink) return;
     lastQrLink = link;
-    const canvas = $("display-link-qr");
+    drawQr($("display-link-qr"), link);
+  }
+
+  function drawQr(canvas, link) {
     canvas.hidden = true;
     if (!link || typeof window.qrcode !== "function") return;
     try {
@@ -219,22 +245,24 @@
   }
 
   function renderSync(view = sharedView()) {
+    const handoverMode = renderHandover(view);
     if (view?.viewerCount > 0 || view?.presenterJoined === true) presenterSeen = true;
-    const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation,
-      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, view?.viewerCount, view?.presenterJoined, view?.presenterOnline, view?.timekeeperOnline, isViewer()]);
+    const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation, Boolean(pendingInvitation), handoverMode, view?.state?.status,
+      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, view?.state?.invitation, view?.state?.destination?.code, view?.viewerCount, view?.presenterJoined, view?.presenterOnline, view?.timekeeperOnline, isViewer()]);
     if (signature === lastSyncRender) return;
     lastSyncRender = signature;
     const active = Boolean(view);
     const terminal = TERMINAL_SYNC_STATUSES.has(view?.connectionStatus);
-    $("sync-setup").hidden = active;
-    $("sync-connected").hidden = !active;
+    $("sync-setup").hidden = active || Boolean(handoverMode);
+    $("sync-connected").hidden = !active || Boolean(handoverMode);
+    $("handover-open").hidden = !active || syncIntent !== "host" || terminal || Boolean(pendingInvitation) || !view?.connected;
     $("sync-overlay-status").hidden = !active || !view.state || terminal
       || (view.connectionStatus === "connected" && view.timekeeperOnline !== false);
-    $("continue-local-button").hidden = !active || isViewer() || !view.state || !terminal && view.connected;
+    $("continue-local-button").hidden = !active || Boolean(pendingInvitation) || isViewer() || !view.state || !terminal && view.connected;
     $("continue-local-button").disabled = syncOperation || Boolean(view?.pending);
     const presence = $("presenter-status");
     const presenterOnline = view?.viewerCount > 0 || view?.presenterOnline === true;
-    const presenceKnown = view?.role === "host" && view.connectionStatus === "connected"
+    const presenceKnown = syncIntent === "host" && view?.role === "host" && view.connectionStatus === "connected"
       && (Number.isInteger(view.viewerCount) || typeof view.presenterOnline === "boolean");
     presence.hidden = !presenceKnown;
     presence.dataset.online = String(presenterOnline);
@@ -246,16 +274,18 @@
     $("sync-button").classList.toggle("reconnecting", Boolean(active && view.connectionStatus !== "connected"));
     $("sync-button").setAttribute("aria-label", active ? `Connection ${prettyCode(syncClient.code)}${presenceKnown ? `, ${presence.textContent}` : ""}` : "Connect displays");
     $("create-session-button").disabled = syncOperation;
+    $("create-presenter-button").disabled = syncOperation;
     $("join-session-button").disabled = syncOperation;
-    text($("create-session-button"), syncOperation && syncIntent === "host" ? "Connecting…" : "Create session");
     if (!active) { renderDisplayQr(""); return; }
     const status = sessionStatus(view);
     text($("connected-code"), prettyCode(syncClient.code));
     text($("connected-role-caption"), isViewer() ? "PRESENTER" : "TIMEKEEPER");
     text($("connected-state"), status);
     text($("sync-overlay-status"), view.timekeeperOnline === false ? "Timekeeper offline · last known timing" : status);
-    $("host-share-panel").hidden = isViewer() || !view.state || terminal;
-    text($("leave-session-button"), isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
+    const inviting = syncIntent === "inviter";
+    $("host-share-panel").hidden = (isViewer() && !inviting) || !view.state || terminal || Boolean(view.state.destination);
+    $("display-link-qr").setAttribute("aria-label", inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
+    text($("leave-session-button"), inviting ? "Cancel invitation" : pendingInvitation ? "Cancel pairing" : isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
     $("leave-session-button").disabled = syncOperation || (!isViewer() && view.pending);
     const link = $("host-share-panel").hidden ? "" : displayLink(view);
     $("display-link-input").value = link;
@@ -265,7 +295,11 @@
   function rememberSession() {
     if (!syncClient?.code) return;
     const credentials = syncClient.exportCredentials();
-    if (syncIntent === "host" && !credentials.hostToken) return;
+    if ((syncIntent === "host" || syncIntent === "inviter") && !credentials.hostToken) return;
+    if (syncIntent === "host" && pendingInvitation) credentials.pendingInvitation = pendingInvitation;
+    if (offerClient?.getView().state && syncIntent === "host") credentials.handoverOffer = offerClient.exportCredentials();
+    if (handoverOfferId && syncIntent === "host") credentials.handoverOfferId = handoverOfferId;
+    if (TERMINAL_SYNC_STATUSES.has(sharedView()?.connectionStatus)) delete credentials.checkpoint;
     const snapshot = JSON.stringify({ ...credentials, role: syncIntent, transport: syncTransport });
     if (snapshot === lastSessionSnapshot) return;
     try { sessionStorage.setItem(ACTIVE_SESSION_KEY, snapshot); lastSessionSnapshot = snapshot; }
@@ -279,13 +313,13 @@
   }
 
   function syncConnectionReady(view) {
-    return Boolean(view?.state && view.connected && !view.pending && view.connectionStatus === "connected"
+    return Boolean(view?.state && !view.state.invitation && view.connected && !view.pending && view.connectionStatus === "connected"
       && view.timekeeperOnline !== false
       && (syncIntent !== "host" || (syncTransport === "peer" ? view.viewerCount > 0 : (view.presenterOnline ?? view.presenterJoined) === true)));
   }
 
   function updateSyncDialogClose(view) {
-    if (!syncDialogAutoClose) return;
+    if (!syncDialogAutoClose || handoverModeFor(view)) return;
     if (TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)) {
       cancelSyncDialogClose(true);
       return;
@@ -319,6 +353,50 @@
   }
 
   function onSessionChange(view) {
+    if (view.state?.invitation && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+      if (syncIntent === "inviter") {
+        if (!view.pending && localRunSuspended) {
+          clearLocalRun();
+          stopBells();
+          localRunSuspended = false;
+        }
+        rememberSession();
+        if (view.state.destination && !syncOperation) {
+          followTimekeeper(view.state.destination);
+          return;
+        }
+      }
+      if (syncIntent === "viewer" && !syncOperation && view.connected && !view.pending) {
+        if (view.state.handoverFrom) openSyncDialog();
+        else finishDelayedPairing();
+        return;
+      }
+      updateWakeLock();
+      paint(currentState());
+      return;
+    }
+    // Keep the standalone clock intact while the provisional host competes for
+    // the invitation, including across a reload or a lost claim response.
+    if (pendingInvitation && syncIntent === "host" && view.state) {
+      if (!syncOperation && syncConnectionReady(view)) pendingInvitation = null;
+      else {
+        rememberSession();
+        paint(currentState());
+        return;
+      }
+    }
+    if (syncIntent === "host" && view.state?.awaitingHandover && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+      // The outgoing timer still owns the lectern. Keep this device's local
+      // run intact and pin its provisional host key before a tab reload.
+      rememberSession();
+      clearDisplayAddress();
+      paint(currentState());
+      return;
+    }
+    if (restoringHost && view.state && view.connected && !view.pending) {
+      restoringHost = false;
+      recoveryPending = view.state.status !== "ready";
+    }
     if (view.state && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
       if (localRunSuspended && !view.pending) {
         clearLocalRun();
@@ -349,11 +427,7 @@
         if (link && link !== window.location.href) window.history.replaceState(null, "", link);
       } else if (syncIntent === "host" && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
         // A host created from an outdated display link must reload as a host.
-        const url = new URL(window.location.href);
-        if (url.searchParams.has("room") || url.searchParams.has("session")) {
-          for (const key of ["room", "session", "server", "transport"]) url.searchParams.delete(key);
-          window.history.replaceState(null, "", url);
-        }
+        clearDisplayAddress();
       }
       // A first join can fail briefly and recover through polling. Enter the
       // display when valid state actually arrives, including after that retry.
@@ -364,10 +438,341 @@
         setSpeakerView(true);
       }
     }
-    if (TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) stopBells();
+    if (TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+      stopBells();
+      if (syncTransport === "relay" && syncIntent === "host") rememberSession();
+    }
     updateWakeLock();
     paint(currentState());
   }
+
+  function clearDisplayAddress() {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("room") && !url.searchParams.has("session")) return;
+    for (const key of ["room", "session", "server", "transport", "pair"]) url.searchParams.delete(key);
+    window.history.replaceState(null, "", url);
+  }
+
+  function dropProbe() {
+    handoverProbe?.leave();
+    handoverProbe = null;
+    handoverProbeId = "";
+  }
+
+  function clearHandover() {
+    dropProbe();
+    offerClient?.leave();
+    offerClient = null;
+    handoverOfferId = null;
+    handoverClaimSeen = false;
+    handoverResult = "";
+    handoverRetryAfter = 0;
+  }
+
+  function newSideClient(observer = false, preview = false) {
+    return new syncClient.constructor({ baseUrl: syncClient.baseUrl, trackPresence: true, observer, preview });
+  }
+
+  function restoreHandoverOffer(saved) {
+    if (offerClient || !syncClient || sharedView()?.state?.handoverCommitted) return;
+    const invitation = offerClient = newSideClient();
+    invitation.restore(saved).catch(() => {});
+  }
+
+  function handoverModeFor(view) {
+    if (handoverResult) return handoverResult;
+    if (handoverStarting) return "creating";
+    const state = view?.state;
+    if (state?.invitation && state.handoverFrom && syncIntent === "viewer") return "take";
+    if (syncIntent !== "host") return "";
+    if (state?.awaitingHandover || handoverOfferId && state?.handoverFrom) return "receiving";
+    if (state?.handoverCommitted) return "finishing";
+    if (state?.handoverTo || offerClient?.getView().state?.destination) return "checking";
+    if (offerClient) return "offering";
+    return "";
+  }
+
+  function renderHandover(view) {
+    const mode = handoverModeFor(view);
+    const panel = $("handover-panel");
+    if (!mode && panel.hidden) return "";
+    const changed = panel.dataset.mode !== mode;
+    panel.dataset.mode = mode;
+    $("sync-help").dataset.help = mode ? "handover" : "two-screens";
+    panel.hidden = !mode;
+    $("close-sync").hidden = Boolean(mode);
+    const copy = {
+      creating: ["Hand over timer", "Creating a code for the next timekeeper…"],
+      offering: ["Hand over timer", "Ask the next timekeeper to scan this QR or enter the code under Connect → Join. Keep this tab open."],
+      checking: ["Connecting the presenter", "The next timekeeper has accepted. Keep this tab open until the presenter connects. You can still cancel."],
+      finishing: ["Finishing handover", "The presenter reached the new device. Keep this tab open while the new timekeeper takes control."],
+      take: ["Take over as timekeeper?", "These times will be used for the next talk. Select Take over to enable the bell on this device."],
+      receiving: ["Waiting for the presenter", "Keep this tab open. You can start the next talk once the presenter connects."],
+      sent: ["Handover complete", "The next timekeeper has control. You can close this tab."],
+      received: ["You are the timekeeper", "Presenter connected. On mobile, turn off silent mode. Select Show timer, then press Ring bell once to check the room speakers."],
+    };
+    text($("sync-title"), copy[mode]?.[0] || "Connect displays");
+    if (!mode) return "";
+    text($("handover-instruction"), copy[mode][1]);
+    const offer = offerClient?.getView();
+    const url = mode === "offering" && offer?.state ? displayLink(offer, offerClient) : "";
+    $("handover-share").hidden = !url;
+    if (url) text($("handover-code"), prettyCode(offerClient.code));
+    if (url !== lastHandoverQr) { lastHandoverQr = url; drawQr($("handover-qr"), url); }
+    const preset = view?.state?.preset;
+    $("handover-preset").hidden = !preset || !["offering", "take", "receiving", "received"].includes(mode);
+    if (!$("handover-preset").hidden) text($("handover-preset"), `Reminder ${formatTime(preset.warning)} · Talk ${formatTime(preset.talkEnd)} · Q&A ${formatTime(preset.sessionEnd - preset.talkEnd)}`);
+    $("handover-take").hidden = mode !== "take";
+    $("handover-take").disabled = syncOperation || !view?.connected || Boolean(view.state?.destination);
+    if (mode === "take" && view?.state?.destination) text($("handover-instruction"), "Another timekeeper has already accepted this handover.");
+    $("handover-back").hidden = !["offering", "checking", "take", "receiving"].includes(mode);
+    $("handover-back").disabled = handoverBusy || syncOperation;
+    text($("handover-back"), mode === "take" ? "Back" : mode === "receiving" ? "Check connection" : "Cancel handover");
+    $("handover-done").hidden = !["sent", "received"].includes(mode);
+    text($("handover-done"), mode === "received" ? "Show timer" : "Done");
+    if (changed && $("sync-dialog").open) {
+      const action = mode === "take" ? $("handover-take") : $("handover-done");
+      if (!action.hidden && !action.disabled) action.focus();
+    }
+    return mode;
+  }
+
+  async function beginHandover() {
+    const view = sharedView();
+    if (syncIntent !== "host" || !view?.connected || controlBlocked()) return;
+    if (view.state.status !== "ready") {
+      text($("sync-error"), "After the talk, press Reset on the timer. Then open Hand over again.");
+      return;
+    }
+    const original = syncClient;
+    text($("sync-error"), "");
+    cancelSyncDialogClose(true);
+    handoverStarting = true;
+    const invitation = offerClient = newSideClient();
+    paint(currentState());
+    try {
+      await invitation.create(view.state.preset, { invitation: true, handoverFrom: Transfer.ref(view.state) });
+      if (offerClient !== invitation || syncClient !== original) return;
+      if (!Transfer.same(invitation.getView().state?.handoverFrom, view.state)) throw Error("Update the relay to use Hand over.");
+      rememberSession();
+    } catch (error) {
+      if (offerClient === invitation) {
+        offerClient = null;
+        if (invitation.getView().state) await invitation.end().catch(() => {});
+        invitation.leave();
+        text($("sync-error"), error.message);
+      }
+    } finally { handoverStarting = false; paint(currentState()); }
+  }
+
+  async function takeHandover() {
+    if (syncOperation || handoverModeFor(sharedView()) !== "take") return;
+    const audio = enableBellSound();
+    syncOperation = true;
+    paint(currentState());
+    try {
+      await becomeTimekeeper(syncClient, true);
+      if (!await audio) audioNeedsGesture = true;
+    } catch (error) { text($("sync-error"), error.message); }
+    finally {
+      syncOperation = false;
+      paint(currentState());
+      openSyncDialog();
+    }
+  }
+
+  function attachProbe(target, observer) {
+    if (handoverProbeId === target.sessionId && handoverProbe) {
+      const status = handoverProbe.getView().connectionStatus;
+      if (status !== "unavailable" || Date.now() < handoverProbeRetryAt) return handoverProbe;
+    }
+    // A P2P room can briefly disappear while its owner reloads. Retry only
+    // the pinned identity, without changing the lectern's live connection.
+    handoverProbeRetryAt = Date.now() + 5000;
+    dropProbe();
+    const probe = handoverProbe = newSideClient(observer, !observer);
+    handoverProbeId = target.sessionId;
+    probe.join(target.code, { sessionId: target.sessionId }).catch(() => {});
+    return probe;
+  }
+
+  function presenterReady(view) {
+    return view.connected && !view.pending && (view.viewerCount > 0 || view.presenterOnline === true);
+  }
+
+  async function withdrawHandover() {
+    const state = sharedView()?.state;
+    if (state?.handoverCommitted || handoverBusy) return;
+    handoverBusy = true;
+    try {
+      if (state?.handoverTo) await syncClient.command("cancel-handover", { target: state.handoverTo });
+      const invitation = offerClient;
+      offerClient = null;
+      if (invitation) {
+        try { await invitation.end(); } catch (_) { /* A withdrawn offer cannot move the original timer. */ }
+        invitation.leave();
+      }
+      dropProbe();
+      rememberSession();
+      text($("sync-error"), "");
+    } catch (error) { text($("sync-error"), error.message); }
+    finally { handoverBusy = false; paint(currentState()); }
+  }
+
+  function promotePresenter(probe) {
+    const previous = syncClient;
+    previous.onChange = () => {};
+    handoverProbe = null;
+    handoverProbeId = "";
+    syncClient = probe;
+    probe.onChange = onSessionChange;
+    onSessionChange(probe.getView());
+    probe.confirmDisplay();
+    previous.leave();
+  }
+
+  async function advanceHandover() {
+    if (handoverBusy || handoverStarting || syncOperation || Date.now() < handoverRetryAfter || !syncClient) return;
+    const main = syncClient;
+    const view = sharedView();
+    const state = view?.state;
+    if (!offerClient && !handoverOfferId && !handoverProbe && !state?.handoverTo && !state?.awaitingHandover) return;
+    // A foreground presenter can lose the old peer just after the successor
+    // accepts. Its already verified second connection remains usable.
+    if (syncIntent === "viewer" && handoverProbe) {
+      const next = handoverProbe.getView();
+      if (next.connected && !next.pending && !next.state?.awaitingHandover && next.state?.handoverFrom?.sessionId === main.sessionId
+          && (!view?.connected || Transfer.same(state?.handoverTo, next.state))) {
+        promotePresenter(handoverProbe);
+        return;
+      }
+    }
+    if (!state || !view.connected || view.pending || handoverResult) return;
+    handoverBusy = true;
+    try {
+      if (syncIntent === "viewer" && !state.invitation && state.handoverTo) {
+        attachProbe(state.handoverTo, false);
+      } else if (syncIntent === "host" && state.awaitingHandover) {
+        const original = attachProbe(state.handoverFrom, true).getView();
+        if (original.connectionStatus === "expired" || original.connectionStatus === "replaced") {
+          await abandonIncoming("The original session has ended. Create a new session to reconnect the presenter.");
+        } else if (original.connected && Transfer.same(original.state?.handoverTo, state)) {
+          handoverClaimSeen = true;
+          if (pendingInvitation) {
+            pendingInvitation = null;
+            rememberSession();
+          }
+          if (original.state.handoverCommitted) await main.command("accept-handover");
+        } else if (original.connected && (original.state?.handoverCommitted || handoverClaimSeen && !Transfer.same(original.state?.handoverTo, state))) {
+          await abandonIncoming("The previous timekeeper cancelled the handover. They still control the presenter.");
+        } else if (original.connected && pendingInvitation) {
+          await retryHandoverClaim(main, state);
+        } else if (original.connected && handoverOfferId && !original.state?.handoverTo) {
+          await checkOfferStillOpen(main);
+        }
+      } else if (syncIntent === "host" && handoverOfferId && !state.awaitingHandover && view.presenterJoined === true) {
+        handoverResult = "received";
+        handoverOfferId = null;
+        dropProbe();
+        rememberSession();
+        text($("sync-error"), "");
+        openSyncDialog();
+      } else if (syncIntent === "host" && !state.awaitingHandover && (offerClient || state.handoverTo)) {
+        const invite = offerClient?.getView();
+        const target = state.handoverTo || invite?.state?.destination;
+        if (!target && TERMINAL_SYNC_STATUSES.has(invite?.connectionStatus)) {
+          clearHandover();
+          rememberSession();
+          text($("sync-error"), "The handover code expired. You still control the timer. Select Hand over to get a new code.");
+          return;
+        }
+        if (!target) return;
+        const next = attachProbe(target, true).getView();
+        if (!next.connected || !next.state || !Transfer.same(next.state.handoverFrom, state)) return;
+        if (state.handoverCommitted && !next.state.awaitingHandover && next.presenterJoined === true) {
+          handoverResult = "sent";
+          if (offerClient) { const invitation = offerClient; offerClient = null; invitation.end().catch(() => {}).finally(() => invitation.leave()); }
+          dropProbe();
+          rememberSession();
+          text($("sync-error"), "");
+          openSyncDialog();
+        } else if (!state.handoverTo && next.state.awaitingHandover) {
+          await main.command("prepare-handover", { target });
+        } else if (!state.handoverCommitted && next.state.awaitingHandover && presenterReady(next) && next.timekeeperOnline !== false) {
+          await main.command("commit-handover", { target });
+        }
+      } else if (handoverProbe) dropProbe();
+    } catch (error) {
+      if (main === syncClient) {
+        handoverRetryAfter = Date.now() + 2000;
+        if (syncIntent === "host") text($("sync-error"), error.message);
+      }
+    } finally { handoverBusy = false; renderSync(); }
+  }
+
+  async function retryHandoverClaim(main, state) {
+    const invite = newSideClient(true);
+    try {
+      const current = await invite.join(pendingInvitation.code, { sessionId: pendingInvitation.sessionId });
+      if (main !== syncClient) return;
+      if (Transfer.same(current.state?.destination, state)) {
+        pendingInvitation = null;
+        rememberSession();
+      } else await publishTimekeeper(invite);
+    } catch (error) {
+      const status = invite.getView().connectionStatus;
+      if (main === syncClient && (status === "expired" || status === "replaced")) {
+        await abandonIncoming("The handover code was cancelled or expired. Ask the current timekeeper for a new code.");
+      } else throw error;
+    } finally { invite.leave(); }
+  }
+
+  let lastOfferCheck = 0;
+  async function checkOfferStillOpen(main) {
+    if (Date.now() - lastOfferCheck < 5000) return;
+    lastOfferCheck = Date.now();
+    const check = newSideClient(true);
+    try { await check.join(handoverOfferId.code, { sessionId: handoverOfferId.sessionId }); }
+    catch (error) {
+      if (error.status === 404 && main === syncClient && !handoverProbe?.getView().state?.handoverTo) {
+        await abandonIncoming("The handover code was cancelled or expired. Ask the current timekeeper for a new code.");
+      }
+    } finally { check.leave(); }
+  }
+
+  async function abandonIncoming(message) {
+    const provisional = syncClient;
+    try { await provisional.end(); } catch (_) { /* A locked successor cannot control the source. */ }
+    if (syncClient !== provisional) return;
+    leaveSession(false, true);
+    openSyncDialog();
+    text($("sync-error"), message);
+  }
+
+  $("handover-open").addEventListener("click", beginHandover);
+  $("handover-take").addEventListener("click", takeHandover);
+  $("handover-back").addEventListener("click", async () => {
+    const mode = handoverModeFor(sharedView());
+    if (mode === "take") { leaveSession(false, true); openSyncDialog(); }
+    else if (mode === "receiving") {
+      await handoverProbe?.refresh().catch(() => {});
+      await advanceHandover();
+      if (handoverModeFor(sharedView()) === "receiving") text($("sync-error"), "Keep the previous timekeeper and presenter online. The previous timekeeper can cancel before the switch.");
+    } else await withdrawHandover();
+  });
+  $("handover-done").addEventListener("click", () => {
+    if (handoverResult === "sent") leaveSession();
+    else { handoverResult = ""; $("sync-dialog").close(); }
+    paint(currentState());
+  });
+  $("handover-copy").addEventListener("click", async () => {
+    if (!lastHandoverQr) return;
+    try { await navigator.clipboard.writeText(lastHandoverQr); notify("Handover link copied."); }
+    catch (_) { notify("Scan the QR or enter the handover code on the next device."); }
+  });
+  $("sync-dialog").addEventListener("cancel", event => {
+    if (handoverModeFor(sharedView())) event.preventDefault();
+  });
 
   function openSyncDialog() {
     const dialog = $("sync-dialog");
@@ -395,7 +800,7 @@
   }
 
   function makeSyncClient(baseUrl, role, transport) {
-    syncClient?.leave();
+    if (syncClient) { syncClient.onChange = () => {}; syncClient.leave(); }
     syncIntent = role;
     syncTransport = transport;
     presenterSeen = false;
@@ -406,11 +811,87 @@
     const Client = transport === "peer" ? window.PresentationTimerPeer?.SessionClient : window.PresentationTimerSync.SessionClient;
     if (!Client) throw new Error("Connection service unavailable. Reload this page.");
     syncClient = new Client({ baseUrl, onChange: onSessionChange, trackPresence: true });
-    if (role === "viewer") setSpeakerView(true);
+    if (role === "viewer" || role === "inviter") setSpeakerView(true);
+  }
+
+  function followTimekeeper(target) {
+    const invitation = syncClient;
+    const baseUrl = invitation.baseUrl;
+    const transport = syncTransport;
+    // Pin the destination before releasing the temporary room. A reload at any
+    // point during the handoff reopens the actual display.
+    const address = { code: target.code, sessionId: target.sessionId, baseUrl, transport, role: "viewer" };
+    try { sessionStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(address)); } catch (_) {}
+    invitation.onChange = () => {};
+    syncClient = null;
+    connectSession("viewer", target.code, address, transport, target.sessionId)
+      .finally(() => invitation.leave());
+  }
+
+  async function finishDelayedPairing() {
+    syncOperation = true;
+    try { await becomeTimekeeper(syncClient); }
+    catch (error) {
+      if (syncIntent === "viewer") leaveSession(false, true);
+      text($("sync-error"), error.message);
+      openSyncDialog();
+    } finally {
+      syncOperation = false;
+      renderSync();
+      paint(currentState());
+    }
+  }
+
+  async function becomeTimekeeper(invitation, takingOver = false) {
+    if (!joinMayPair) throw new Error("This display link cannot pair a timekeeper. Scan the presenter’s invitation or enter its code.");
+    if (invitation.getView().state.destination) {
+      throw new Error(takingOver ? "Another timekeeper has already accepted this handover." : "This invitation has already been used. Ask the current timekeeper to select Hand over.");
+    }
+    const address = { code: invitation.code, sessionId: invitation.getView().state.sessionId };
+    const Client = invitation.constructor;
+    const host = new Client({ baseUrl: invitation.baseUrl, trackPresence: true });
+    try {
+      const invite = invitation.getView().state;
+      if (invite.handoverFrom && !takingOver) throw new Error("Select Take over on the new timekeeper.");
+      await host.create(takingOver ? invite.preset : preferences.presets[preferences.selectedIndex], takingOver ? { handoverFrom: invite.handoverFrom } : {});
+      if (takingOver && !host.getView().state?.awaitingHandover) throw new Error("Update the relay before handing over.");
+      if (takingOver) handoverOfferId = Transfer.ref(invite);
+    } catch (error) { host.leave(); throw error; }
+    invitation.onChange = () => {};
+    syncIntent = "host";
+    syncClient = host;
+    pendingInvitation = address;
+    host.onChange = onSessionChange;
+    setSpeakerView(false);
+    onSessionChange(host.getView());
+    try { await publishTimekeeper(invitation); }
+    finally { invitation.leave(); }
+  }
+
+  async function publishTimekeeper(invitation) {
+    const host = syncClient;
+    const target = host.getView().state;
+    try {
+      await invitation.pair({ code: target.code, sessionId: target.sessionId });
+      pendingInvitation = null;
+      onSessionChange(host.getView());
+    } catch (error) {
+      if (error.code === "INVITATION_USED" || error.status === 409 || error.status === 404) {
+        try { await host.end(); } catch (_) { /* The unpublished host expires on the relay. */ }
+        leaveSession(false, true);
+        if (error.status === 404) throw new Error("This invitation has expired.");
+        throw new Error(target.awaitingHandover ? "Another timekeeper has already accepted this handover." : "Another timekeeper has already paired with this presenter.");
+      }
+      // An acknowledgement can be lost after the Presenter has received the address.
+      // Keep the actual host and its key so it can be shared or retried on reload.
+      if (target.awaitingHandover) throw new Error("Waiting for the previous timekeeper. Keep both tabs open while the connection is retried.");
+      throw new Error("Pairing was not confirmed. Use this timekeeper’s code on the presenter to reconnect.");
+    } finally { rememberSession(); }
   }
 
   async function connectSession(role, code, restored = null, requestedTransport = null, sessionId = undefined) {
     if (syncOperation) return;
+    joinMayPair = role === "viewer" && !restored && (sessionId === undefined || new URL(window.location.href).searchParams.get("pair") === "1");
     text($("sync-error"), "");
     if (!restored && role === "viewer") {
       try { code = window.PresentationTimerSync.normalizeCode(code); }
@@ -418,6 +899,7 @@
     }
     if (!restored && role === "host" && !(await applyDraft(false))) return;
     syncOperation = true;
+    restoringHost = Boolean(restored && role === "host");
     syncIntent = role;
     cancelSyncDialogClose(true);
     syncDialogAutoClose = !restored || role === "viewer";
@@ -428,15 +910,47 @@
       makeSyncClient(baseUrl, role, transport);
       localRunSuspended = true;
       renderSync();
-      if (restored) await syncClient.restore(restored);
-      else if (role === "host") await syncClient.create(preferences.presets[preferences.selectedIndex]);
-      else await syncClient.join(code, { sessionId });
+      if (restored) {
+        pendingInvitation = restored.pendingInvitation || null;
+        handoverOfferId = restored.handoverOfferId || null;
+        try { await syncClient.restore(restored); }
+        finally {
+          if (restored.handoverOffer && role === "host") restoreHandoverOffer(restored.handoverOffer);
+          if (handoverModeFor(sharedView())) openSyncDialog();
+        }
+        if (pendingInvitation && role === "host" && syncConnectionReady(sharedView())) {
+          pendingInvitation = null;
+          onSessionChange(sharedView());
+        }
+        if (pendingInvitation && role === "host") {
+          const Client = syncClient.constructor;
+          const invitation = new Client({ baseUrl });
+          try {
+            await invitation.join(pendingInvitation.code, { sessionId: pendingInvitation.sessionId });
+            await publishTimekeeper(invitation);
+          } finally { invitation.leave(); }
+        }
+      } else if (role === "host" || role === "inviter") {
+        try { await syncClient.create(preferences.presets[preferences.selectedIndex], { invitation: role === "inviter" }); }
+        catch (error) {
+          if (role === "inviter" && transport === "relay" && error.status === 404) {
+            throw new Error("Update the relay to create a session from the presenter, or create it from the timekeeper.");
+          }
+          throw error;
+        }
+      } else {
+        await syncClient.join(code, { sessionId });
+        if (sharedView()?.state?.invitation) {
+          if (sharedView().state.handoverFrom) { cancelSyncDialogClose(true); openSyncDialog(); }
+          else await becomeTimekeeper(syncClient);
+        }
+      }
       rememberSession();
       if (!restored && role === "host") {
         try { localStorage.setItem(RELAY_URL_KEY, JSON.stringify(baseUrl)); } catch (_) {}
       }
     } catch (error) {
-      localRunSuspended = false;
+      localRunSuspended = Boolean(pendingInvitation);
       if (!restored && !sharedView()?.state && localTimerStarted) {
         syncClient?.leave();
         syncClient = null;
@@ -446,6 +960,12 @@
       const hint = error.code === "CONNECTION_TIMEOUT" && syncTransport === "peer"
         ? " If the code is correct, try a different network or an HTTPS relay." : "";
       text($("sync-error"), (error.message || "Could not connect. Please try again.") + hint);
+      if ((syncIntent === "viewer" && sharedView()?.state?.invitation) || (syncIntent === "inviter" && !restored && !sharedView()?.state)) {
+        syncClient?.leave();
+        syncClient = null;
+        syncIntent = null;
+        setSpeakerView(false);
+      }
       if (!syncClient?.code) {
         cancelSyncDialogClose(true);
         syncClient?.leave();
@@ -456,13 +976,22 @@
       openSyncDialog();
     } finally {
       syncOperation = false;
+      if (syncIntent === "inviter" && sharedView()?.state) {
+        openSyncDialog();
+        if (sharedView().state.destination) followTimekeeper(sharedView().state.destination);
+      }
       renderSync();
       paint(currentState());
     }
   }
 
-  function leaveSession(continueLocally = false) {
+  function leaveSession(continueLocally = false, preserveLocal = Boolean(pendingInvitation)) {
+    clearHandover();
+    pendingInvitation = null;
     const previous = continueLocally ? sharedView() : null;
+    const needsRecovery = recoveryPending || restoringHost;
+    restoringHost = false;
+    recoveryPending = false;
     cancelSyncDialogClose(true);
     const old = syncClient;
     syncClient = null;
@@ -473,11 +1002,14 @@
     viewerDisplayReady = false;
     stopBells();
     localRunSuspended = false;
-    clearLocalRun();
-    timer.setPreset(preferences.presets[preferences.selectedIndex]);
+    if (!preserveLocal) {
+      clearLocalRun();
+      timer.setPreset(preferences.presets[preferences.selectedIndex]);
+    }
     if (previous?.state && previous.state.status !== "ready") {
       timer.restore({ elapsedMs: previous.elapsedMs, running: previous.state.status === "running" });
       localTimerStarted = true;
+      recoveryPending = needsRecovery;
       notify("Continuing on this device. Reconnect the presenter display before sharing again.");
     }
     try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
@@ -487,10 +1019,12 @@
     url.searchParams.delete("session");
     url.searchParams.delete("server");
     url.searchParams.delete("transport");
+    url.searchParams.delete("pair");
     window.history.replaceState(null, "", url);
     $("sync-dialog").close();
     text($("sync-error"), "");
     setSpeakerView(false);
+    updateWakeLock(true);
     populateForm();
     renderSync();
     paint(currentState());
@@ -519,8 +1053,7 @@
     try { saved = readStoredJson(sessionStorage, ACTIVE_SESSION_KEY, ["stage-timer.active-session.v1"]); } catch (_) {}
     if (saved?.code && typeof saved.baseUrl === "string") {
       $("sync-server-input").value = saved.baseUrl;
-      if (saved.hostToken) audioNeedsGesture = true;
-      await connectSession(saved.hostToken ? "host" : "viewer", saved.code, saved);
+      await connectSession(saved.role === "inviter" ? "inviter" : saved.hostToken ? "host" : "viewer", saved.code, saved);
     }
   }
 
@@ -724,8 +1257,10 @@
   }
 
   function soundBells(count = 1, automatic = false) {
+    if (sharedView()?.state?.awaitingHandover || sharedView()?.state?.handoverCommitted) return;
     if (isViewer()) return;
     const epoch = audioEpoch;
+    const testSessionId = !automatic && !$("bell-check-hint").hidden ? sharedView()?.state?.sessionId : null;
     clearTimeout(bellFlashTimeout);
     $("bell-button").classList.add("ringing");
     bellFlashTimeout = setTimeout(() => $("bell-button").classList.remove("ringing"), 180 + (count - 1) * window.PresentationTimerBell.STRIKE_INTERVAL_SECONDS * 1000);
@@ -735,6 +1270,7 @@
         showAudioRecovery();
       }
       if (played && epoch === audioEpoch && !automatic) {
+        if (testSessionId && preferences.volume > 0) bellTestSessionId = testSessionId;
         audioNeedsGesture = false;
         showAudioRecovery();
       }
@@ -850,6 +1386,27 @@
     }
   }
 
+  function renderRecovery(state, visible, blocked) {
+    const dialog = $("recovery-dialog");
+    document.body.classList.toggle("recovery-open", visible);
+    if (!visible) {
+      if (dialog.open) dialog.close();
+      $("recovery-failure").hidden = true;
+      return;
+    }
+    const action = state.running ? "Continue" : "Resume";
+    const bellsWanted = preferences.autoBells && preferences.volume > 0;
+    const status = state.running ? "The timer is still running." : "The timer is paused.";
+    text($("recovery-message"), status + (bellsWanted ? " Press " + action + " to enable bells." : " Automatic bells are muted."));
+    text($("recovery-phase"), state.label);
+    text($("recovery-time"), formatTime(state.displaySeconds));
+    text($("recovery-action-label"), action);
+    $("recovery-reset").disabled = blocked || recoveryBusy;
+    $("recovery-continue").disabled = blocked || recoveryBusy;
+    $("recovery-silent").disabled = blocked || recoveryBusy;
+    if (!dialog.open) dialog.showModal();
+  }
+
   function paint(state) {
     const shared = sharedView();
     // A paused timer has started, even if it was paused within its first
@@ -860,17 +1417,25 @@
     const runState = state.running ? "running" : activeTime ? "paused" : "ready";
     const showPhase = activeTime || Boolean(shared && (!shared.state || TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)));
     rememberLocalRun(state);
+    if (isViewer() || shared?.state?.status === "ready" || TERMINAL_SYNC_STATUSES.has(shared?.connectionStatus)
+      || (!shared && !activeTime)) recoveryPending = false;
+    const recovering = recoveryPending && activeTime && !isViewer();
     showAudioRecovery();
-    if (state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
+    if (!recovering && !restoringHost && state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
     renderSync(shared);
+    const showBellCheck = Boolean(syncIntent === "host" && presenterSeen && shared?.connected && shared.state?.status === "ready"
+      && !blocked && shared.state.sessionId !== bellTestSessionId);
+    if ($("bell-check-hint").hidden === showBellCheck) $("bell-check-hint").hidden = !showBellCheck;
     updateSyncDialogClose(shared);
     // The marker follows the timestamp on every paint, including subsecond
     // updates. The much larger timer text only needs changing once per second.
     paintTimeline(state, shared);
     const paintSignature = JSON.stringify([state.phase, state.displaySeconds, runState, blocked,
-      shared?.pending, shared?.connectionStatus, Boolean(shared?.state), isViewer()]);
+      recovering, recoveryBusy, syncOperation, shared?.state?.invitation, preferences.autoBells, preferences.volume, shared?.pending, shared?.connectionStatus, Boolean(shared?.state), isViewer()]);
     if (paintSignature === lastPaintSignature) return;
     lastPaintSignature = paintSignature;
+    // Leave connection recovery accessible until the shared clock can accept commands.
+    renderRecovery(state, recovering && (!shared || shared.connected) && !syncOperation, blocked);
     document.body.dataset.phase = state.phase;
     document.body.dataset.state = runState;
     text($("time-digits"), formatTime(state.displaySeconds));
@@ -879,12 +1444,14 @@
     $("phase-heading").classList.toggle("phase-hidden", !showPhase);
     $("phase-heading").setAttribute("aria-hidden", String(!showPhase));
     $("pause-indicator").hidden = !(activeTime && !state.running);
-    text($("start-label"), shared?.pending ? "Syncing…" : state.running ? "Pause" : activeTime ? "Resume" : "Start");
-    $("start-icon").querySelector("use").setAttribute("href", state.running ? "#i-pause" : "#i-play");
-    $("start-button").setAttribute("aria-label", state.running ? "Pause timer" : activeTime ? "Resume timer" : "Start timer");
+    const pauseAction = state.running;
+    const actionLabel = state.running ? "Pause" : activeTime ? "Resume" : "Start";
+    text($("start-label"), shared?.pending ? "Syncing…" : actionLabel);
+    $("start-icon").querySelector("use").setAttribute("href", pauseAction ? "#i-pause" : "#i-play");
+    $("start-button").setAttribute("aria-label", actionLabel + " timer");
     $("start-button").disabled = blocked;
     $("reset-button").disabled = !activeTime || blocked;
-    $("bell-button").disabled = isViewer();
+    $("bell-button").disabled = isViewer() || Boolean(shared?.state?.awaitingHandover || shared?.state?.handoverCommitted);
     if (blocked !== lastEditingBlocked) {
       $("preset-editor").disabled = blocked;
       tabs.forEach((tab) => { tab.disabled = blocked; });
@@ -897,7 +1464,13 @@
       text($("phase-announcement"), state.phase === "warning" ? "Reminder." : state.phase === "qa" ? "Q and A." : state.phase === "overtime" ? "Overtime." : "Presentation.");
       lastPhase = state.phase;
     }
-    if (shared && TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)) {
+    if (shared?.state?.invitation && !TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)) {
+      text($("phase-heading"), "WAITING FOR TIMEKEEPER");
+      $("phase-heading").classList.remove("phase-hidden");
+      $("phase-heading").setAttribute("aria-hidden", "false");
+      text($("time-digits"), "—");
+      $("countdown").setAttribute("aria-label", "Waiting for timekeeper");
+    } else if (shared && TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)) {
       const message = shared.connectionStatus === "expired" ? "SESSION ENDED"
         : shared.connectionStatus === "replaced" ? "SESSION CHANGED" : "DISCONNECTED";
       text($("phase-heading"), message);
@@ -918,8 +1491,36 @@
     }
   }
 
+  async function recoverTimer(withoutSound = false) {
+    if (recoveryBusy || !recoveryPending || controlBlocked()) return;
+    recoveryBusy = true;
+    const client = syncClient;
+    const runId = sharedView()?.state?.runId;
+    try {
+      // Start audio in the original user gesture. Keep the prompt visible on failure.
+      const sound = withoutSound ? false : await enableBellSound();
+      if (!recoveryPending || client !== syncClient || runId !== sharedView()?.state?.runId || controlBlocked()) return;
+      if (!sound && !withoutSound && preferences.autoBells && preferences.volume > 0) {
+        $("recovery-failure").hidden = false;
+        return;
+      }
+      if (!isRunning()) {
+        if (client) await client.command("start");
+        else timer.start();
+      }
+      currentState(); // Consume any milestones crossed before the choice.
+      recoveryPending = false;
+      updateWakeLock(true);
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      recoveryBusy = false;
+      paint(currentState());
+    }
+  }
+
   async function toggleTimer() {
-    if (controlBlocked()) return;
+    if (controlBlocked() || recoveryPending) return;
     enableBellSound();
     const shared = sharedView();
     if (shared) {
@@ -941,6 +1542,7 @@
     } else {
       if (timer.getElapsedMs() === 0 && !(await applyDraft(false))) return;
       timer.start();
+      recoveryPending = false;
       localTimerStarted = true;
       paint(currentState());
       updateWakeLock(true);
@@ -983,7 +1585,11 @@
     }
   }
 
-  $("enable-bell-button").addEventListener("click", async () => {
+  $("recovery-dialog").addEventListener("cancel", (event) => event.preventDefault());
+  $("recovery-reset").addEventListener("click", () => { if (!recoveryBusy) return resetTimer(); });
+  $("recovery-continue").addEventListener("click", () => recoverTimer());
+  $("recovery-silent").addEventListener("click", () => recoverTimer(true));
+  $("resume-sound-button").addEventListener("click", async () => {
     if (await enableBellSound()) $("timer-panel").focus({ preventScroll: true });
     else notify("Sound is unavailable. Check your browser’s audio settings.");
   });
@@ -1126,6 +1732,7 @@
     if (!$("sync-dialog").open) cancelSyncDialogClose(true);
   });
   $("create-session-button").addEventListener("click", () => connectSession("host"));
+  $("create-presenter-button").addEventListener("click", () => connectSession("inviter"));
   $("join-code-input").addEventListener("input", (event) => {
     event.target.value = event.target.value.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0)).replace(/\D/g, "").slice(0, 6);
   });
@@ -1142,21 +1749,33 @@
     } catch (_) {
       $("display-link-input").focus();
       $("display-link-input").select();
-      notify("Copy the selected link, then open it on the presenter device.");
+      notify("Copy the selected link, then open it on the other device.");
     }
   });
   $("leave-session-button").addEventListener("click", async () => {
     if (syncOperation) return;
     const view = sharedView();
-    if (isViewer() || !view?.state || TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+    const cancelInvitation = syncIntent === "inviter";
+    const cancelPairing = Boolean(pendingInvitation);
+    if ((isViewer() && syncIntent !== "inviter") || !view?.state || TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
       leaveSession();
+      if (cancelInvitation || cancelPairing) openSyncDialog();
       return;
     }
     if (view.pending) return;
     syncOperation = true;
     renderSync();
-    try { await withQuietBells(() => syncClient.end()); leaveSession(); }
-    catch (error) { text($("sync-error"), error.message); }
+    try {
+      await withQuietBells(() => syncClient.end());
+      leaveSession(false, cancelPairing);
+      if (cancelInvitation || cancelPairing) openSyncDialog();
+    } catch (error) {
+      if (cancelInvitation || cancelPairing) {
+        leaveSession(false, cancelPairing);
+        openSyncDialog();
+        text($("sync-error"), "Disconnected on this device. Server cancellation could not be confirmed.");
+      } else text($("sync-error"), error.message);
+    }
     finally { syncOperation = false; renderSync(); paint(currentState()); }
   });
   window.addEventListener("focus", () => {
@@ -1175,7 +1794,7 @@
       if (target instanceof HTMLElement && target.closest("button,a")) return;
       event.preventDefault();
       toggleTimer();
-    } else if (key === "b") { event.preventDefault(); soundBells(1); }
+    } else if (key === "b") { event.preventDefault(); if (!recoveryPending) soundBells(1); }
     else if (key === "r") { event.preventDefault(); resetTimer(); }
     else if (key === "f") { event.preventDefault(); toggleFullscreen(); }
     else if (key === "s") { event.preventDefault(); setSpeakerView(!document.body.classList.contains("speaker-mode")); }
@@ -1205,5 +1824,6 @@
 
   paint(currentState());
   setInterval(() => paint(currentState()), 100);
+  setInterval(advanceHandover, 500);
   bootstrapSession();
 })();

@@ -7,6 +7,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
+  const Transfer = typeof require === "function" ? require("./handover-state.js") : root.PresentationTimerHandover;
   const defaultNow = () => root.performance ? root.performance.now() : Date.now();
   const finite = (value) => typeof value === "number" && Number.isFinite(value);
   const terminalStatuses = new Set(["expired", "unauthorized", "unavailable", "replaced"]);
@@ -54,9 +55,21 @@
       && preset.warning < preset.talkEnd && preset.talkEnd < preset.sessionEnd);
   }
 
+  function validDestination(target, sourceCode) {
+    return Boolean(target && /^\d{6}$/.test(target.code) && typeof target.code === "string"
+      && target.code !== sourceCode && isValidSessionId(target.sessionId));
+  }
+
+  function invitationFields(state) {
+    if (!state.invitation) return {};
+    const dest = state.destination;
+    return { invitation: true, destination: dest ? Object.freeze({ code: dest.code, sessionId: dest.sessionId }) : null };
+  }
+
   function validateState(state) {
     const errors = [];
     if (!state || typeof state !== "object" || Array.isArray(state)) return { valid: false, errors: ["state"] };
+    if (!Transfer.validate(state)) errors.push("handover");
     if (typeof state.code !== "string" || !validRoomCode.test(state.code)) errors.push("code");
     if (!isValidSessionId(state.sessionId)) errors.push("sessionId");
     if (!Number.isSafeInteger(state.revision) || state.revision < 0) errors.push("revision");
@@ -64,6 +77,7 @@
     if (!["ready", "running", "paused"].includes(state.status)) errors.push("status");
     if (!finite(state.elapsedAtAnchorMs) || state.elapsedAtAnchorMs < 0) errors.push("elapsedAtAnchorMs");
     if (!finite(state.anchorServerMs) || state.anchorServerMs < 0) errors.push("anchorServerMs");
+    if (state.invitation && (state.status !== "ready" || (state.destination != null && !validDestination(state.destination, state.code)))) errors.push("invitation");
     if (!validPreset(state.preset)) errors.push("preset");
     if (!(finite(state.expiresAt) && state.expiresAt > 0)
       && !(typeof state.expiresAt === "string" && state.expiresAt && Number.isFinite(Date.parse(state.expiresAt)))) errors.push("expiresAt");
@@ -86,7 +100,7 @@
         talkEnd: state.preset.talkEnd,
         sessionEnd: state.preset.sessionEnd,
       }),
-      expiresAt: state.expiresAt,
+      expiresAt: state.expiresAt, ...invitationFields(state), ...Transfer.fields(state),
     });
   }
 
@@ -153,7 +167,7 @@
   }
 
   class SessionClient {
-    constructor({ baseUrl = "", onChange = () => {}, fetchImpl, now = defaultNow, pollIntervalMs = 2000, requestTimeoutMs = 3500, trackPresence = false } = {}) {
+    constructor({ baseUrl = "", onChange = () => {}, fetchImpl, now = defaultNow, pollIntervalMs = 2000, requestTimeoutMs = 3500, trackPresence = false, observer = false, preview = false } = {}) {
       if (![pollIntervalMs, requestTimeoutMs].every(value => Number.isSafeInteger(value) && value > 0)
         || pollIntervalMs + requestTimeoutMs >= 2147483647) {
         throw new RangeError("Polling and request timeout intervals must be positive, supported timer durations.");
@@ -166,6 +180,8 @@
       this._clock = new ClockEstimator(now);
       this._pollIntervalMs = pollIntervalMs;
       this._trackPresence = trackPresence;
+      this._observer = observer;
+      this._preview = preview;
       this._requestTimeoutMs = requestTimeoutMs;
       // Displays advance from the calibrated clock between requests. Allow a
       // full polling interval and response timeout before declaring it stale.
@@ -179,10 +195,14 @@
     }
 
     get code() { return this._code; }
+    get sessionId() { return this._sessionId; }
     get role() { return this._hostToken ? "host" : "viewer"; }
     get pending() { return this._pending; }
+    confirmDisplay() { this._preview = false; this.refresh().catch(() => {}); }
 
     _clearState() {
+      this._checkpoint = null;
+      this._checkpointOrigin = 0;
       this._state = null;
       this._code = "";
       this._sessionId = null;
@@ -264,11 +284,24 @@
       // display or extend an expired session while waiting for a server 404.
       if (!terminalStatuses.has(connectionStatus) && this._sessionExpired()) connectionStatus = "expired";
       if (connectionStatus === "connected" && (this._lastSuccessAt === null || this._now() - this._lastSuccessAt > this._staleAfterMs)) connectionStatus = "reconnecting";
+      let state = this._state;
+      let elapsedMs = this._elapsedMs();
+      // A cached clock is display-only. A fresh server response always wins,
+      // even if the device clock changed while the page was closed.
+      if (!state && this._checkpoint && !terminalStatuses.has(connectionStatus)) {
+        const serverNow = this._checkpointOrigin + this._now();
+        const saved = this._checkpoint.state;
+        const expiry = typeof saved.expiresAt === "number" ? saved.expiresAt : Date.parse(saved.expiresAt);
+        if (serverNow < expiry) {
+          state = saved;
+          elapsedMs = saved.elapsedAtAnchorMs + (saved.status === "running" ? Math.max(0, serverNow - saved.anchorServerMs) : 0);
+        }
+      }
       const expired = connectionStatus === "expired";
       return {
-        state: expired ? null : this._state,
-        elapsedMs: expired ? 0 : this._elapsedMs(),
-        running: !terminalStatuses.has(connectionStatus) && this._state?.status === "running",
+        state: expired ? null : state,
+        elapsedMs: expired ? 0 : elapsedMs,
+        running: !terminalStatuses.has(connectionStatus) && state?.status === "running",
         role: this.role,
         connected: connectionStatus === "connected",
         pending: expired ? false : this._pending,
@@ -281,7 +314,8 @@
     }
 
     exportCredentials() {
-      return { code: this._code, sessionId: this._sessionId, hostToken: this._hostToken, baseUrl: this.baseUrl };
+      return { code: this._code, sessionId: this._sessionId, hostToken: this._hostToken, baseUrl: this.baseUrl,
+        ...(this._hostToken && this._checkpoint ? { checkpoint: this._checkpoint } : {}) };
     }
 
     async _request(path, { method = "GET", body, host = false, allowEmpty = false } = {}) {
@@ -350,7 +384,12 @@
       }
       this._sessionId = incoming.sessionId;
       this._clock.observe(timing);
-      if (!this._state || incoming.revision > this._state.revision) this._state = cloneState(incoming);
+      if (!this._state || incoming.revision > this._state.revision) {
+        this._state = cloneState(incoming);
+        this._checkpoint = incoming.invitation ? null : {
+          state: this._state, serverMs: this._clock.serverNow(), savedAt: Date.now(),
+        };
+      }
       // This records a completed first join, not ongoing Presenter presence.
       // Keep it separate from timer revisions, and never undo it with an older
       // response. An omitted flag keeps older relays compatible.
@@ -388,6 +427,7 @@
       else if (["BACKEND_UNAVAILABLE", "INVALID_RESPONSE"].includes(error.code)) this._status = "unavailable";
       else this._status = "reconnecting";
       if (terminalStatuses.has(this._status)) {
+        this._checkpoint = null;
         clearTimeout(this._pollTimer);
         clearTimeout(this._healthTimer);
         this._pollTimer = null;
@@ -407,11 +447,11 @@
       if (this._pollTimer?.unref) this._pollTimer.unref();
     }
 
-    async create(preset) {
+    async create(preset, { invitation = false, handoverFrom } = {}) {
       if (!validPreset(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._begin();
       try {
-        const { payload, timing } = await this._request("/api/sessions", { method: "POST", body: { preset } });
+        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, handoverFrom } });
         this._assertCurrent(epoch);
         if (typeof payload.hostToken !== "string" || payload.hostToken.length < 16 || payload.hostToken.length > 512) {
           throw new SyncError("The session server did not return a valid timekeeper key.", "INVALID_RESPONSE");
@@ -440,6 +480,17 @@
       return this.getView();
     }
 
+    async pair(target) {
+      if (!this._state?.invitation || !validDestination(target, this._code)) throw new SyncError("Invalid pairing invitation.", "INVALID_INVITATION");
+      const epoch = this._epoch;
+      const { payload, timing } = await this._request(`/api/sessions/${this._code}/pair`, {
+        method: "POST", body: { sessionId: this._sessionId, destination: { code: target.code, sessionId: target.sessionId } },
+      });
+      this._assertCurrent(epoch);
+      this._accept(payload, timing);
+      this._emit();
+    }
+
     async join(code, { sessionId } = {}) {
       if (sessionId !== undefined && !isValidSessionId(sessionId)) {
         throw new SyncError("This display link has an invalid session identity. Ask the timekeeper for a new link.", "INVALID_SESSION_ID");
@@ -447,20 +498,27 @@
       return this._connectSession({ code, sessionId: sessionId ?? null });
     }
 
-    async restore({ code, hostToken = null, baseUrl, sessionId } = {}) {
+    async restore({ code, hostToken = null, baseUrl, sessionId, checkpoint } = {}) {
       if (!isValidSessionId(sessionId)) {
         throw new SyncError("This saved session has no valid identity. Join the current session again or create a new one.", "INVALID_RESTORE");
       }
-      return this._connectSession({ code, hostToken, baseUrl, sessionId });
+      return this._connectSession({ code, hostToken, baseUrl, sessionId, checkpoint });
     }
 
-    async _connectSession({ code, hostToken = null, baseUrl, sessionId = null }) {
+    async _connectSession({ code, hostToken = null, baseUrl, sessionId = null, checkpoint }) {
       const normalized = normalizeCode(code);
       if (hostToken !== null && (typeof hostToken !== "string" || !hostToken || hostToken.length > 512)) {
         throw new SyncError("The saved timekeeper key is invalid.", "UNAUTHORIZED");
       }
       if (baseUrl !== undefined) this.baseUrl = normalizeBaseUrl(baseUrl);
       const epoch = this._begin(normalized, hostToken, sessionId);
+      if (hostToken && checkpoint && validateState(checkpoint.state).valid && !checkpoint.state.invitation
+        && checkpoint.state.code === normalized && checkpoint.state.sessionId === sessionId
+        && finite(checkpoint.serverMs) && finite(checkpoint.savedAt)) {
+        this._checkpoint = { state: cloneState(checkpoint.state), serverMs: checkpoint.serverMs, savedAt: checkpoint.savedAt };
+        this._checkpointOrigin = checkpoint.serverMs + Math.max(0, Date.now() - checkpoint.savedAt) - this._now();
+        this._emit();
+      }
       try {
         await this.refresh();
         this._assertCurrent(epoch);
@@ -487,7 +545,8 @@
           // normal next poll carries it, without another request or a host key.
           const query = new URLSearchParams();
           if (this._trackPresence) query.set("presence", "1");
-          if (this.role === "viewer" && this._state && this._sessionId) query.set("presenter", this._sessionId);
+          if (this._preview) query.set("preview", "1");
+          if (!this._observer && this.role === "viewer" && this._state && this._sessionId) query.set("presenter", this._sessionId);
           const suffix = query.size ? `?${query}` : "";
           const { payload, timing } = await this._request(`/api/sessions/${encodeURIComponent(this._code)}${suffix}`, {
             host: this._trackPresence && this.role === "host",
@@ -508,7 +567,7 @@
     }
 
     async command(type, extra = {}) {
-      if (!["start", "pause", "reset", "set-preset"].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
+      if (!["start", "pause", "reset", "set-preset", ...Transfer.actions].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
       this._expireIfNeeded();
       if (!this._hostToken || !this._state) throw new SyncError("Only the timekeeper can control this session.", "READ_ONLY");
       if (this._pending) throw new SyncError("Wait for the current command to finish.", "BUSY");
@@ -517,6 +576,7 @@
       const epoch = this._epoch;
       const body = { type, expectedRevision: this._state.revision, requestId: requestId() };
       if (type === "set-preset") body.preset = extra.preset;
+      if (extra.target) body.target = Transfer.ref(extra.target);
       this._pending = true;
       this._emit();
       try {
@@ -566,5 +626,5 @@
     }
   }
 
-  return Object.freeze({ SessionClient, ClockEstimator, SyncError, normalizeCode, validateState, isValidSessionId });
+  return Object.freeze({ SessionClient, ClockEstimator, SyncError, normalizeCode, validateState, isValidSessionId, validDestination, invitationFields });
 });

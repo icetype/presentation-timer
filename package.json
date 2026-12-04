@@ -11,7 +11,7 @@
     "validate:artifact": "node scripts/validate-artifact.mjs",
     "db:generate": "drizzle-kit generate",
     "test": "node --test tests/*.test.js tests/*.test.mjs",
-    "check": "node --check dist/app.js && node --check dist/browser-support.js && node --check dist/timer-core.js && node --check dist/bell-sample.js && node --check dist/bell-audio.js && node --check dist/session-sync.js && node --check dist/peer-sync.js && node --check dist/guide.js && node --check server/relay.mjs && node --check server/local.mjs && node --check worker/index.mjs"
+    "check": "node --check dist/app.js && node --check dist/browser-support.js && node --check dist/timer-core.js && node --check dist/bell-sample.js && node --check dist/bell-audio.js && node --check dist/handover-state.js && node --check dist/session-sync.js && node --check dist/peer-sync.js && node --check dist/guide.js && node --check server/relay.mjs && node --check server/local.mjs && node --check worker/index.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

@@ -131,7 +131,7 @@ function sessionState(preset, extra = {}) {
     elapsedAtAnchorMs: 0, anchorServerMs: 1700000000000, expiresAt: 1700086400000, preset: copy(preset), ...extra };
 }
 
-async function appFixture({ transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, wake = "resolve",
+async function appFixture({ transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, relayFetch, wake = "resolve",
   url = "https://icetype.github.io/presentation-timer/", fetchImpl } = {}) {
   const document = documentFromHtml();
   const localStorage = storage({ [SETTINGS_KEY]: LOCAL });
@@ -148,7 +148,7 @@ async function appFixture({ transport = "peer", activeSession, savedRun, failCre
   const wallOrigin = Date.now();
   let timerId = 0;
   const windowEvents = new Target();
-  const context = vm.createContext({ document, localStorage, sessionStorage, URL, AbortController, HTMLElement: Element, console,
+  const context = vm.createContext({ document, localStorage, sessionStorage, URL, URLSearchParams, AbortController, HTMLElement: Element, console,
     Date: class extends Date { static now() { return wallOrigin + now; } },
     performance: { now: () => now }, location: new URL(url),
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
@@ -178,20 +178,21 @@ async function appFixture({ transport = "peer", activeSession, savedRun, failCre
     if (wake === "defer") return new Promise((resolve) => { request.resolve = () => resolve(lock); });
     return Promise.resolve(lock);
   } } };
+  const audio = { unlocks: 0, strikes: [], available: true };
   class Bell {
-    unlock() { return Promise.resolve(true); }
-    ring() { return Promise.resolve(true); }
+    unlock() { audio.unlocks++; return Promise.resolve(audio.available); }
+    ring(count) { audio.strikes.push(count); return Promise.resolve(true); }
     stop() {}
     setVolume() {}
   }
   Bell.STRIKE_INTERVAL_SECONDS = 0.22;
   context.PresentationTimerBell = Bell;
-  for (const name of ["timer-core.js", "browser-support.js", "session-sync.js"]) {
+  for (const name of ["timer-core.js", "browser-support.js", "handover-state.js", "session-sync.js"]) {
     vm.runInContext(readFileSync(join(DIST, name), "utf8"), context, { filename: name });
   }
   const clientClass = (kind) => class {
     constructor({ baseUrl, onChange }) {
-      this.baseUrl = baseUrl || ""; this.onChange = onChange; this.code = ""; this.role = "viewer";
+      this.baseUrl = baseUrl || ""; this.onChange = onChange || (() => {}); this.code = ""; this.role = "viewer";
       this.view = { state: null, elapsedMs: 0, connected: false, pending: false, connectionStatus: "idle", transport: kind };
       clients.push(this);
     }
@@ -208,9 +209,9 @@ async function appFixture({ transport = "peer", activeSession, savedRun, failCre
         viewerCount: kind === "peer" && role === "host" ? 0 : null,
         presenterJoined: kind === "relay" ? false : null });
     }
-    async create(preset) {
+    async create(preset, { invitation = false } = {}) {
       if (failCreate) throw new Error("Relay unreachable");
-      return this.activate("host", sessionState(preset));
+      return this.activate("host", sessionState(preset, invitation ? { invitation, destination: null } : {}));
     }
     async join(code) {
       this.code = code;
@@ -218,8 +219,9 @@ async function appFixture({ transport = "peer", activeSession, savedRun, failCre
         this.publish({ pending: true, connectionStatus: "connecting" });
         return new Promise((resolve) => { this.completeJoin = () => resolve(this.activate("viewer", sessionState(REMOTE))); });
       }
-      return this.activate("viewer", sessionState(REMOTE));
+      return this.activate("viewer", sessionState(REMOTE, claimedInvite ? { invitation: true, destination: null } : {}));
     }
+    async pair() { throw Object.assign(new Error("Invitation already used"), { code: "INVITATION_USED" }); }
     async restore(saved) { return this.activate(saved.hostToken ? "host" : "viewer", saved.state || sessionState(REMOTE)); }
     exportCredentials() {
       return { code: this.code, sessionId: SESSION_ID, baseUrl: this.baseUrl, transport: kind,
@@ -232,17 +234,23 @@ async function appFixture({ transport = "peer", activeSession, savedRun, failCre
       return this.publish({ state });
     }
     async refresh() { this.publish(); return this.getView(); }
-    async end() { return this.publish({ state: null, connectionStatus: "expired" }); }
+    async end() {
+      if (failEnd) throw new Error("Relay unreachable");
+      return this.publish({ state: null, connectionStatus: "expired" });
+    }
     leave() { this.code = ""; this.publish({ state: null, connectionStatus: "idle" }); }
   };
-  context.PresentationTimerSync = { ...context.PresentationTimerSync, SessionClient: clientClass("relay") };
+  const Relay = context.PresentationTimerSync.SessionClient;
+  context.PresentationTimerSync = { ...context.PresentationTimerSync, SessionClient: relayFetch ? class extends Relay {
+    constructor(options) { super({ ...options, fetchImpl: relayFetch }); clients.push(this); }
+  } : clientClass("relay") };
   context.PresentationTimerPeer = { SessionClient: clientClass("peer") };
   const element = (id) => document.getElementById(id);
   if (transport === "relay") element("sync-server-input").value = "https://relay.example";
   vm.runInContext(readFileSync(join(DIST, "app.js"), "utf8"), context, { filename: "app.js" });
   await flush();
   const dispatch = async (id, type = "click", extra) => { await element(id).emit(type, extra); await flush(); };
-  return { document, element, clients, locks, wakeRequests, dispatch,
+  return { document, element, clients, locks, wakeRequests, dispatch, audio,
     settings: () => JSON.parse(localStorage.getItem(SETTINGS_KEY)),
     savedLocalRun: () => JSON.parse(sessionStorage.getItem("presentation-timer.local-run.v1")),
     join: async () => { element("join-code-input").value = "012345"; await dispatch("join-session-form", "submit"); },
@@ -296,6 +304,33 @@ test("Presenter uses remote timing without overwriting local presets or selectio
     assert.deepEqual(app.settings().presets, LOCAL.presets);
     assert.equal(app.settings().selectedIndex, 2);
   }
+});
+
+test("losing a Presenter invitation preserves the local run even if cleanup fails", async () => {
+  for (const paused of [false, true]) {
+    const app = await appFixture({ transport: "relay", claimedInvite: true, failEnd: true });
+    await app.dispatch("start-button");
+    await app.tick(2000);
+    if (paused) await app.dispatch("start-button");
+    await app.join();
+    assert.match(app.element("sync-error").textContent, /another timekeeper/i);
+    assert.equal(app.document.body.dataset.state, paused ? "paused" : "running");
+    assert.equal(app.element("time-digits").textContent, "01:58");
+    assert.deepEqual(app.settings().presets, LOCAL.presets);
+    await app.tick(1000);
+    assert.equal(app.element("time-digits").textContent, paused ? "01:58" : "01:57");
+  }
+});
+
+test("cancelling an offline Presenter invitation returns to setup", async () => {
+  const app = await appFixture({ transport: "relay", failEnd: true });
+  await app.dispatch("sync-button");
+  await app.dispatch("create-presenter-button");
+  assert.equal(app.element("leave-session-button").textContent, "Cancel invitation");
+  await app.dispatch("leave-session-button");
+  assert.equal(app.element("sync-dialog").open, true);
+  assert.equal(app.element("sync-setup").hidden, false);
+  assert.match(app.element("sync-error").textContent, /disconnected on this device/i);
 });
 
 test("restoring a Timekeeper still adopts and saves the authoritative preset", async () => {
@@ -679,6 +714,8 @@ test("a restored standalone pause survives a failed attempt to create a session"
   const app = await appFixture({ savedRun, failCreate: true, transport: "relay" });
   assert.equal(app.element("time-digits").textContent, "01:57");
   assert.equal(app.document.body.dataset.state, "paused");
+  await app.dispatch("recovery-continue");
+  await app.dispatch("start-button");
   await app.dispatch("sync-button");
   await app.create();
   assert.equal(app.element("sync-error").textContent, "Relay unreachable");
@@ -707,12 +744,174 @@ test("a disconnected relay Timekeeper can continue locally from the current time
   assert.equal(app.savedLocalRun().elapsedMs, 5300);
 });
 
-test("restoring a running Timekeeper shows the audio activation control", async () => {
-  const state = sessionState(LOCAL.presets[0], { status: "running" });
-  const app = await appFixture({ activeSession: {
-    code: state.code, baseUrl: "", transport: "peer", hostToken: "host-token", state,
-  } });
-  assert.equal(app.element("enable-bell-button").hidden, false);
-  await app.dispatch("enable-bell-button");
-  assert.equal(app.element("enable-bell-button").hidden, true);
+function checkRecovery(app, visible) {
+  assert.equal(app.element("recovery-dialog").open, visible);
+  assert.equal(app.document.body.classList.contains("recovery-open"), visible);
+  if (visible) {
+    const action = app.document.body.dataset.state === "running" ? "Continue" : "Resume";
+    assert.equal(app.element("recovery-action-label").textContent, action);
+    assert.equal(app.element("recovery-reset").disabled, false);
+    assert.equal(app.element("resume-sound-button").hidden, true);
+  }
+}
+
+for (const running of [true, false]) {
+  for (const action of [running ? "Continue" : "Resume", "Reset"]) {
+    test(`standalone reload: ${action} on a ${running ? "running" : "paused"} timer`, async () => {
+      const savedRun = { preset: LOCAL.presets[0], elapsedMs: 89000, running, savedAt: Date.now() };
+      const app = await appFixture({ savedRun });
+      checkRecovery(app, true);
+      await app.tick(2000);
+      await app.dispatch(action === "Reset" ? "recovery-reset" : "recovery-continue");
+      checkRecovery(app, false);
+      if (action === "Reset") {
+        assert.equal(app.savedLocalRun(), null);
+        assert.equal(app.document.body.dataset.state, "ready");
+        assert.equal(app.audio.unlocks, 0);
+      } else {
+        assert.equal(app.document.body.dataset.state, "running");
+        assert.equal(app.audio.unlocks, 1);
+        assert.deepEqual(app.audio.strikes, []);
+        await app.tick(2000);
+        assert.equal(app.element("time-digits").textContent, running ? "00:27" : "00:29");
+        assert.deepEqual(app.audio.strikes, running ? [] : [1]);
+      }
+    });
+  }
+}
+
+for (const transport of ["peer", "relay"]) {
+  test(`${transport} reload: the Timekeeper resumes once and the Presenter stays read-only`, async () => {
+    for (const status of ["ready", "running", "paused"]) {
+      const state = sessionState(LOCAL.presets[0], { status, elapsedAtAnchorMs: status === "ready" ? 0 : 5000 });
+      const activeSession = { code: state.code, baseUrl: "", transport, state };
+      const viewer = await appFixture({ activeSession });
+      checkRecovery(viewer, false);
+      assert.equal(viewer.audio.unlocks, 0);
+      const host = await appFixture({ activeSession: { ...activeSession, hostToken: "host-token" } });
+      checkRecovery(host, status !== "ready");
+      if (status === "ready") continue;
+      await host.dispatch("recovery-continue");
+      checkRecovery(host, false);
+      const current = host.clients[0].getView();
+      assert.equal(current.state.status, "running");
+      assert.equal(current.state.revision, status === "paused" ? 1 : 0);
+      assert.equal(host.audio.unlocks, 1);
+      const resetHost = await appFixture({ activeSession: { ...activeSession, hostToken: "host-token" } });
+      await resetHost.dispatch("recovery-reset");
+      assert.equal(resetHost.clients[0].getView().state.status, "ready");
+      checkRecovery(resetHost, false);
+    }
+  });
+}
+
+test("the reload prompt requires a choice and reports blocked audio before continuing", async () => {
+  for (const running of [true, false]) {
+    const savedRun = { preset: LOCAL.presets[0], elapsedMs: 3000, running, savedAt: Date.now() };
+    const app = await appFixture({ savedRun });
+    let cancelled = false;
+    await app.dispatch("recovery-dialog", "cancel", { preventDefault() { cancelled = true; } });
+    assert.equal(cancelled, true);
+    app.audio.available = false;
+    await app.dispatch("recovery-continue");
+    checkRecovery(app, true);
+    assert.equal(app.element("recovery-failure").hidden, false);
+    assert.equal(app.document.body.dataset.state, running ? "running" : "paused");
+    app.audio.available = running;
+    await app.dispatch(running ? "recovery-continue" : "recovery-silent");
+    checkRecovery(app, false);
+    assert.equal(app.document.body.dataset.state, "running");
+  }
 });
+
+test("a pending successor returns to setup if the original relay session ends", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const handle = createRelayHandler(new MemoryStore());
+  const relayFetch = (url, options) => handle(new Request(url, options));
+  const baseUrl = "https://relay.example";
+  async function create(options) {
+    const response = await relayFetch(baseUrl + "/api/sessions", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preset: REMOTE, ...options }),
+    });
+    assert.equal(response.status, 201);
+    return response.json();
+  }
+  const original = await create({});
+  const successor = await create({ handoverFrom: { code: original.state.code, sessionId: original.state.sessionId } });
+  const app = await appFixture({ transport: "relay", relayFetch, activeSession: {
+    code: successor.state.code, sessionId: successor.state.sessionId, hostToken: successor.hostToken, baseUrl, transport: "relay", role: "host",
+  } });
+  await relayFetch(baseUrl + "/api/sessions/" + original.state.code, {
+    method: "DELETE", headers: { Authorization: "Bearer " + original.hostToken },
+  });
+  for (let i = 0; i < 20 && !app.element("handover-panel").hidden; i++) {
+    await app.tick(500);
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  assert.equal(app.element("sync-setup").hidden, false);
+  assert.equal(app.element("sync-dialog").open, true);
+  assert.match(app.element("sync-error").textContent, /original session has ended/i);
+  app.clients.forEach(client => client.leave());
+});
+
+for (const first of ["Timekeeper", "Presenter"]) {
+  test(`break handover from a ${first}-initiated session keeps the lectern and active preset`, async () => {
+    const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+    const handle = createRelayHandler(new MemoryStore());
+    const relayFetch = (url, options) => handle(new Request(url, options));
+    const devices = await Promise.all(Array.from({ length: 3 }, () => appFixture({ transport: "relay", relayFetch })));
+    const [old, display, incoming] = devices;
+    async function until(condition) {
+      for (let i = 0; i < 80; i++) {
+        if (condition()) return;
+        for (const device of devices) await device.tick(500);
+        await new Promise(resolve => setTimeout(resolve, 2));
+      }
+      assert.fail(devices.map(d => [d.element("sync-title").textContent, d.element("sync-error").textContent].join(" / ")).join(" | "));
+    }
+    async function join(device, code) {
+      device.element("join-code-input").value = code;
+      await device.dispatch("join-session-form", "submit");
+    }
+    const code = d => d.element("connected-code").textContent.replace(/ /g, "");
+    const creator = first === "Timekeeper" ? old : display;
+    await creator.dispatch("sync-button");
+    await creator.dispatch(first === "Timekeeper" ? "create-session-button" : "create-presenter-button");
+    await join(first === "Timekeeper" ? display : old, code(creator));
+    await until(() => old.element("connected-state").textContent === "Presenter connected" && !old.element("bell-check-hint").hidden);
+    assert.equal(display.element("bell-check-hint").hidden, true);
+    assert.deepEqual(old.audio.strikes, []);
+    await old.dispatch("bell-button");
+    await until(() => old.element("bell-check-hint").hidden);
+    assert.deepEqual(old.audio.strikes, [1]);
+    assert.deepEqual(display.audio.strikes, []);
+    await old.dispatch("preset-tab-2");
+    await old.dispatch("sync-button");
+    await old.dispatch("handover-open");
+    await join(incoming, old.element("handover-code").textContent.replace(/ /g, ""));
+    assert.equal(incoming.element("handover-take").hidden, false);
+    assert.equal(incoming.element("handover-preset").textContent, old.element("handover-preset").textContent);
+    assert.equal(incoming.audio.unlocks, 0);
+    await incoming.dispatch("handover-take");
+    assert(incoming.audio.unlocks > 0);
+    await until(() => old.element("sync-title").textContent === "Handover complete"
+      && incoming.element("sync-title").textContent === "You are the timekeeper"
+      && code(display) === code(incoming));
+    assert.equal(display.element("sync-dialog").open, false);
+    assert.equal(incoming.element("time-digits").textContent, "08:00");
+    assert.match(incoming.element("handover-instruction").textContent, /silent mode.*Ring bell/);
+    await old.dispatch("handover-done"); await incoming.dispatch("handover-done");
+    await until(() => !incoming.element("bell-check-hint").hidden);
+    assert.equal(old.element("bell-check-hint").hidden, true);
+    assert.equal(display.element("bell-check-hint").hidden, true);
+    assert.deepEqual(incoming.audio.strikes, []);
+    await incoming.dispatch("bell-button");
+    await until(() => incoming.element("bell-check-hint").hidden);
+    assert.deepEqual(incoming.audio.strikes, [1]);
+    assert.deepEqual(display.audio.strikes, []);
+    await incoming.dispatch("start-button");
+    await until(() => display.document.body.dataset.state === "running");
+    assert.equal(old.document.body.dataset.state, "ready");
+    devices.forEach(device => device.clients.forEach(client => client.leave()));
+  });
+}

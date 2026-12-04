@@ -686,3 +686,82 @@ for (const kind of ['memory', 'D1']) {
     assert.equal(withoutViewer.data.state.revision, 1);
   });
 }
+
+for (const adapter of ['memory', 'D1']) {
+  test(`${adapter} ending the paired timer immediately retires only its Presenter invitation`, async t => {
+    const env = setup({ store: adapter === 'memory' ? new MemoryStore() : new D1Store(sqliteD1(t).db) });
+    const invite = () => env.request('/api/invitations', { method: 'POST', body: { preset: PRESET } });
+    const { data: used } = await invite();
+    const { data: unused } = await invite();
+    const host = await env.create();
+    const claim = target => env.request(`/api/sessions/${used.state.code}/pair`, {
+      method: 'POST', body: { sessionId: used.state.sessionId, destination: { code: target.code, sessionId: target.sessionId } },
+    });
+    assert.equal((await claim(host.state)).response.status, 200);
+    assert.equal((await env.request(`/api/sessions/${host.state.code}`, { method: 'DELETE', token: host.hostToken })).response.status, 200);
+    const second = await env.create();
+    assert.equal((await claim(second.state)).response.status, 404);
+    assert.equal((await env.request(`/api/sessions/${unused.state.code}`)).response.status, 200);
+  });
+
+  test(`${adapter} presenter invitation accepts a single destination and retries safely`, async t => {
+    const env = setup({ store: adapter === 'memory' ? new MemoryStore() : new D1Store(sqliteD1(t).db) });
+    const { data: invitation } = await env.request('/api/invitations', { method: 'POST', body: { preset: PRESET } });
+    const hosts = await Promise.all([env.create(), env.create()]);
+    const pair = (invite, target, sessionId = invite.state.sessionId) => env.request(`/api/sessions/${invite.state.code}/pair`, {
+      method: 'POST', body: { sessionId, destination: { code: target.state.code, sessionId: target.state.sessionId } },
+    });
+    assert.equal((await pair(hosts[0], hosts[1])).response.status, 404);
+    assert.equal((await pair(invitation, hosts[0], hosts[0].state.sessionId)).response.status, 404);
+    const claims = await Promise.all(hosts.map(host => pair(invitation, host)));
+    const winner = claims.findIndex(r => r.response.ok);
+    assert.notEqual(winner, -1);
+    assert.equal(claims[1 - winner].response.status, 409);
+    assert.equal((await pair(invitation, hosts[winner])).response.status, 200);
+    const { data } = await env.request(`/api/sessions/${invitation.state.code}`);
+    assert.deepEqual(data.state.destination, { code: hosts[winner].state.code, sessionId: hosts[winner].state.sessionId });
+    assert.equal(data.state.revision, 1);
+    assert.equal(JSON.stringify(data).includes(hosts[winner].hostToken), false);
+    assert.equal((await env.action(invitation, 'start')).response.status, 403);
+    assert.equal((await env.action(hosts[winner], 'start')).response.status, 200);
+    const timer = hosts[winner].state;
+    await env.request(`/api/sessions/${timer.code}?presenter=${timer.sessionId}`);
+    env.advance(59999);
+    assert.equal((await pair(invitation, hosts[winner])).response.status, 200);
+    env.advance(1);
+    assert.equal((await env.request(`/api/sessions/${invitation.state.code}`)).response.status, 404);
+    assert.equal((await env.request(`/api/sessions/${timer.code}`)).data.state.status, 'running');
+  });
+}
+
+for (const adapter of ['memory', 'D1']) {
+  test(`${adapter} handover requires the original controller, a real presenter and the locked successor`, async t => {
+    const env = setup({ store: adapter === 'memory' ? new MemoryStore() : new D1Store(sqliteD1(t).db) });
+    const original = await env.create();
+    const from = { code: original.state.code, sessionId: original.state.sessionId };
+    const create = path => env.request(path, { method: 'POST', body: { preset: PRESET, handoverFrom: from } });
+    const {data: offer} = await create('/api/invitations');
+    assert.equal(offer.state.expiresAt - offer.state.anchorServerMs, 600000);
+    const {data: next} = await create('/api/sessions');
+    const target = { code: next.state.code, sessionId: next.state.sessionId };
+    const act = (room, type, revision, dest = target) => env.request(`/api/sessions/${room.state.code}/actions`, {
+      method: 'POST', token: room.hostToken, body: { type, expectedRevision: revision, requestId: type + revision, target: dest },
+    });
+    assert.equal((await act(next, 'accept-handover', 0)).response.status, 409);
+    assert.equal((await act(next, 'start', 0)).response.status, 409);
+    assert.equal((await act(original, 'prepare-handover', 0)).response.status, 200);
+    assert.equal((await act(original, 'cancel-handover', 1)).response.status, 200);
+    assert.equal((await act(original, 'prepare-handover', 2)).response.status, 200);
+    await env.request(`/api/sessions/${target.code}?presence=1`, {token:next.hostToken});
+    await env.request(`/api/sessions/${target.code}?presence=1`);
+    assert.equal((await act(original, 'commit-handover', 3)).response.status, 409);
+    await env.request(`/api/sessions/${target.code}?presence=1&presenter=${target.sessionId}`);
+    assert.equal((await act(original, 'commit-handover', 3)).response.status, 200);
+    assert.equal((await act(original, 'start', 4)).response.status, 409);
+    assert.equal((await act(original, 'cancel-handover', 4)).response.status, 409);
+    assert.equal((await act(next, 'accept-handover', 0)).response.status, 200);
+    const accepted = await act(next, 'start', 1);
+    assert.equal(accepted.data.state.status, 'running');
+    assert.deepEqual(accepted.data.state.preset, original.state.preset);
+  });
+}
