@@ -65,7 +65,7 @@ Open [Presentation Timer](https://icetype.github.io/presentation-timer/) on both
 | Clock desk | **Timekeeper** | Scan the QR at the lectern to join as Presenter. |
 | Lectern | **Presenter** | Scan the QR at the clock desk to join as Timekeeper. |
 
-Alternatively, enter all six digits under **Connect → Join session** and press **Join**, including any leading zero. For either a connection or a handover, use **Copy link** to share the invitation link.
+Alternatively, enter all six digits under **Connect → Join session** and press **Join**, including any leading zero. For either a connection or a handover, use **Copy link** to share the invitation link. If you use a custom relay, the QR code and invitation link include its URL. When joining by six-digit code, set Server to the same URL on the joining device.
 
 **One Timekeeper can connect to multiple Presenter displays at once.** On each additional display, scan the same QR code or enter the six-digit code shown on the Timekeeper. If a Presenter created the session, its invitation accepts one Timekeeper. Use that Timekeeper’s code for all additional displays.
 

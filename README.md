@@ -65,7 +65,7 @@
 | 時計係 | **Timekeeper** | 演台でQRを読むと、Presenterとして参加します。 |
 | 演台 | **Presenter** | 時計係がQRを読むと、Timekeeperとして参加します。 |
 
-QRの代わりに **Connect → Join session** に6桁のコードを入力し、**Join** を押しても接続できます。先頭の0も入力してください。接続・交代のどちらも、**Copy link** で招待リンクを渡せます。
+QRの代わりに **Connect → Join session** に6桁のコードを入力し、**Join** を押しても接続できます。先頭の0も入力してください。接続・交代のどちらも、**Copy link** で招待リンクを渡せます。中継サーバーを指定している場合、QRと招待リンクにはサーバーURLも含まれます。6桁コードで参加するときは、参加端末の Server 欄にも同じURLを設定してください。
 
 **Timekeeper 1台に、複数のPresenterを同時に接続できます。** 追加する各端末で、Timekeeperに表示された同じQRを読むか、6桁コードを入力します。Presenterから招待した場合、最初のTimekeeper 1台が参加した後は、そのTimekeeperのコードを使います。
 

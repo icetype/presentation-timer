@@ -39,7 +39,7 @@ button:disabled, fieldset:disabled input { opacity: .4; cursor: default; }
 .preset-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: min(540px,52%); gap: 8px; }
 .preset-tab { min-width: 0; min-height: 62px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; background: transparent; color: #aab2bf; border: 1px solid transparent; border-radius: 9px; padding: 8px 14px; cursor: pointer; }
 .preset-tab.selected { border-color: #46536b; background: #1b2535; color: #f4f7ff; }
-.preset-tab-name { font-size: 16px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preset-tab-name { font-size: 19px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preset-tab-duration { font-size: 15px; font-variant-numeric: tabular-nums; }
 .header-actions { display: flex; align-items: center; gap: 4px; }
 .header-actions .button { font-size: 16px; padding-inline: 12px; }
@@ -182,8 +182,8 @@ input[aria-invalid="true"] { border-color: var(--red) !important; }
   .app-shell { padding: 10px 12px 26px; gap: 6px; min-height: 440px; }
   .app-header { flex-wrap: wrap; justify-content: center; gap: 6px; }
   .preset-tabs { width: 100%; gap: 5px; }
-  .preset-tab { align-items: center; min-height: 56px; padding: 6px; }
-  .preset-tab-name { font-size: 15px; }
+  .preset-tab { align-items: center; min-height: 56px; padding: 6px 3px; }
+  .preset-tab-name { font-size: clamp(15px, 4.4vw, 17px); }
   .preset-tab-duration { font-size: 14px; }
   .header-actions { width: 100%; justify-content: center; }
   .header-actions .button { min-height: 44px; min-width: 64px; }
@@ -240,7 +240,8 @@ input[aria-invalid="true"] { border-color: var(--red) !important; }
   .app-header { gap: 4px; }
   .header-actions .button { min-width: 40px; min-height: 40px; padding-inline: 4px; }
   .preset-tab { padding-inline: 4px; }
-  .preset-tab-name, .preset-tab-duration { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .preset-tab-name { font-size: 15px; }
+  .preset-tab-duration { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
   .button.control { min-height: 44px; }
   body:not(.speaker-mode) .audio-recovery { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 52px); }
 }
