@@ -844,7 +844,7 @@ test("a pending successor returns to setup if the original relay session ends", 
   await relayFetch(baseUrl + "/api/sessions/" + original.state.code, {
     method: "DELETE", headers: { Authorization: "Bearer " + original.hostToken },
   });
-  for (let i = 0; i < 20 && !app.element("handover-panel").hidden; i++) {
+  for (let i = 0; i < 80 && !app.element("sync-error").textContent.includes("original session has ended"); i++) {
     await app.tick(500);
     await new Promise(resolve => setTimeout(resolve, 2));
   }

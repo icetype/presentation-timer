@@ -268,10 +268,10 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
 }
 
 #handover-panel p { line-height: 1.5; }
-#handover-share { display: grid; justify-items: center; gap: 8px; margin-block: 16px; }
+#handover-share { display: grid; justify-items: center; gap: 2px; margin-block: 8px; }
 #handover-share span, #handover-preset { color: var(--muted); }
 #handover-code { font-size: clamp(2.2rem, 9vw, 3rem); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
-#handover-qr { margin: 2px auto; }
+#handover-qr { margin: 0 0 4px; }
 .handover-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .handover-actions button { min-height: 48px; }
 
@@ -284,4 +284,22 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
 @media (min-width: 480px) and (max-height: 420px) {
   .session-code-card { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
   .session-code-card strong { font-size: 32px; }
+}
+
+/* Put the full scannable code first, including on short in-app browser screens. */
+#handover-panel[data-mode="offering"] { text-align: center; }
+#handover-panel[data-mode="offering"] p { margin-block: 8px; }
+@media (min-width: 480px) and (max-height: 420px) {
+  #handover-panel[data-mode="offering"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+  }
+  #handover-panel[data-mode="offering"] #handover-share { display: contents; }
+  #handover-qr { align-self: start; grid-column: 1; grid-row: 1 / span 5; width: clamp(120px, 46svh, 180px); }
+  #handover-code { justify-self: center; font-size: 32px; line-height: 1.15; }
+  #handover-panel[data-mode="offering"] .handover-actions { grid-row: 4; }
+  #handover-panel[data-mode="offering"] #handover-preset { grid-row: 5; }
+  #handover-panel[data-mode="offering"] :is(#handover-code, #handover-share span, p, .handover-actions) { grid-column: 2; }
 }

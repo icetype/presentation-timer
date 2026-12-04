@@ -511,7 +511,7 @@
     $("close-sync").hidden = Boolean(mode);
     const copy = {
       creating: ["Hand over timer", "Creating a code for the next timekeeper…"],
-      offering: ["Hand over timer", "Keep this tab open. On the next timekeeper’s device, scan the QR or enter the handover code under Join session."],
+      offering: ["Hand over timer", "Scan on the next device. Keep this tab open."],
       checking: ["Connecting the presenter", "The next timekeeper has accepted. Keep this tab open until the presenter connects. You can still cancel."],
       finishing: ["Finishing handover", "The presenter reached the new device. Keep this tab open while the new timekeeper takes control."],
       take: ["Take over as timekeeper?", "Check the times, then select Take over to control the next talk from this device."],
@@ -525,6 +525,7 @@
     const offer = offerClient?.getView();
     const url = mode === "offering" && offer?.state ? displayLink(offer, offerClient) : "";
     $("handover-share").hidden = !url;
+    $("handover-copy").hidden = !url;
     if (url) text($("handover-code"), prettyCode(offerClient.code));
     if (url !== lastHandoverQr) { lastHandoverQr = url; drawQr($("handover-qr"), url); }
     const preset = view?.state?.preset;
@@ -539,6 +540,7 @@
     $("handover-done").hidden = !["sent", "received"].includes(mode);
     text($("handover-done"), mode === "received" ? "Show timer" : "Done");
     if (changed && $("sync-dialog").open) {
+      if (mode === "offering") $("sync-dialog").scrollTop = 0;
       const action = mode === "take" ? $("handover-take") : $("handover-done");
       if (!action.hidden && !action.disabled) action.focus();
     }
