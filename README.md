@@ -80,7 +80,7 @@
 | 演台（Presenter） | 時計係で **Reconnect**（他の演台が接続中なら **6桁コード**）を押す | 演台でQRを読み、リンクを開く |
 | 時計係（Timekeeper） | 再接続中の演台で **Reconnect** を押す | 元の時計係のスマホでQRを読み、前と同じブラウザーで開く |
 
-別のブラウザーでは、同じQRを読み、Continue timer を押すと、演台の経過時間、計時・停止状態、使用中のプリセットを引き継ぎます。
+別のブラウザーでは、同じQRのリンクを開くと、演台の経過時間、計時・停止状態、使用中のプリセットを引き継ぎます。
 
 演台でQRを読めない場合は、時計係の **Copy link** で招待リンクを送り、演台で開きます。[接続状態と復帰のヘルプ](https://icetype.github.io/presentation-timer/guide.ja.html#connections)
 

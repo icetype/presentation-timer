@@ -370,6 +370,8 @@
     text(presence, presenterOnline ? "Presenter online" : "Presenter offline");
     document.body.classList.toggle("shared-viewer", isViewer());
     text($("sync-button-label"), presenterOffline ? "Reconnect" : active ? prettyCode(syncClient.code) : "Connect");
+    $("sync-button").classList.toggle("reconnect-action", presenterOffline);
+    $("exit-speaker-button").classList.toggle("reconnect-action", timekeeperOffline);
     text($("exit-speaker-label"), timekeeperOffline ? "Reconnect" : isViewer() ? "Connection" : "Exit display");
     $("exit-speaker-glyph").setAttribute("href", isViewer() ? "#i-link" : "#i-close");
     $("sync-button").dataset.connected = String(Boolean(view?.connected));
@@ -1003,7 +1005,7 @@
     const Client = transport === "peer" ? window.PresentationTimerPeer?.SessionClient : window.PresentationTimerSync.SessionClient;
     if (!Client) throw new Error("Connection service unavailable. Reload this page.");
     syncClient = new Client({ baseUrl, onChange: onSessionChange, trackPresence: true });
-    if (role === "viewer" || role === "inviter") setSpeakerView(true);
+    if (role === "inviter" || (role === "viewer" && !new URL(window.location.href).searchParams.has("pair"))) setSpeakerView(true);
   }
 
   function followTimekeeper(target) {
@@ -1308,18 +1310,12 @@
           await connectSession("host", code, saved);
         } else if (/^\d{6}$/.test(url.searchParams.get("inviteRoom")) &&
             window.PresentationTimerSync.isValidSessionId(url.searchParams.get("inviteSession"))) {
-          openSyncDialog();
-          $("sync-setup").hidden = true;
-          $("new-clock-panel").hidden = false;
-          text($("sync-title"), "Reconnect timekeeper");
-          $("new-clock-start").onclick = () => {
-            url.searchParams.set("room", url.searchParams.get("inviteRoom"));
-            url.searchParams.set("session", url.searchParams.get("inviteSession"));
-            url.searchParams.set("pair", "1");
-            url.searchParams.set("usePresenterClock", "1");
-            for (const key of ["reconnect", "inviteRoom", "inviteSession"]) url.searchParams.delete(key);
-            window.location.replace(url.href);
-          };
+          url.searchParams.set("room", url.searchParams.get("inviteRoom"));
+          url.searchParams.set("session", url.searchParams.get("inviteSession"));
+          url.searchParams.set("pair", "1");
+          url.searchParams.set("usePresenterClock", "1");
+          for (const key of ["reconnect", "inviteRoom", "inviteSession"]) url.searchParams.delete(key);
+          window.location.replace(url.href);
         } else {
           openSyncDialog();
           text($("sync-error"), "On the original timekeeper device, reload the timer tab. If you closed it, open this link in the browser you used before. For a different browser, select Reconnect on the presenter and scan the refreshed QR.");
@@ -1748,12 +1744,15 @@
       text($("phase-announcement"), state.phase === "warning" ? "Reminder." : state.phase === "qa" ? "Q and A." : state.phase === "overtime" ? "Overtime." : "Presentation.");
       lastPhase = state.phase;
     }
-    if (shared?.state?.invitation && !TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)) {
-      text($("phase-heading"), "WAITING FOR TIMEKEEPER");
+    const connecting = shared && !TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)
+      && (!shared.state || (shared.state.invitation && !shared.state.recoveredClock));
+    $("timer-face").classList.toggle("connection-pending", Boolean(connecting));
+    if (connecting) {
+      const label = syncIntent === "inviter" ? "Waiting for timekeeper" : "Connecting…";
+      text($("phase-heading"), label);
       $("phase-heading").classList.remove("phase-hidden");
       $("phase-heading").setAttribute("aria-hidden", "false");
-      text($("time-digits"), "—");
-      $("countdown").setAttribute("aria-label", "Waiting for timekeeper");
+      $("pause-indicator").hidden = true;
     } else if (shared && TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)) {
       const message = shared.connectionStatus === "expired" ? "SESSION ENDED"
         : shared.connectionStatus === "replaced" ? "SESSION CHANGED" : "DISCONNECTED";
@@ -1762,12 +1761,8 @@
       $("countdown").setAttribute("aria-label", message.toLowerCase());
       text($("phase-announcement"), `${message.toLowerCase()}.`);
       $("pause-indicator").hidden = true;
-    } else if (shared && !shared.state) {
-      text($("phase-heading"), "CONNECTING");
-      text($("time-digits"), "--:--");
-      $("countdown").setAttribute("aria-label", "Connecting");
-      $("pause-indicator").hidden = true;
     }
+    $("countdown").setAttribute("aria-hidden", String(Boolean(connecting)));
     const signature = `${$("phase-heading").textContent}:${formatTime(state.displaySeconds).length}:${runState}:${shared?.connectionStatus || "local"}`;
     if (signature !== layoutSignature) {
       layoutSignature = signature;
@@ -2035,11 +2030,7 @@
     if (!$("sync-dialog").open) {
       if (!recoveryInvite) recoveryOwner = null;
       cancelSyncDialogClose(true);
-      if (!$("new-clock-panel").hidden) {
-        $("new-clock-panel").hidden = true;
-        lastSyncRender = "";
-        renderSync();
-      }
+
     }
   });
   $("create-session-button").addEventListener("click", () => connectSession("host"));

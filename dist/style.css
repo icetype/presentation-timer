@@ -377,3 +377,20 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
 .disconnect-label { font-weight: 700; white-space: nowrap; }
 
 body.speaker-mode:has(#disconnect-notice:not([hidden])) .display-toolbar { opacity: 1; }
+
+body.speaker-mode .disconnect-notice {
+  position: fixed;
+  bottom: max(3px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+#sync-button.reconnect-action, #exit-speaker-button.reconnect-action {
+  color: var(--yellow);
+  border-color: currentColor;
+}
+
+.connection-pending .countdown { visibility: hidden; }
+.connection-pending .phase-heading { font-size: 1.25rem !important; }
+.connection-pending + .timeline { visibility: hidden; }

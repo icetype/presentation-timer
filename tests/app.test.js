@@ -164,6 +164,7 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
     fetch: fetchImpl || (async () => { throw new Error("Unexpected network request in app regression test"); }),
   });
   context.window = context;
+  context.location.replace = href => { context.location = new URL(href); };
   context.history = { replaceState(_state, _unused, url) { context.location = new URL(url, context.location); } };
   context.navigator = { wakeLock: { request(type) {
     assert.equal(type, "screen");
@@ -363,6 +364,7 @@ test("Timekeeper connection status updates without a new timer revision for peer
     assert.equal(app.element("presenter-status").hidden, viewerCount === 0);
     assert.equal(app.element("disconnect-notice").hidden, expected !== "Presenter offline");
     if (expected === "Presenter offline") assert.equal(app.element("sync-title").textContent, "Reconnect presenter");
+    assert.equal(app.element("sync-button").classList.contains("reconnect-action"), expected === "Presenter offline");
     assert.equal(app.element("sync-button-label").textContent, expected === "Presenter offline" ? "Reconnect" : "012 345");
   }
   client.publish({ connectionStatus: "reconnecting" });
@@ -425,8 +427,11 @@ test("relay Timekeeper waits for Presenter acknowledgement and successful joins 
       assert(app.document.body.classList.contains("speaker-mode"));
       await app.tick(1000);
       assert.equal(dialog.open, true, `${transport}: a Join still in progress stays open`);
+      assert.equal(app.element("countdown").getAttribute("aria-hidden"), "true");
       app.clients[0].completeJoin();
       await flush();
+      assert.equal(app.element("countdown").getAttribute("aria-hidden"), "false");
+      assert.match(app.element("time-digits").textContent, /^\d+:\d{2}$/);
     }
     assert.equal(app.element("connected-state").textContent, "Connected");
     if (role === "host") {
@@ -1106,8 +1111,11 @@ test("a disconnected lectern shows a scannable recovery QR and the pinned room c
     assert.equal(link.searchParams.has("pair"), false);
     const stranger = await appFixture({ url: link.href });
     assert.equal(stranger.clients.length, 0);
-    assert.equal(stranger.element("new-clock-panel").hidden, false);
-    assert.equal(stranger.element("sync-setup").hidden, true);
+    assert.equal(stranger.currentUrl().searchParams.get("room"), link.searchParams.get("inviteRoom"));
+    assert.equal(stranger.currentUrl().searchParams.get("session"), link.searchParams.get("inviteSession"));
+    assert.equal(stranger.currentUrl().searchParams.get("usePresenterClock"), "1");
+    assert.equal(stranger.currentUrl().searchParams.has("reconnect"), false);
+    assert.equal(app.element("exit-speaker-button").classList.contains("reconnect-action"), true);
     client.publish({ connectionStatus: "expired" });
     assert.equal(app.element("display-link-qr").hidden, true);
     assert.equal(app.element("display-link-input").value, "");
@@ -1226,7 +1234,7 @@ test("a timekeeper recovery QR does not restore a saved presenter as the timekee
   await display.pagehide(false);
   const wrongDevice = await appFixture({ browserStorage, url });
   assert.equal(wrongDevice.clients.length, 0);
-  assert.equal(wrongDevice.element("new-clock-panel").hidden, false);
+  assert.equal(wrongDevice.currentUrl().searchParams.get("pair"), "1");
 });
 
 test("a duplicate timekeeper tab cannot restore controls while the original holds the session", async () => {
