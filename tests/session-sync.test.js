@@ -340,11 +340,11 @@ test("a slow scheduled response stays connected for the polling interval plus re
   assert.ok(f.changes.filter(change => change.state).every(change => change.connected), "no false reconnect event");
 });
 
-test("timed-out polls reconnect with 4, 8, 16, and 30 second backoff and recover the normal interval", async (t) => {
+test("after a timeout retries start at half a second, cap at four seconds, and recover the normal interval", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const f = fixture(t, ({ answer, calls }) => {
     if (calls.length === 2) return new Promise(() => {});
-    if (calls.length >= 3 && calls.length <= 5) throw new Error("offline");
+    if (calls.length >= 3 && calls.length <= 6) throw new Error("offline");
     return answer({ state: state({ status: "running", revision: 1 }) }, 200, 0);
   }, { pollIntervalMs: undefined });
   await f.client.join("012345");
@@ -355,17 +355,29 @@ test("timed-out polls reconnect with 4, 8, 16, and 30 second backoff and recover
   assert.equal(f.client.getView().connectionStatus, "reconnecting");
   assert.match(f.client.getView().error, /timed out/);
   assert.equal(f.client.getView().elapsedMs, 5500);
-  for (const [delay, requests] of [[4000, 3], [8000, 4], [16000, 5], [30000, 6]]) {
+  for (const [delay, requests] of [[500, 3], [1000, 4], [2000, 5], [4000, 6], [4000, 7]]) {
     await tick(t, f, delay - 1);
-    assert.equal(f.calls.length, requests - 1, "an outage does not speed up polling");
+    assert.equal(f.calls.length, requests - 1, "no duplicate request before the retry deadline");
     await tick(t, f, 1);
     assert.equal(f.calls.length, requests);
   }
   assert.equal(f.client.getView().connected, true);
   await tick(t, f, 1999);
-  assert.equal(f.calls.length, 6);
+  assert.equal(f.calls.length, 7);
   await tick(t, f, 1);
-  assert.equal(f.calls.length, 7, "successful requests restore the two-second interval");
+  assert.equal(f.calls.length, 8, "successful requests restore the two-second interval");
+});
+
+test("a rate-limited relay does not receive rapid retries", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture(t, ({ answer, calls }) => calls.length === 2
+    ? answer({}, 429, 0) : answer({ state: state() }, 200, 0), { pollIntervalMs: 2000 });
+  await f.client.join("012345");
+  await tick(t, f, 2000);
+  await tick(t, f, 3999);
+  assert.equal(f.calls.length, 2);
+  await tick(t, f, 1);
+  assert.equal(f.client.getView().connected, true);
 });
 
 test("invalid timer intervals cannot create a request loop or overflow browser timers", () => {

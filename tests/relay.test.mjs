@@ -670,20 +670,24 @@ for (const kind of ['memory', 'D1']) {
     const joined = await viewer();
     assert.equal(joined.data.presenterOnline, true);
     assert.equal(joined.data.timekeeperOnline, true);
-    env.advance(7000);
+    env.advance(4999);
     assert.equal((await env.action(room, 'start')).response.status, 200);
     assert.equal((await viewer()).data.timekeeperOnline, true);
-    env.advance(8000);
+    env.advance(1);
     const withoutHost = await viewer();
     assert.equal(withoutHost.data.timekeeperOnline, false);
     assert.equal(withoutHost.data.presenterOnline, true);
     assert.equal(withoutHost.data.state.status, 'running');
-    env.advance(15000);
+    env.advance(4998);
+    assert.equal((await host()).data.presenterOnline, true);
+    env.advance(1);
     const withoutViewer = await host();
     assert.equal(withoutViewer.data.presenterOnline, false);
     assert.equal(withoutViewer.data.presenterJoined, true);
     assert.equal(withoutViewer.data.timekeeperOnline, true);
     assert.equal(withoutViewer.data.state.revision, 1);
+    await viewer();
+    assert.equal((await host()).data.presenterOnline, true);
   });
 }
 

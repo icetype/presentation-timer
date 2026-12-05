@@ -36,8 +36,8 @@
           <li><a href="#bell-times">ベル時刻を設定する</a></li>
           <li><a href="#timer-sound">表示とベルの使い方</a></li>
           <li><a href="#two-screens">Presenterを接続する</a></li>
+          <li><a href="#connections">接続状態と復帰</a></li>
           <li><a href="#handover">時計係の交代</a></li>
-          <li><a href="#connections">接続方法について</a></li>
           <li><a href="#troubleshooting">困ったときは</a></li>
           <li><a href="#shortcuts">キーボード操作</a></li>
         </ul>
@@ -123,56 +123,36 @@
 
         <section id="two-screens" aria-labelledby="two-screens-title">
           <h2 id="two-screens-title">Presenterを接続する</h2>
-          <p><b>Timekeeper（操作側）</b>と<b>Presenter（講演者側・表示専用）</b>の両方で、<strong>同じアプリのURL</strong>を開きます。スマートフォン、タブレット、パソコンのいずれも使えます。</p>
-          <p><b>How will you use this device?</b> では、いま操作している端末の役割を選びます。QRを読む端末には、もう一方の役割が自動で割り当てられます。</p>
-          <ul class="steps">
-            <li><b>時計係が先なら</b> 時計係の端末で <b>Connect</b> を押し、<b>Timekeeper</b> を選び、演台の端末でQRを読みます。</li>
-            <li><b>演台が先なら</b> 演台の端末で <b>Connect</b> を押し、<b>Presenter</b> を選び、時計係の端末でQRを読みます。</li>
-          </ul>
-          <p>QRの代わりに <b>Connect → Join session</b> に6桁のコードを入力し、<b>Join</b> を押しても接続できます。先頭の0も入力してください。接続・交代のどちらも、<b>Copy link</b> で招待リンクを渡せます。中継サーバーを指定している場合、QRと招待リンクにはサーバーURLも含まれます。6桁コードで参加するときは、参加端末の Server 欄にも同じURLを設定してください。</p>
-          <p><b>Timekeeper 1台に、複数のPresenterを同時に接続できます。</b>追加する各端末で、Timekeeperに表示された同じQRを読むか、6桁コードを入力します。Presenterから招待した場合、最初のTimekeeper 1台が参加した後は、そのTimekeeperのコードを使います。</p>
-          <p>セッション作成・交代後、Timekeeperが操作可能になると、タイマーの開始前に <b>Sound check</b> と表示されます。携帯端末は消音モードを解除し、<b>Ring bell</b> を押して音を確認してください。</p>
-          <div class="example">
-            <h3>先頭の0も含めて6桁</h3>
-            <p><span class="code">042 718</span> と表示されたら、<b>042718</b> と入力します。空白付きのコードを貼り付けても使えます。</p>
-          </div>
-          <p>セッションの作成・参加が成功すると、その端末の単独タイマーはリセットされます。同じタブを再読み込みすると、単独タイマーの計時を復元できます。進行中のセッションにPresenterを追加した場合は、タイムキーパーの計時がそのまま続きます。</p>
-          <p><strong>同じ端末で次の発表へ進むときは、Resetを押します。</strong>接続し直す必要はありません。共有を終えるときは、タイムキーパーの画面上部の6桁コードを押して <b>End session</b> を選びます。Presenter側の <b>Connection → Leave</b> は、その画面だけを退出させます。</p>
-          <p>接続は<b>作成から24時間で期限切れ</b>になります。一時停止・リセット・再読み込みでは延長されません。期限が切れたら、新しいセッションを作成してください。</p>
-          <h3 id="handover">休憩中に時計係の端末を交代する</h3>
           <ol class="steps">
-            <li>前任者が接続画面で Hand over を選びます。計時中・一時停止中はリセットを確認します。</li>
-            <li>後任者が交代用QRまたは招待リンクを開くと、自動で時計係になります。6桁の交代コードを入力して Join でも参加できます。</li>
-            <li>演台の画面は開いたままにします。交代が完了すると、前任・後任の端末は完了表示のあと、自動でタイマーに戻ります。後任には3つのプリセット、選択状態、アプリの音量と自動ベルの設定が引き継がれます。</li>
+            <li><strong>時計係で招待する</strong>アプリで <b>Connect → Timekeeper</b> を選びます。公開版では両端末をインターネットにつなぎ、通常は <b>Server</b> を空欄（Automatic）にします。</li>
+            <li><strong>演台でQRを読む</strong>演台の端末が表示専用の <b>Presenter</b> になります。QRを読めないときは <b>Copy link</b> のリンクを開くか、同じアプリの <b>Connect → Join session</b> に6桁のコードを入力して <b>Join</b> を押します。先頭の0も入力してください。</li>
+            <li><strong>発表前に確認する</strong>時計係に <b>Presenter connected</b> と表示されたら、両画面の時間を見比べ、時計係で <b>Ring bell</b> を押して音を確かめます。</li>
           </ol>
-          <p>最初にどちらが招待した場合も手順は同じです。後任者を待っている間は前任者が <b>Cancel handover</b> を押して交代を取り消せます。リセット後のタイマーは開始前の状態に留まります。未使用の交代コードは10分で失効します。同じ端末を次の時計係に手渡す場合は、そのまま使えます。</p>
-          <details>
-            <summary>接続先を間違えないためには</summary>
-            <div>
-              <p><b>Copy link</b> のリンクを使うか、6桁のコードをよく確認してください。セッションの作成時には空いているコードが選ばれますが、入力を間違えると別のタイマーを表示する場合があります。</p>
-              <p>接続後は同じセッションであることを確認して再接続します。終了後にコードが再利用された場合も、保存した接続や古い表示用リンクから別のタイマーへ切り替わることはありません。</p>
-            </div>
-          </details>
+          <p>演台を先に準備する場合は、演台で <b>Connect → Presenter</b> を選び、時計係がQRを読みます。表示を増やすときは、追加する端末で時計係のQRを読みます。発表中でも追加できます。</p>
+          <p>会場で接続できない場合は、<a href="#connection-help">同じWi-Fiで接続できないときの対処</a>をご覧ください。</p>
+          <p>同じ端末で次の発表に進むときは <b>Reset</b> を押します。共有を終えるときは、時計係で画面上部の6桁コードを押して <b>End session</b> を選びます。Presenterの <b>Leave</b> はその画面だけを切断します。</p>
         </section>
 
         <section id="connections" aria-labelledby="connections-title">
-          <h2 id="connections-title">接続方法について</h2>
-          <p>通常は <b>Connect → Server</b> を空欄（Automatic）のまま使います。</p>
-          <h3>GitHub Pages版を使う場合</h3>
-          <p>両端末にインターネット接続が必要です。アカウント登録やサーバー設定は不要です。</p>
-          <p>最初のPresenterを待つ間は <b>Waiting for presenter</b> と表示されます。P2Pでは複数台が接続すると <b>2 presenters connected</b> のように台数が表示されます。リレーでは1台以上がオンラインなら <b>Presenter connected</b> と表示されます。</p>
-          <p>会場Wi-Fiで直接つながらない場合は、<a href="#relay">中継サーバーを使う</a>か、<a href="#connection-help">片方の端末を携帯回線に切り替える</a>方法があります。</p>
-          <h3>携帯回線での通信量</h3>
-          <p>Timekeeper 1台とPresenter 1台を安定した回線で同期した場合、<b>中継サーバー方式では端末1台あたり約2.2 MB/時（0.0022 GB/時）</b> です。これはローカルで測ったHTTP通信量を1時間に換算した値です。P2P方式では、約2秒ごとに送受信するタイマーデータ本体が約1.0 MB/時です。携帯回線の実際の使用量は、通信方式、初回の読み込み、再接続などで変わります。</p>
-          <h3 id="relay">中継サーバーを使う場合</h3>
-          <p>大学や学会会場では、同じWi-Fiに接続していても、端末間の直接通信（P2P）が制限されることがあります。両端末から同じ中継サーバーに接続できれば、会場のWi-Fiのままタイマーを同期できます。</p>
-          <p>Cloudflareなどの中継サーバー方式では、操作がPresenterに反映されるまで、通常は最大約2秒と通信時間がかかります。時間の進行は同期され、更新が届くとその時点の経過時間に追いつきます。</p>
-          <p>接続ボタンでPresenterの通信状況を確認できます。Timekeeperがリレーへの接続を失ったら、接続画面の <b>Continue on this device</b> で、現在の時間から単独計時を続けられます。共有を再開するときは新しいセッションを作成してください。</p>
-          <p>Cloudflareを使う場合は、<a href="https://github.com/icetype/presentation-timer/blob/main/README.md#cloudflare" target="_blank" rel="noopener">READMEの設定手順</a>をご覧ください。</p>
-          <details>
-            <summary>インターネットなしで2台をつなぐには</summary>
-            <div><p>同じLAN内にローカル中継サーバーを用意します。準備と起動の手順は<a href="https://github.com/icetype/presentation-timer/blob/main/README.md" target="_blank" rel="noopener">README</a>をご覧ください。両端末からサーバーへ接続できるネットワークを使い、使用中はサーバーを起動したままにしてください。</p></div>
-          </details>
+          <h2 id="connections-title">接続状態と復帰</h2>
+          <dl class="controls">
+            <div><dt>Waiting for presenter</dt><dd>最初のPresenterの参加を待っています。演台の端末でQRを読んでください。</dd></div>
+            <div><dt>Presenter connected</dt><dd>表示端末が1台以上つながっています。直接接続では、複数台になると台数を表示します。</dd></div>
+            <div><dt>Presenter offline</dt><dd>時計係から見て通信中のPresenterがいません。中継サーバーでは最後の通信記録から5秒でオフラインと判定し、時計係の次の確認で表示します（通常は記録から約5〜7秒、通信遅延を除く）。</dd></div>
+            <div><dt>Reconnecting…</dt><dd>この端末が自動で再接続しています。切断中も時間表示は動きます。復帰すると、時計係がその間に行った一時停止・再開・リセットを含めて、現在の時間に揃います。</dd></div>
+          </dl>
+          <h3>発表中に切れたら</h3>
+          <p>時計係のタブを開いたまま、Presenterの画面を前面に戻してください。自動で復帰しない場合は、そのPresenterで <b>Connection → Leave</b> を押し、時計係の現在のQRをもう一度読みます。</p>
+          <p>時計係自身が中継サーバーにつながらない場合は、<b>Continue on this device</b> で現在の時間から単独計時を続けられます。共有を再開するときや、セッションが作成から24時間で期限切れになったときは、新しいセッションを作ります。</p>
+        </section>
+
+        <section id="handover" aria-labelledby="handover-title">
+          <h2 id="handover-title">時計係の交代</h2>
+          <ol class="steps">
+            <li><strong>前任者</strong>演台の画面は開いたまま、接続画面で <b>Hand over</b> を選びます。計時中・一時停止中はリセットを確認します。</li>
+            <li><strong>後任者</strong>交代用QRを読みます。招待リンクまたは6桁の交代コードでも参加できます。完了すると両端末が自動でタイマーに戻ります。</li>
+          </ol>
+          <p>後任には3つのプリセット、選択状態、音量、自動ベルの設定が引き継がれます。交代コードは10分間有効で、待機中は <b>Cancel handover</b> で取り消せます。同じ端末を手渡す場合はそのまま使えます。</p>
         </section>
 
         <section id="troubleshooting" aria-labelledby="troubleshooting-title">
@@ -181,25 +161,13 @@
             <summary>ベルの音が出ない</summary>
             <div><p><b>タイムキーパー側</b>で <b>Ring bell</b> を押してください。端末の音量、タブのミュート、音声の出力先、Settingsの音量を確認します。iPhoneのSafariでは消音モードを解除して試してください。Androidでは着信を消音にしていてもベルが鳴ることがあります。端末のメディア音量を確認してください。自動ベルが鳴らない場合は <b>Auto bells</b> をオンにしてください。</p></div>
           </details>
-          <details>
-            <summary id="connection-help">Presenter画面を接続できない／同じWi-Fiでつながらない</summary>
-            <div>
-              <p>更新後にQRが表示されない場合は、6桁コードまたは <b>Copy link</b> で参加できます。発表の合間に両端末のタブを再読み込みしてください。</p>
-              <p>先頭の0を含む6桁のコードと、両端末のアプリURLを確認してください。中継サーバーを設定していなければServerは空欄にし、タイムキーパーのタブを開いたままにします。</p>
-              <p>両端末を会場Wi-Fiのまま使うには、<a href="#relay">中継サーバーを使います</a>。中継サーバーを用意していない場合は、次の手順を試してください。</p>
-              <ol>
-                <li>片方は会場のWi-Fiのままにし、もう片方を<b>携帯回線を使うテザリング</b>やモバイル通信に切り替えます。TimekeeperとPresenterのどちらを切り替えても構いません。</li>
-                <li>Presenter側で <b>Connection unavailable</b> と表示されている場合は、接続画面で <b>Leave</b> を押します。</li>
-                <li>Presenter側で <b>Connect</b> を開き、Timekeeperの現在の6桁コードを入力して <b>Join</b> を押します。</li>
-              </ol>
-              <p>この方法でも接続できない場合があります。本番前に、実際に使う端末と回線で確認してください。ローカル中継サーバーを使う場合は、両端末からそのサーバーにつながるネットワークが必要です。</p>
-            </div>
-          </details>
-          <details>
-            <summary>「Reconnecting…」と表示される／時間が合わない</summary>
-            <div>
-              <p>再接続中です。切断中のPresenterは最後に受信した状態で表示を続けますが、新たな一時停止・リセット・終了は反映できません。復帰しない場合はPresenter側で <b>Leave → Connect → Join</b> と操作してください。</p>
-              <p>タイムキーパーのタブは開いたままにしてください。GitHub Pages版では、タブを閉じると接続が途切れます。再読み込み後に復元できない場合や、セッションが終了・期限切れの場合は、新しいセッションを作ります。</p>
+          <details id="connection-help">
+            <summary>同じWi-Fiで接続できない</summary>
+            <div id="relay">
+              <p>大学や会場のWi-Fiでは、端末間の直接通信が制限されることがあります。両端末を会場Wi-Fiのまま使うには、それぞれが接続できる中継サーバーを使います。</p>
+              <p>招待する端末で <b>Connect → Server</b> にサーバーURLを入力してからセッションを作ります。QRと招待リンクにはURLも含まれます。6桁コードで参加する場合は、参加端末の <b>Server</b> にも同じURLを入力します。<a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.ja.md" target="_blank" rel="noopener">Cloudflare中継サーバーの設定手順</a></p>
+              <p>中継サーバーがなければ、どちらか1台を携帯回線に切り替えて接続し直します。安定した回線での通信量の目安は、1台あたり中継方式で約2.2 MB/時、直接接続ではタイマーデータ本体で約1.0 MB/時です。</p>
+              <p>インターネットのない会場では、両端末から接続できるLAN内にローカル中継サーバーを用意します。<a href="https://github.com/icetype/presentation-timer/blob/main/README.md" target="_blank" rel="noopener">ローカルで使う手順</a></p>
             </div>
           </details>
           <details>

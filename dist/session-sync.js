@@ -453,9 +453,13 @@
       this._pollTimer = null;
       this._expireIfNeeded();
       if (!this._code || terminalStatuses.has(this._status)) return;
-      // Failed requests back off to 30 seconds (or the configured interval,
-      // if longer); reconnecting must not create more traffic than normal.
-      const delay = this._failures ? Math.min(Math.max(30000, this._pollIntervalMs), this._pollIntervalMs * Math.pow(2, Math.min(this._failures, 4))) : interval;
+      let delay = interval;
+      if (this._failures) {
+        const limited = this._lastError?.status === 429;
+        const firstRetry = limited ? 4000 : 500;
+        const maxRetry = limited ? 30000 : 4000;
+        delay = Math.min(maxRetry, firstRetry * 2 ** Math.min(this._failures - 1, 3));
+      }
       this._pollTimer = setTimeout(() => { this.refresh().catch(() => {}); }, delay);
       if (this._pollTimer?.unref) this._pollTimer.unref();
     }

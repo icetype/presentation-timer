@@ -14,8 +14,10 @@ import Transfer from '../dist/handover-state.js';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_SESSIONS = 1000;
 const PAIRED_INVITATION_GRACE_MS = 60000;
-const PRESENCE_WRITE_MS = 6000;
-const PRESENCE_TIMEOUT_MS = 15000;
+// Persist the normal two-second heartbeat, coalescing near-simultaneous
+// reports from multiple displays. Allow one missed poll before declaring loss.
+const PRESENCE_WRITE_MS = 1000;
+const PRESENCE_TIMEOUT_MS = 5000;
 const MAX_BODY_BYTES = 8192;
 const VALID_ROOM_CODE = /^(?:[0-9]{6}|[A-HJ-NP-Z2-9]{8})$/;
 const encoder = new TextEncoder();

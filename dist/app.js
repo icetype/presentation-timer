@@ -298,7 +298,7 @@
     const presenterOnline = view?.viewerCount > 0 || view?.presenterOnline === true;
     const presenceKnown = syncIntent === "host" && view?.role === "host" && view.connectionStatus === "connected"
       && (Number.isInteger(view.viewerCount) || typeof view.presenterOnline === "boolean");
-    presence.hidden = !presenceKnown;
+    presence.hidden = !presenceKnown || (!presenterSeen && !presenterOnline);
     presence.dataset.online = String(presenterOnline);
     text(presence, presenterOnline ? "Presenter online" : "Presenter offline");
     document.body.classList.toggle("shared-viewer", isViewer());
@@ -306,7 +306,7 @@
     text($("exit-speaker-label"), isViewer() ? "Connection" : "Exit display");
     $("sync-button").dataset.connected = String(Boolean(view?.connected));
     $("sync-button").classList.toggle("reconnecting", Boolean(active && view.connectionStatus !== "connected"));
-    $("sync-button").setAttribute("aria-label", active ? `Connection ${prettyCode(syncClient.code)}${presenceKnown ? `, ${presence.textContent}` : ""}` : "Connect displays");
+    $("sync-button").setAttribute("aria-label", active ? `Connection ${prettyCode(syncClient.code)}${!presence.hidden ? `, ${presence.textContent}` : ""}` : "Connect displays");
     $("create-session-button").disabled = syncOperation;
     $("create-presenter-button").disabled = syncOperation;
     $("join-session-button").disabled = syncOperation;

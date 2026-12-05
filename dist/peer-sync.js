@@ -36,7 +36,7 @@
 
   class SessionClient {
     constructor({ PeerClass, now = defaultNow, wallNow = () => Date.now(), cryptoImpl = root.crypto, onChange = () => {},
-      pollIntervalMs = 2000, requestTimeoutMs = 3500, openTimeoutMs = 12000, reconnectDelayMs = 1000,
+      pollIntervalMs = 2000, requestTimeoutMs = 3500, openTimeoutMs = 12000, reconnectDelayMs = 500,
       restoreRetryDelaysMs = [400, 800, 1600, 2500, 4000], endDelayMs = 120, sessionTtlMs = TTL_MS, diagnostics = true, observer = false, preview = false } = {}) {
       this.baseUrl = "";
       this._Peer = PeerClass || root.Peer || root.peerjs?.Peer;
@@ -492,7 +492,7 @@
     _scheduleReconnect() {
       if (!this._code || TERMINAL.has(this._status) || this._retryTimer !== null || this._peerOpening) return;
       const epoch = this._epoch;
-      const delay = Math.min(8000, this._reconnectDelayMs * Math.pow(2, Math.min(this._retries++, 3)));
+      const delay = Math.min(4000, this._reconnectDelayMs * Math.pow(2, Math.min(this._retries++, 3)));
       this._retryTimer = this._later(async () => {
         this._retryTimer = null;
         if (epoch !== this._epoch || TERMINAL.has(this._status)) return;

@@ -436,6 +436,23 @@ test("a missing room reports a clear terminal error instead of infinite connecti
   assert.match(viewer.client.getView().error, /No timekeeper/);
 });
 
+test("an interrupted presenter automatically reconnects after half a second", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture(t, { reconnectDelayMs: undefined });
+  const host = f.make(), viewer = f.make();
+  await host.client.create(PRESET);
+  await viewer.client.join(host.client.code);
+  await host.client.command("start"); await settle();
+  viewer.client._connection.close();
+  assert.equal(host.client.getView().viewerCount, 0);
+  t.mock.timers.tick(499); await settle();
+  assert.equal(host.client.getView().viewerCount, 0);
+  t.mock.timers.tick(1); await settle();
+  assert.equal(viewer.client.getView().connected, true);
+  assert.equal(viewer.client.getView().running, true);
+  assert.equal(host.client.getView().viewerCount, 1);
+});
+
 test("a broken display connection keeps time and accepts a fresh connection", async (t) => {
   const f = fixture(t);
   const host = f.make(); const viewer = f.make(1000000);

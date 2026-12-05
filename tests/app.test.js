@@ -352,6 +352,7 @@ test("Timekeeper connection status updates without a new timer revision for peer
     client.publish({ viewerCount });
     assert.equal(client.view.state.revision, revision);
     assert.equal(app.element("connected-state").textContent, expected);
+    assert.equal(app.element("presenter-status").hidden, expected === "Waiting for presenter");
   }
   client.publish({ connectionStatus: "reconnecting" });
   assert.equal(app.element("sync-overlay-status").hidden, false);

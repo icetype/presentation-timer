@@ -36,8 +36,8 @@
           <li><a href="#bell-times">Set the bell times</a></li>
           <li><a href="#timer-sound">Timer &amp; sound</a></li>
           <li><a href="#two-screens">Connect presenter displays</a></li>
-          <li><a href="#handover">Change timekeeper</a></li>
-          <li><a href="#connections">Connection options</a></li>
+          <li><a href="#connections">Connection status and recovery</a></li>
+          <li><a href="#handover">Change timekeepers</a></li>
           <li><a href="#troubleshooting">Troubleshooting</a></li>
           <li><a href="#shortcuts">Keyboard shortcuts</a></li>
         </ul>
@@ -123,56 +123,36 @@
 
         <section id="two-screens" aria-labelledby="two-screens-title">
           <h2 id="two-screens-title">Connect presenter displays</h2>
-          <p>Open the <strong>same app URL</strong> on both devices: <b>Timekeeper</b> controls the timer, and <b>Presenter</b> shows a read-only display for the presenter. A phone, tablet or computer can serve either role.</p>
-          <p>Under <b>How will you use this device?</b>, choose the role for the device in your hands. The device scanning the QR automatically takes the other role.</p>
-          <ul class="steps">
-            <li><b>Clock desk ready first?</b> Select <b>Connect</b>, then <b>Timekeeper</b> on that device. Scan its QR at the lectern.</li>
-            <li><b>Lectern ready first?</b> Select <b>Connect</b>, then <b>Presenter</b> on that device. Scan its QR at the clock desk.</li>
-          </ul>
-          <p>Alternatively, enter all six digits under <b>Connect → Join session</b> and press <b>Join</b>, including any leading zero. For either a connection or a handover, use <b>Copy link</b> to share the invitation link. If you use a custom relay, the QR code and invitation link include its URL. When joining by six-digit code, set Server to the same URL on the joining device.</p>
-          <p><b>One Timekeeper can connect to multiple Presenter displays at once.</b> On each additional display, scan the same QR code or enter the six-digit code shown on the Timekeeper. If a Presenter created the session, its invitation accepts one Timekeeper. Use that Timekeeper’s code for all additional displays.</p>
-          <p>Once the Timekeeper can control a new or handed-over session, it shows <b>Sound check</b> on the bell button while the timer is ready. On mobile, turn off silent mode. Press <b>Ring bell</b> to test the sound.</p>
-          <div class="example">
-            <h3>Six digits, including the first zero</h3>
-            <p>A code shown as <span class="code">042 718</span> is entered as <b>042718</b>. Pasting a code with a space also works.</p>
-          </div>
-          <p>Successfully creating or joining a session resets any standalone timer on that device. Reloading the same tab restores a standalone timer. Adding a presenter display to a session already in progress leaves the timekeeper's timer running.</p>
-          <p><strong>For the next talk on the same devices, press Reset.</strong> There is no need to reconnect. To finish sharing, select the six-digit code in the timekeeper's top toolbar, then choose <b>End session</b>. <b>Connection → Leave</b> on a presenter display disconnects only that display.</p>
-          <p>Sessions expire <b>24 hours after creation</b>. Pausing, resetting or reloading does not extend this period. Create a new session when it expires.</p>
-          <h3 id="handover">Change timekeeper devices during a break</h3>
           <ol class="steps">
-            <li>On the current timekeeper, select Hand over. If the timer is running or paused, confirm the reset.</li>
-            <li>On the next device, scan the handover QR, open the invitation link, or enter the handover code and select Join. The transfer starts automatically.</li>
-            <li>Leave the presenter displays open. Both timekeepers briefly see Handover complete, then return to the timer automatically. The new timekeeper receives all three presets, the selected preset, the app volume and the Auto bells setting.</li>
+            <li><strong>Invite from the clock desk</strong>Open the app and choose <b>Connect → Timekeeper</b>. With the public app, both devices need internet access. Normally, leave <b>Server</b> blank (Automatic).</li>
+            <li><strong>Scan at the lectern</strong>The device scanning the QR becomes the read-only <b>Presenter</b>. You can also open the link from <b>Copy link</b>, or open the same app, enter all six digits (including any leading zero) under <b>Connect → Join session</b>, and select <b>Join</b>.</li>
+            <li><strong>Check before the talk</strong>When the Timekeeper shows <b>Presenter connected</b>, compare the time on both screens and press <b>Ring bell</b> on the Timekeeper to check the sound.</li>
           </ol>
-          <p>These steps work whichever device created the initial invitation. While waiting, the outgoing operator can select <b>Cancel handover</b> to withdraw the offer. If the timer was reset, it stays ready for the next talk. An unused handover code expires after 10 minutes. If both operators use the same device, simply pass it to the next operator.</p>
-          <details>
-            <summary>How do I avoid connecting to the wrong timer?</summary>
-            <div>
-              <p>Use <b>Copy link</b> or check all six digits carefully. New sessions use an available code, but a mistyped code can display another timer.</p>
-              <p>After joining, the display checks that it is reconnecting to the same session. If a code is reused after a session ends, a saved connection or old display link will not switch to the other timer.</p>
-            </div>
-          </details>
+          <p>If the lectern is ready first, choose <b>Connect → Presenter</b> there and scan its QR on the Timekeeper. To add a display, scan the Timekeeper’s QR on the additional device, even during a talk.</p>
+          <p>If pairing fails at the venue, see <a href="#connection-help">connecting on the same Wi-Fi</a>.</p>
+          <p>For the next talk, select <b>Reset</b> and keep the same connection. To finish sharing, select the six-digit code on the Timekeeper, then <b>End session</b>. Choosing <b>Leave</b> on a Presenter disconnects only that display.</p>
         </section>
 
         <section id="connections" aria-labelledby="connections-title">
-          <h2 id="connections-title">Connection options</h2>
-          <p>Normally, leave <b>Connect → Server</b> empty, showing Automatic.</p>
-          <h3>Using the GitHub Pages app</h3>
-          <p>Both devices need internet access. No account or server setup is required.</p>
-          <p>The Timekeeper shows <b>Waiting for presenter</b> until the first display connects. P2P shows a count such as <b>2 presenters connected</b> when several displays join. With a relay, <b>Presenter connected</b> means at least one display is online.</p>
-          <p>If venue Wi-Fi blocks pairing, <a href="#relay">use a relay</a> or <a href="#connection-help">try mobile data on one device</a>.</p>
-          <h3>Mobile data use</h3>
-          <p>With one Timekeeper and one Presenter on a stable connection, <b>relay sync used about 2.2 MB per device per hour (0.0022 GB/hour)</b>, extrapolated from local HTTP traffic. For a direct P2P connection, the timer messages sent and received about every two seconds total about 1.0 MB per device per hour before network overhead. Actual mobile data use varies with the connection, initial page load and reconnections.</p>
-          <h3 id="relay">Using a relay server</h3>
-          <p>Some university and conference Wi-Fi networks block direct (peer-to-peer) connections between devices on the same network. If both devices can reach the same relay server, they can stay on the venue Wi-Fi and synchronize the timer through the relay.</p>
-          <p>With a local or Cloudflare relay, changes normally appear on the presenter within about <b>two seconds plus network delay</b>. Timing stays synchronized: the display catches up to the current elapsed time when an update arrives.</p>
-          <p>The connection button shows whether a Presenter has recently checked in. If the Timekeeper loses the relay, open the connection dialog and choose <b>Continue on this device</b> to keep the current time. Create a new session to share again.</p>
-          <p>For Cloudflare setup, see the <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#cloudflare" target="_blank" rel="noopener">README instructions</a>.</p>
-          <details>
-            <summary>Connecting two devices without internet</summary>
-            <div><p>Run a local relay server on the same LAN. See the <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md" target="_blank" rel="noopener">README</a> for setup. Both devices must be able to reach the server, and it must stay running during the session.</p></div>
-          </details>
+          <h2 id="connections-title">Connection status and recovery</h2>
+          <dl class="controls">
+            <div><dt>Waiting for presenter</dt><dd>The first display has yet to join. Scan the QR on the device at the lectern.</dd></div>
+            <div><dt>Presenter connected</dt><dd>At least one display is online. A direct connection shows the count when several displays are connected.</dd></div>
+            <div><dt>Presenter offline</dt><dd>The Timekeeper can no longer see any active Presenter. The relay marks displays offline five seconds after the last recorded contact. This appears on the Timekeeper’s next check, normally five to seven seconds after that contact, plus network delay.</dd></div>
+            <div><dt>Reconnecting…</dt><dd>This device is reconnecting automatically. The clock keeps moving from the last update. When the connection returns, it shows the Timekeeper’s current time, including any pause, resume or reset during the interruption.</dd></div>
+          </dl>
+          <h3>If the connection drops during a talk</h3>
+          <p>Keep the Timekeeper tab open and bring the Presenter tab to the foreground. If it stays offline, choose <b>Connection → Leave</b> on that Presenter and scan the Timekeeper’s current QR again.</p>
+          <p>If the Timekeeper itself loses the relay, choose <b>Continue on this device</b> to keep timing locally. Create a new session to share again, or if your session reaches its 24-hour expiry.</p>
+        </section>
+
+        <section id="handover" aria-labelledby="handover-title">
+          <h2 id="handover-title">Change timekeepers</h2>
+          <ol class="steps">
+            <li><strong>Outgoing Timekeeper</strong>Leave the lectern displays open and select <b>Hand over</b> in the connection dialog. If the timer is running or paused, confirm the reset.</li>
+            <li><strong>Incoming Timekeeper</strong>Scan the handover QR, open the invitation link, or enter the six-digit handover code. Both devices return to the timer automatically when the transfer finishes.</li>
+          </ol>
+          <p>All three presets, the current selection, volume and Auto bells setting transfer to the incoming device. The code lasts 10 minutes. While waiting, use <b>Cancel handover</b> to withdraw the offer. If both operators use the same device, simply pass it to the next operator.</p>
         </section>
 
         <section id="troubleshooting" aria-labelledby="troubleshooting-title">
@@ -181,25 +161,13 @@
             <summary>The bell is silent</summary>
             <div><p>Press <b>Ring bell</b> on the <b>timekeeper</b>. Check the device volume, browser-tab mute state, audio output, and the volume slider in Settings. In Safari on iPhone, turn off Silent mode and try again. On Android, the bell can still play when the ringer is muted. Check the phone’s media volume. For scheduled bells, turn <b>Auto bells</b> on.</p></div>
           </details>
-          <details>
-            <summary id="connection-help">The presenter display will not connect</summary>
-            <div>
-              <p>If the QR is missing after an update, join using the six-digit code or <b>Copy link</b>. Reload both tabs between talks.</p>
-              <p>Check all six digits, including leading zeros, and use the same app URL on both devices. Leave Server empty unless you configured a relay, and keep the timekeeper tab open.</p>
-              <p>To keep both devices on the venue Wi-Fi, <a href="#relay">use a relay</a>. If you do not have one, try these steps.</p>
-              <ol>
-                <li>Keep one device on the venue Wi-Fi and move the other to <b>a phone hotspot using mobile data</b> or mobile data directly. Either the timekeeper or presenter can use the mobile connection.</li>
-                <li>If the presenter shows <b>Connection unavailable</b>, select <b>Leave</b> in its connection dialog.</li>
-                <li>On the presenter, open <b>Connect</b>, enter the current six-digit code shown on the timekeeper, and select <b>Join</b>.</li>
-              </ol>
-              <p>This may not work on every network. Check with the actual devices and connections before the event. With a local relay, both devices need a network that can reach that server.</p>
-            </div>
-          </details>
-          <details>
-            <summary>“Reconnecting…” appears, or the screens disagree</summary>
-            <div>
-              <p>The connection is being restored. While disconnected, the presenter continues from its last received state but cannot receive a new pause, reset or End session. If it does not reconnect, use <b>Leave → Connect → Join</b> on the presenter.</p>
-              <p>Keep the timekeeper tab open. Closing it interrupts GitHub Pages pairing. If reloading cannot restore the session, or it has ended or expired, create a new one.</p>
+          <details id="connection-help">
+            <summary>The devices cannot connect on the same Wi-Fi</summary>
+            <div id="relay">
+              <p>University and conference Wi-Fi networks sometimes block direct connections between devices. To keep both on venue Wi-Fi, use a relay server both can reach.</p>
+              <p>On the device sending the invitation, enter the relay URL under <b>Connect → Server</b> before creating the session. The QR and invitation link include the URL. When joining by six-digit code, enter the same URL under <b>Server</b> on the joining device too. <a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.en.md" target="_blank" rel="noopener">Set up a Cloudflare relay</a></p>
+              <p>If you have no relay, switch either device to mobile data and reconnect. On a stable connection, relay traffic is about 2.2 MB per device per hour. With a direct connection, timer messages alone total about 1.0 MB per device per hour.</p>
+              <p>Without internet access, run a local relay on a LAN that both devices can reach. <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md" target="_blank" rel="noopener">Local hosting instructions</a></p>
             </div>
           </details>
           <details>
