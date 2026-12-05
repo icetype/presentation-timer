@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="a8aae5853c1b">
+  <meta name="presentation-timer-version" content="883800bbfa6b">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./style.css?v=c7ba7d45eceb">
+  <link rel="stylesheet" href="./style.css?v=af611b18197b">
   <script defer src="./timer-core.js?v=254cbecbf6c6"></script>
   <script defer src="./browser-support.js?v=0d97551796a7"></script>
   <script defer src="./bell-sample.js?v=645d71164106"></script>
@@ -19,7 +19,7 @@
   <script defer src="./peerjs.min.js?v=95f57b9e94e1"></script>
   <script defer src="./peer-sync.js?v=53c1b3911ec0"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=6a9e5f15063e"></script>
+  <script defer src="./app.js?v=d6e55b39c58d"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -56,9 +56,6 @@
       </nav>
     </header>
 
-    <div id="disconnect-notice" class="disconnect-notice" hidden>
-      <span class="disconnect-label"><span aria-hidden="true">⚠</span> <span id="disconnect-message"></span></span>
-    </div>
     <section class="timer-panel" id="timer-panel" tabindex="-1" aria-label="Presentation Timer">
       <div class="timer-face" id="timer-face">
         <div class="phase-area">

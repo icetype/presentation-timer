@@ -358,13 +358,10 @@
     const reconnect = active && syncIntent === "viewer" && !terminal && !handoverMode && !view.state?.invitation
       && !view.state?.handoverTo && !view.state?.handoverCommitted && !view.state?.awaitingHandover
       && (view.connectionStatus === "reconnecting" || view.timekeeperOnline === false);
-    const disconnectNotice = $("disconnect-notice");
     const presenterOffline = presenceKnown && presenterSeen && !presenterOnline && !handoverMode;
     const timekeeperOffline = reconnect && Boolean(view.state || syncClient.sessionId);
     const message = presenterOffline ? "Presenter offline" : timekeeperOffline ? "Timekeeper offline" : "";
-    text($("disconnect-message"), message);
     text($("connection-announcement"), message);
-    disconnectNotice.hidden = !message;
     if (timekeeperOffline) $("sync-overlay-status").hidden = true;
     presence.dataset.online = String(presenterOnline);
     text(presence, presenterOnline ? "Presenter online" : "Presenter offline");
@@ -373,11 +370,13 @@
     $("sync-button").classList.toggle("reconnect-action", presenterOffline);
     $("exit-speaker-button").classList.toggle("reconnect-action", timekeeperOffline);
     text($("exit-speaker-label"), timekeeperOffline ? "Reconnect" : isViewer() ? "Connection" : "Exit display");
+    $("exit-speaker-button").setAttribute("aria-label", timekeeperOffline ? "Timekeeper offline. Reconnect" : isViewer() ? "Connection" : "Exit display");
+    $("exit-speaker-button").setAttribute("title", timekeeperOffline ? "Timekeeper offline. Reconnect" : isViewer() ? "Connection" : "Exit display");
     $("exit-speaker-glyph").setAttribute("href", isViewer() ? "#i-link" : "#i-close");
     $("sync-button").dataset.connected = String(Boolean(view?.connected));
     $("sync-button").classList.toggle("reconnecting", Boolean(active && view.connectionStatus !== "connected"));
-    $("sync-button").setAttribute("title", presenterOffline ? "Reconnect presenter" : active ? "Connection" : "Connect displays");
-    $("sync-button").setAttribute("aria-label", presenterOffline ? "Reconnect presenter" : active ? `Connection ${prettyCode(syncClient.code)}${!presence.hidden ? `, ${presence.textContent}` : ""}` : "Connect displays");
+    $("sync-button").setAttribute("title", presenterOffline ? "Presenter offline. Reconnect" : active ? "Connection" : "Connect displays");
+    $("sync-button").setAttribute("aria-label", presenterOffline ? "Presenter offline. Reconnect" : active ? `Connection ${prettyCode(syncClient.code)}${!presence.hidden ? `, ${presence.textContent}` : ""}` : "Connect displays");
     $("create-session-button").disabled = syncOperation;
     $("create-presenter-button").disabled = syncOperation;
     $("join-session-button").disabled = syncOperation;

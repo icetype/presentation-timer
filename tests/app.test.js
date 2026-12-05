@@ -362,7 +362,7 @@ test("Timekeeper connection status updates without a new timer revision for peer
     assert.equal(client.view.state.revision, revision);
     assert.equal(app.element("connected-state").textContent, expected);
     assert.equal(app.element("presenter-status").hidden, viewerCount === 0);
-    assert.equal(app.element("disconnect-notice").hidden, expected !== "Presenter offline");
+    assert.equal(app.element("connection-announcement").textContent, expected === "Presenter offline" ? expected : "");
     if (expected === "Presenter offline") assert.equal(app.element("sync-title").textContent, "Reconnect presenter");
     assert.equal(app.element("sync-button").classList.contains("reconnect-action"), expected === "Presenter offline");
     assert.equal(app.element("sync-button-label").textContent, expected === "Presenter offline" ? "Reconnect" : "012 345");
@@ -1104,8 +1104,8 @@ test("a disconnected lectern shows a scannable recovery QR and the pinned room c
     assert.equal(link.searchParams.get("transport"), transport);
     assert.equal(link.searchParams.get("server"), transport === "relay" ? "https://relay.example" : null);
     assert.equal(app.element("exit-speaker-label").textContent, "Reconnect");
-    assert.equal(app.element("disconnect-message").textContent, "Timekeeper offline");
-    assert.equal(app.element("disconnect-notice").hidden, false);
+    assert.equal(app.element("connection-announcement").textContent, "Timekeeper offline");
+    assert.equal(app.element("exit-speaker-button").getAttribute("aria-label"), "Timekeeper offline. Reconnect");
     assert.equal(app.element("sync-overlay-status").hidden, true);
     assert.equal(link.searchParams.get("reconnect"), "1");
     assert.equal(link.searchParams.has("pair"), false);
