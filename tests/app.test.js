@@ -164,7 +164,6 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
     fetch: fetchImpl || (async () => { throw new Error("Unexpected network request in app regression test"); }),
   });
   context.window = context;
-  context.location.replace = href => { context.location = new URL(href); };
   context.history = { replaceState(_state, _unused, url) { context.location = new URL(url, context.location); } };
   context.navigator = { wakeLock: { request(type) {
     assert.equal(type, "screen");
@@ -1112,8 +1111,9 @@ test("a disconnected lectern shows a scannable recovery QR and the pinned room c
     assert.equal(app.element("sync-overlay-status").hidden, true);
     assert.equal(link.searchParams.get("reconnect"), "1");
     assert.equal(link.searchParams.has("pair"), false);
-    const stranger = await appFixture({ url: link.href });
-    assert.equal(stranger.clients.length, 0);
+    const stranger = await appFixture({ url: link.href, deferJoin: true });
+    assert.equal(stranger.clients.length, 1);
+    assert.equal(stranger.clients[0].code, link.searchParams.get("inviteRoom"));
     assert.equal(stranger.currentUrl().searchParams.get("room"), link.searchParams.get("inviteRoom"));
     assert.equal(stranger.currentUrl().searchParams.get("session"), link.searchParams.get("inviteSession"));
     assert.equal(stranger.currentUrl().searchParams.get("usePresenterClock"), "1");
@@ -1154,7 +1154,7 @@ for (const transport of ["peer", "relay"]) {
 test("the same timekeeper browser can reclaim a relay room by recovery QR or six digits", async () => {
   const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
   const relay = createRelayHandler(new MemoryStore());
-  for (const method of ["qr", "code"]) {
+  for (const method of ["qr", "code", "code-after-presenter"]) {
     const device = { transport: "relay", relayFetch: (url, init) => relay(new Request(url, init)), browserStorage: storage() };
     const first = await appFixture(device);
     const blank = await appFixture(device);
@@ -1167,7 +1167,13 @@ test("the same timekeeper browser can reclaim a relay room by recovery QR or six
     owner.leave();
     const query = new URLSearchParams({ room: code, session: sessionId, transport: "relay", server: "https://relay.example", reconnect: "1" });
     const reopened = method === "qr" ? await appFixture({ ...device, url: first.currentUrl().origin + "/presentation-timer/?" + query }) : blank;
-    if (method === "code") {
+    if (method === "code-after-presenter") {
+      // Closing another display tab replaces the general bookmark, not the host key.
+      const key = "presentation-timer.recent-session.v1:/presentation-timer/";
+      const saved = JSON.parse(device.browserStorage.getItem(key));
+      device.browserStorage.setItem(key, JSON.stringify({ ...saved, role: "viewer", hostToken: null }));
+    }
+    if (method !== "qr") {
       blank.element("join-code-input").value = code;
       await blank.dispatch("join-session-form", "submit");
     }
@@ -1235,8 +1241,9 @@ test("a timekeeper recovery QR does not restore a saved presenter as the timekee
   const url = display.element("display-link-input").value;
   display.clients[0].publish({ connectionStatus: "connected" });
   await display.pagehide(false);
-  const wrongDevice = await appFixture({ browserStorage, url });
-  assert.equal(wrongDevice.clients.length, 0);
+  const wrongDevice = await appFixture({ browserStorage, url, deferJoin: true });
+  assert.equal(wrongDevice.clients.length, 1);
+  assert.equal(wrongDevice.clients[0].restoredFrom, undefined);
   assert.equal(wrongDevice.currentUrl().searchParams.get("pair"), "1");
 });
 

@@ -80,7 +80,7 @@ After sleep or a network interruption, bring the timer to the foreground on both
 | Lectern (Presenter) | Select **Reconnect** on the timekeeper (the **six-digit code** if another presenter is online). | Scan at the lectern and open the link. |
 | Timekeeper | Select **Reconnect** on the reconnecting lectern display. | Scan with the original timekeeper’s phone and open the link in the same browser. |
 
-In another browser, open the same QR link to take over the elapsed time, running or paused state, and active preset from the lectern.
+In another browser, open the same QR link to take over the elapsed time, running or paused state, and active preset from that lectern. To use additional displays, reconnect them using the new timekeeper’s QR.
 
 If the lectern has no camera, select **Copy link** on the phone and open the invitation link at the lectern. [Connection and recovery help](https://icetype.github.io/presentation-timer/guide.html#connections)
 

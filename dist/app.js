@@ -1233,14 +1233,7 @@
     }
     try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
     lastSessionSnapshot = "";
-    const url = new URL(window.location.href);
-    url.searchParams.delete("room");
-    url.searchParams.delete("session");
-    url.searchParams.delete("server");
-    url.searchParams.delete("transport");
-    url.searchParams.delete("pair");
-    url.searchParams.delete("reconnect");
-    window.history.replaceState(null, "", url);
+    clearDisplayAddress();
     $("sync-dialog").close();
     text($("sync-error"), "");
     setSpeakerView(false);
@@ -1313,7 +1306,8 @@
           url.searchParams.set("pair", "1");
           url.searchParams.set("usePresenterClock", "1");
           for (const key of ["reconnect", "inviteRoom", "inviteSession"]) url.searchParams.delete(key);
-          window.location.replace(url.href);
+          window.history.replaceState(null, "", url);
+          await connectSession("viewer", url.searchParams.get("room"), null, transport, url.searchParams.get("session"));
         } else {
           openSyncDialog();
           text($("sync-error"), "On the original timekeeper device, reload the timer tab. If you closed it, open this link in the browser you used before. For a different browser, select Reconnect on the presenter and scan the refreshed QR.");
@@ -2028,7 +2022,6 @@
     if (!$("sync-dialog").open) {
       if (!recoveryInvite) recoveryOwner = null;
       cancelSyncDialogClose(true);
-
     }
   });
   $("create-session-button").addEventListener("click", () => connectSession("host"));
@@ -2039,12 +2032,12 @@
   $("join-session-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const input = $("join-code-input").value;
-    const previous = recent.read();
     const server = $("sync-server-input").value.trim().replace(/\/+$/, "");
     let code;
     try { code = window.PresentationTimerSync.normalizeCode(input); } catch (_) {}
-    if (previous && previous.code === code && (!server || previous.baseUrl === server)
-        && await reopenRecent(previous, true)) return;
+    const previous = [recent.readHost(), recent.read()].find(record =>
+      record && record.code === code && (!server || record.baseUrl === server));
+    if (previous && await reopenRecent(previous, true)) return;
     connectSession("viewer", input);
   });
   function setInviteLink(inputId, buttonId, url) {
