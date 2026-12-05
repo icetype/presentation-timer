@@ -1,113 +1,81 @@
 # Presentation Timer
 
-[日本語](README.md) · **English**
+[日本語](README.md) · English
 
-## Use the app now
+**<https://icetype.github.io/presentation-timer/>** · [English help](https://icetype.github.io/presentation-timer/guide.html)
 
-**[https://icetype.github.io/presentation-timer/](https://icetype.github.io/presentation-timer/)**
-
-No installation or account is required. This public version is the recommended way to use the timer.
-
-A conference presentation timer for phones, tablets and computers, with a large clock, a time bar showing the schedule and current position, and one-, two-, and three-bell cues. Use one device, or connect **one Timekeeper** to **one or more read-only Presenter displays** using a QR or six-digit code.
-
-For detailed instructions and troubleshooting, open **Help** in the app, available in English and Japanese.
-
-[![Visual guide to presets, presenter displays, bell signals and timekeeper handover](docs/presentation-timer-guide-en.png)](docs/presentation-timer-guide-en.png)
+A browser timer for conference talks. No installation or account is needed. Switch between **Short talk** (12 minutes + 3 for Q&A), **Standard talk** (20 + 5), and **Long talk** (30 + 10) at the top of the screen. The clock color, progress bar, and bell signals show how the talk is progressing.
 
 ## Quick start
 
-1. Choose one of the three presets in the top toolbar.
-2. To change the times, open **Settings**, enter each bell time in the **min** and **sec** fields, then press **Save preset**.
-3. On a phone or tablet, turn off silent mode. Press **Ring bell** on the Timekeeper to check the sound. Press **Start** when the talk begins.
-4. Choose **Display** to enlarge the timer for the presenter. Use the **Full screen** icon to fill the screen where supported.
+1. Open the timer on a phone, tablet, or computer. You can use one device on its own. **To control the timer from a phone and show it at the lectern, [connect the devices](#connect) before starting.**
+2. On the device you will use to control the timer, choose a preset and press **Ring bell** to check the volume.
+3. Press **Start** when the talk begins. The clock switches to Q&A and then to overtime automatically. Use **Pause** and **Resume** as needed.
 
-**All three bell times are elapsed times from the start.** Standard (20-minute talk, 5-minute Q&A) uses the settings below. Short (12-minute talk, 3-minute Q&A) also rings the reminder two minutes before the talk ends.
+On a single device, select **Display** for a larger clock and **Exit display** to return to the controls.
 
-| Setting | Input | Meaning |
-| --- | --- | --- |
-| Reminder | 18:00 | Reminder eighteen minutes after starting |
-| Talk ends | 20:00 | Presentation ends twenty minutes after starting |
-| Q&A ends | 25:00 | Q&A ends twenty-five minutes after starting |
+[![Visual guide to presets, lectern setup, bell signals and timekeeper handover](docs/presentation-timer-guide-en.png)](docs/presentation-timer-guide-en.png)
 
-The timer counts down the remaining presentation time, then switches automatically to Q&A.
+<a id="connect"></a>
+<a id="connect-presenter-displays"></a>
 
-| Phase | Display | Automatic bell cue |
-| --- | --- | --- |
-| Presentation, before the reminder | **PRESENTATION**: white countdown | — |
-| Presentation, after the reminder | **PRESENTATION**: yellow countdown | 1 strike at the reminder |
-| Q&A | **Q&A**: orange countdown | 2 strikes when the talk ends |
-| Overtime | **OVERTIME**: red count-up of extra time | 3 strikes when Q&A ends |
+## Connect a phone to the lectern display
 
-The time bar uses the same colors. Segment widths are proportional to time; the numbers inside show each planned duration, and **▼** marks the current position.
+The lectern device is the **Presenter** display. The timekeeper’s phone is the **Timekeeper**. It controls the clock and sounds the bells. You can connect several displays. Both devices need internet access when using the public app.
 
-**Pause** stops the clock temporarily; **Resume** continues it. Use **Reset** to return to the beginning for the next talk. **Choosing a different preset or saving a changed name or bell time automatically resets and stops the timer.**
+1. **At the lectern**, open the timer and select **Connect**. Select **Presenter**. A QR code appears on the lectern screen.
+2. **On the timekeeper’s phone**, scan that QR code with the camera and open the link.
+3. Choose a preset on the phone. When the lectern shows the same time, you are ready to start.
 
-### Bells and volume
+**If you cannot scan the code**, select **Copy link** at the lectern and open that link on the phone. To use a code instead, select **Connect** on the phone, enter all six digits (including any leading zero) in the **Join session** field, and select **Join**.
 
-Each press of **Ring bell** produces **one strike**. Press it repeatedly for multiple strikes. In Settings, **Auto bells** turns scheduled bells on or off, and the volume slider adjusts both automatic and manual bells.
+**If you set up the timekeeper’s phone first**, select **Connect → Timekeeper** on the phone. On the lectern device, open the invitation link or join with the code shown on the phone. You can also scan the QR code if the lectern device has a camera.
 
-During sync, bells play on the **Timekeeper only**. Silent mode may mute the bell in Safari on iPhone. On Android, the bell can still play with the ringer muted if media volume is turned up. After connecting or taking over, check the sound with **Ring bell**.
+### Between talks and at the end of the session
 
-### Saved settings
-
-Each of the three presets stores a name and bell times. Set the times in increasing order: **Reminder → Talk ends → Q&A ends**.
-
-Presets and sound preferences are saved **in this browser for this site**. They remain after closing the page or ending a session, but clearing the site's browser data removes them. During handover, the incoming device saves the names and times of all three presets. The app volume and Auto bells setting transfer as well.
-
-A connected Presenter uses the Timekeeper's settings for its display. Its own saved presets remain unchanged; **Leave** returns it to the preset selected before joining.
-
-## Connect presenter displays
-
-**One Timekeeper can connect to several Presenter displays at once.**
-
-1. **Show the QR code at the lectern.** Open the app on the lectern device and select **Connect → Presenter**.
-2. **Scan the QR code with the timekeeper’s phone.** Open the link from the phone’s camera. The phone becomes the **Timekeeper**, and the lectern device displays the timer.
-3. Check that the time matches on both screens, then press **Ring bell** on the phone to test the sound.
-
-If scanning is inconvenient, use **Copy link** at the lectern to send the invitation, or enter all six digits (including any leading zero) under **Connect → Join session** on the phone and select **Join**. With the public app, connect both devices to the internet and normally leave **Server** blank (**Automatic**).
-
-If the Timekeeper is ready first, select **Connect → Timekeeper** there and scan its QR code on the lectern device.
-
-### During and after a talk
-
-| What you want to do | Where to do it |
+| What you want to do | What to press |
 | --- | --- |
-| Check the connection | Look at the top of the Timekeeper screen. With a relay, a connected status means at least one Presenter is online. |
-| Start the next talk on the same devices | Select **Reset** on the Timekeeper. The devices stay connected with the same code. |
-| Disconnect one display | Select **Connection → Leave** on that Presenter. |
-| Stop sharing | Select the six-digit code on the Timekeeper, then **End session**. Sessions expire 24 hours after creation. |
+| Start the next talk on the same devices | Select **Reset** on the phone. The devices stay connected with the same code. Press **Start** when the next talk begins. |
+| Give the same phone to the next timekeeper | Simply pass it to the next person. |
+| Switch to a different timekeeper’s phone | Leave the lectern display open. On the outgoing phone, select the **six-digit code → Hand over**. On the incoming phone, scan the handover QR code and open the link. |
+| Disconnect one display | Select **Connection → Leave** on that display. |
+| Stop sharing on all devices | Select the **six-digit code → End session** on the timekeeper’s phone. |
 
-### If a display disconnects during a talk
-
-**Keep the Timekeeper tab open and bring the timer back to the foreground on the Presenter.** It reconnects automatically. If it stays offline, select **Leave** on that Presenter and scan the Timekeeper’s current QR code again.
-
-- **Presenter offline** means the Timekeeper can no longer see any active Presenter. The relay marks displays offline five seconds after the last recorded contact. The Timekeeper shows this on its next check, normally about five to seven seconds after that contact, plus network delay.
-- While **Reconnecting…** is shown, the Presenter keeps displaying the last state it received. On reconnection it shows the Timekeeper’s current time, including any **Pause**, **Resume**, or **Reset** during the interruption.
-- If the Timekeeper itself loses the relay, select **Continue on this device** to keep timing locally. Create a new session when you want to share again.
+If the timer is running or paused during handover, the outgoing timekeeper confirms the reset. Once a display connects to the new phone, **Handover complete** appears briefly and the timer returns automatically. All three presets, the current selection, bell volume, and the **Auto bells** setting transfer to the new phone.
 
 ### If the devices cannot connect on the same Wi-Fi
 
-University and conference Wi-Fi networks sometimes block direct connections between devices.
+Venue Wi-Fi can block direct connections between devices on the same network. Try switching either device to mobile data and reconnecting with the QR code on the device that sent the invitation.
 
-- **To keep both devices on venue Wi-Fi**, enter a relay URL that both can reach under **Connect → Server** before creating the session. The QR code and invitation link include the URL. When joining by six-digit code, enter the same URL on the joining device too. [Set up a Cloudflare relay](#cloudflare)
-- **If you do not have a relay**, switch either device to mobile data and reconnect using the Timekeeper’s current QR code.
+**To keep both devices on venue Wi-Fi**, use a relay server that both can reach. On the device sending the invitation, enter the relay URL under **Connect → Server** before selecting a role. The QR code and invitation link include the relay URL. To join by six-digit code, enter the same URL on the joining device too. For ordinary use of the public app, leave **Server** blank (**Automatic**). [Set up a Cloudflare relay](docs/cloudflare.en.md)
 
-### Change timekeeper devices during a break
+### If a display disconnects during a talk
 
-1. Leave the lectern displays open. On the outgoing Timekeeper, select **Hand over**. If the timer is running or paused, confirm the reset.
-2. Scan the handover QR on the incoming Timekeeper, open the invitation link, or join using the six-digit handover code. Both devices return to the timer automatically when the transfer finishes.
+Bring the timer tab to the foreground on both devices. The lectern display reconnects automatically and shows the timekeeper’s current clock, including any **Pause**, **Resume**, or **Reset** during the interruption. If **Presenter offline** persists, select **Connection → Leave** on the lectern. Select the six-digit code at the top of the timekeeper’s screen and scan its current QR code again.
 
-At least one Presenter must connect to the incoming Timekeeper to complete the handover. If another display was asleep and does not reconnect, scan the new Timekeeper’s QR on that display.
+Reloading the same tab also reconnects the display automatically. If you reload the timekeeper’s tab during a talk, the timer keeps advancing. Select **Continue** to enable bells again. A paused timer stays paused until you select **Resume**. [Connection and recovery help](https://icetype.github.io/presentation-timer/guide.html#connections)
 
-The incoming Timekeeper receives all three presets, the current selection, volume and Auto bells setting. The handover code lasts 10 minutes. While waiting, the outgoing Timekeeper can select **Cancel handover**. If both operators use the same device, simply pass it to the next operator.
+## Set the times and bells
+
+Open **Settings**, edit the selected preset’s name or bell times, then select **Save preset**. Enter all three times in minutes and seconds **from the start of the talk**. For example, **Standard talk** starts with these settings.
+
+| Bell time | Enter | What happens |
+| --- | --- | --- |
+| **Reminder** | 18:00 | One bell. The white countdown turns yellow with two minutes of the talk left. |
+| **Talk ends** | 20:00 | Two bells. The orange Q&A countdown starts at five minutes. |
+| **Q&A ends** | 25:00 | Three bells. The clock turns red and counts up into overtime. |
+
+The numbers on the progress bar give the length of each planned segment. **▼** marks the current position. Selecting another preset or saving a new name or time resets the clock to the start.
+
+Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of **Ring bell** sounds one strike, even with automatic bells off. The volume slider applies to both. If the bell is silent, check Silent mode on iPhone or media volume on Android.
+
+This browser saves presets and sound settings for the next time you open the page. A connected display shows the timekeeper’s settings. Selecting **Leave** returns it to its own preset.
 
 <details>
-<summary>Data use, update interval, and reloading the timer</summary>
+<summary>Session lifetime and data use</summary>
 
-- On a stable connection, relay traffic is about 2.2 MB per device per hour, extrapolated from local HTTP measurements. For P2P, timer messages alone total about 1.0 MB per device per hour. Page loads and reconnections affect actual data use.
-- The relay is polled about every two seconds. Timekeeper controls normally appear on the Presenter within about two seconds plus network delay.
-- Keep the timer visible on both devices. Sync and bells may stop during sleep. Reloading the same tab reconnects it to the original session. The Presenter returns automatically. A running timer includes the time spent reloading the Timekeeper. Select **Continue** to enable bells. A paused timer stays paused until you select **Resume**.
-- Creating or joining a session resets the standalone timer on that device. Anyone with the code or invitation link can view the shared timer.
+- Sessions last 24 hours from creation. Creating or joining one resets the standalone timer on that device.
+- A relay checks for updates about every two seconds. On a stable connection, relay traffic is about 2.2 MB per device per hour based on local HTTP measurements. With a direct connection, timer messages alone total about 1.0 MB per device per hour. Page loads and reconnections affect actual usage.
 
 </details>
 
@@ -125,6 +93,8 @@ These steps are optional; they are not needed to use the public app.
 The workflow runs the tests and publishes the app in `dist/`. If you use another branch name, update both the push trigger and deployment condition in `.github/workflows/pages.yml`.
 
 Automatic pairing on GitHub Pages uses PeerJS public connection services. You do not need to run a server, but service availability or network restrictions may prevent a connection.
+
+<a id="local"></a>
 
 ### Run locally or offline
 

@@ -2,7 +2,9 @@
 
 [日本語](cloudflare.ja.md) · English · [README](../README.en.md)
 
-Some university and conference Wi-Fi networks block direct (peer-to-peer) connections between devices on the same network. If both devices can reach the same relay server, they can stay on the venue Wi-Fi and synchronize the timer through the relay. This guide uses Cloudflare Workers and D1 to set up a relay for [Presentation Timer on GitHub Pages](https://icetype.github.io/presentation-timer/). The venue network must allow HTTPS access to the Worker URL.
+If venue Wi-Fi blocks direct connections between devices, both can still share the timer over that Wi-Fi by connecting to the same relay server.
+
+**If an organizer has given you a relay URL**, go straight to [connecting the lectern and phone](#connect). **If you are setting up the relay**, start with step 1. You will create a relay with Cloudflare Workers and D1 and check that the venue network allows HTTPS access to its URL.
 
 Start with a free account and its included `workers.dev` URL. See [Free allowances and everyday use](#free-allowances-and-everyday-use) for usage limits.
 
@@ -73,12 +75,16 @@ Copy the URL printed after deployment, in the form **`https://presentation-timer
 
 In a browser, open that URL with **`/api/health`** appended and check that the response includes `"ok": true`. Then connect the two devices as described below.
 
+<a id="connect"></a>
+
 ## 6. Connect from the GitHub Pages app
 
 1. **At the lectern**, open the [public Presentation Timer app](https://icetype.github.io/presentation-timer/) or your own GitHub Pages copy.
 2. Enter the Worker’s HTTPS URL under **Connect → Server**, then select **Presenter** to show the QR code. Use the base URL without `/api` or `/api/health`.
-3. **On the timekeeper’s phone**, scan the QR code and open the link. The QR code and **Copy link** invitation both include the relay URL. To join by six-digit code instead, enter the same URL under **Connect → Server** on the phone, then enter the lectern’s code under **Join session** and select **Join**.
-4. Try **Start → Pause → Resume** on the timekeeper and check that the presenter follows. Changes normally take up to about two seconds plus network delay to appear. After checking, press **Reset** to prepare for the first talk.
+3. **On the timekeeper’s phone**, scan the lectern QR code and open the link. The QR code and invitation link include the relay URL.
+4. Try **Start → Pause → Resume** on the phone and check that the lectern display follows. Select **Reset** to prepare for the first talk.
+
+If you cannot scan the QR code, select **Copy link** at the lectern and open the link on the phone. To join by six-digit code, enter the same relay URL under **Connect → Server** on the phone, enter the lectern’s code in the **Join session** field, and select **Join**.
 
 If already connected, wait until between talks, then select **End session** on the timekeeper and **Leave** on the presenter before configuring the relay. If the Timekeeper is ready first, enter the Worker URL there, select **Timekeeper**, and scan its QR code at the lectern.
 
