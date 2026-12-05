@@ -211,7 +211,7 @@
   function prettyCode(code) { return /^\d{6}$/.test(code || "") ? `${code.slice(0, 3)} ${code.slice(3)}` : code || ""; }
 
   function sessionStatus(view) {
-    if (view?.pending) return "Connecting…";
+    if (view?.pending) return view.connected && view.state && !view.state.invitation ? "Syncing…" : "Connecting…";
     if (view?.connectionStatus === "connected" && view.state?.invitation) {
       if (view.state.destination) return "Connecting to timekeeper…";
       return syncIntent === "inviter" ? "Waiting for timekeeper" : "Pairing…";
@@ -315,6 +315,7 @@
     document.body.classList.toggle("shared-viewer", isViewer());
     text($("sync-button-label"), active ? prettyCode(syncClient.code) : "Connect");
     text($("exit-speaker-label"), isViewer() ? "Connection" : "Exit display");
+    $("exit-speaker-glyph").setAttribute("href", isViewer() ? "#i-link" : "#i-close");
     $("sync-button").dataset.connected = String(Boolean(view?.connected));
     $("sync-button").classList.toggle("reconnecting", Boolean(active && view.connectionStatus !== "connected"));
     $("sync-button").setAttribute("aria-label", active ? `Connection ${prettyCode(syncClient.code)}${!presence.hidden ? `, ${presence.textContent}` : ""}` : "Connect displays");
@@ -339,7 +340,7 @@
       const title = inviting ? "Invite a timekeeper" : "Invite presenters";
       text($("sync-title"), reconnect ? "Reconnect timekeeper" : canInvite ? title : isViewer() ? "Presenter connection" : "Timekeeper connection");
     }
-    $("display-link-qr").setAttribute("aria-label", reconnect ? "Scan with the original timekeeper’s phone to reconnect" : inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
+    $("display-link-qr").setAttribute("aria-label", reconnect ? "Scan with the original timekeeper device to reconnect" : inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
     text($("leave-session-button"), inviting ? "Cancel invitation" : pendingInvitation ? "Cancel pairing" : isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
     $("leave-session-button").disabled = syncOperation || (!isViewer() && view.pending);
     const link = canInvite || reconnect ? displayLink(view, syncClient, reconnect) : "";
@@ -627,8 +628,7 @@
     panel.dataset.mode = mode;
     $("sync-footer").hidden = Boolean(mode);
     panel.hidden = !mode;
-    const completed = mode === "sent" || mode === "received";
-    $("close-sync").hidden = Boolean(mode) && !completed;
+    $("close-sync").hidden = Boolean(mode);
     $("handover-spinner").hidden = !["creating", "checking", "finishing", "receiving"].includes(mode);
     const titles = {
       creating: "Creating invitation…",
@@ -649,10 +649,7 @@
     if (url !== lastHandoverQr) { lastHandoverQr = url; drawQr($("handover-qr"), url); }
     $("handover-back").hidden = !["offering", "checking"].includes(mode);
     $("handover-back").disabled = handoverBusy || syncOperation;
-    if (changed && $("sync-dialog").open) {
-      if (mode === "offering") $("sync-dialog").scrollTop = 0;
-      if (completed) $("close-sync").focus();
-    }
+    if (changed && mode === "offering" && $("sync-dialog").open) $("sync-dialog").scrollTop = 0;
     return mode;
   }
 
@@ -1935,6 +1932,7 @@
     $("fullscreen-button").setAttribute("aria-label", active ? "Exit full screen" : "Full screen");
     $("display-fullscreen-button").setAttribute("aria-label", active ? "Exit full screen" : "Full screen");
     $("fullscreen-button").setAttribute("aria-pressed", String(active));
+    $("display-fullscreen-button").setAttribute("aria-pressed", String(active));
   });
 
   $("sync-button").addEventListener("click", openSyncDialog);

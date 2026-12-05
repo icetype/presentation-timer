@@ -395,6 +395,7 @@ test("P2P Create keeps the code visible until a Presenter is ready, then exposes
   await app.tick(3000);
   assert.equal(dialog.open, true, "creating a P2P code alone is not a Presenter connection");
   client.publish({ viewerCount: 1, pending: true });
+  assert.equal(app.element("connected-state").textContent, "Syncing…");
   await app.tick(1000);
   assert.equal(dialog.open, true, "a pending connection cannot dismiss the dialog");
   client.publish({ pending: false });
@@ -608,6 +609,7 @@ test("display-link autojoin does not dismiss an already-connected dialog opened 
   const dialog = app.element("sync-dialog");
   const client = app.clients[0];
   assert.equal(dialog.open, false);
+  assert.equal(app.element("exit-speaker-glyph").getAttribute("href"), "#i-link");
   await app.dispatch("exit-speaker-button");
   client.publish();
   await app.tick(1000);
@@ -1014,6 +1016,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
     await until(() => {
       for (const device of [old, incoming]) {
         if (device.element("sync-title").textContent === "Handover complete") {
+          assert.equal(device.element("close-sync").hidden, true);
           assert.equal(device.element("handover-spinner").hidden, true);
           assert.equal(device.element("sync-dialog").open, true);
           completed.add(device);

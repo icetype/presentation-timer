@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="3138c6324b00">
+  <meta name="presentation-timer-version" content="a61dd242704e">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./style.css?v=371328a3bd96">
+  <link rel="stylesheet" href="./style.css?v=653538b0666b">
   <script defer src="./timer-core.js?v=254cbecbf6c6"></script>
   <script defer src="./browser-support.js?v=01d9579de2d5"></script>
   <script defer src="./bell-sample.js?v=645d71164106"></script>
@@ -19,7 +19,7 @@
   <script defer src="./peerjs.min.js?v=95f57b9e94e1"></script>
   <script defer src="./peer-sync.js?v=ea0408d9dc93"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=2d89ed43a01c"></script>
+  <script defer src="./app.js?v=0cef121ce1c0"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -87,7 +87,7 @@
 
   <div class="display-toolbar">
     <button id="display-fullscreen-button" class="button quiet icon-button" type="button" aria-label="Full screen" title="Full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
-    <button id="exit-speaker-button" class="button quiet" type="button"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span id="exit-speaker-label">Exit display</span></button>
+    <button id="exit-speaker-button" class="button quiet" type="button"><svg class="icon" aria-hidden="true"><use id="exit-speaker-glyph" href="#i-close"/></svg><span id="exit-speaker-label">Exit display</span></button>
   </div>
   <button id="resume-sound-button" class="button audio-recovery" type="button" hidden>Resume sound</button>
   <div id="sync-overlay-status" class="sync-overlay-status" role="status" hidden></div>
@@ -98,7 +98,7 @@
     <div class="recovery-clock"><span id="recovery-phase"></span><span id="recovery-time" role="timer" aria-live="off"></span></div>
     <p id="recovery-message"></p>
     <div class="recovery-actions">
-      <button id="recovery-reset" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Reset</button>
+      <button id="recovery-reset" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
       <button id="recovery-continue" class="button primary" autofocus type="button"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="recovery-action-label">Continue</span></button>
     </div>
     <div id="recovery-failure" hidden><p role="alert">Bell audio is unavailable. Check your audio settings and try again.</p><button id="recovery-silent" class="button quiet" type="button">Continue without sound</button></div>
