@@ -93,6 +93,9 @@
   let fitFrame = null;
   let layoutSignature = "";
   const RELAY_URL_KEY = "presentation-timer.relay-url.v1";
+  const recent = window.PresentationTimerBrowser.recentSession(
+    () => localStorage, navigator.locks, new URL(".", window.location.href).pathname);
+  let recentRecord = null;
   const ACTIVE_SESSION_KEY = "presentation-timer.active-session.v1";
   const TERMINAL_SYNC_STATUSES = new Set(["expired", "unauthorized", "unavailable", "replaced"]);
   let syncClient = null;
@@ -232,17 +235,19 @@
     return "Reconnecting…";
   }
 
-  function displayLink(view = sharedView(), client = syncClient) {
-    if (!window.PresentationTimerSync.isValidSessionId(view?.state?.sessionId)) return "";
+  function displayLink(view = sharedView(), client = syncClient, reconnect = false) {
+    const sessionId = view?.state?.sessionId || (reconnect && client?.sessionId);
+    if (!window.PresentationTimerSync.isValidSessionId(sessionId)) return "";
     const url = new URL(window.location.href);
     url.search = "";
     url.hash = "";
     const version = document.querySelector('meta[name="presentation-timer-version"]')?.content;
     if (version) url.searchParams.set("v", version);
     url.searchParams.set("room", client.code);
-    url.searchParams.set("session", view.state.sessionId);
+    url.searchParams.set("session", sessionId);
+    if (reconnect) url.searchParams.set("reconnect", "1");
     url.searchParams.set("transport", syncTransport);
-    if (view.state.invitation) url.searchParams.set("pair", "1");
+    if (view.state?.invitation) url.searchParams.set("pair", "1");
     if (client.baseUrl) url.searchParams.set("server", client.baseUrl);
     return url.href;
   }
@@ -281,7 +286,7 @@
     const handoverMode = renderHandover(view);
     if (view?.viewerCount > 0 || view?.presenterJoined === true) presenterSeen = true;
     const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation, Boolean(pendingInvitation), handoverMode, view?.state?.status,
-      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, view?.state?.invitation, view?.state?.destination?.code, view?.viewerCount, view?.presenterJoined, view?.presenterOnline, view?.timekeeperOnline, isViewer()]);
+      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, syncClient?.sessionId, view?.state?.invitation, view?.state?.destination?.code, view?.viewerCount, view?.presenterJoined, view?.presenterOnline, view?.timekeeperOnline, isViewer()]);
     if (signature === lastSyncRender) return;
     lastSyncRender = signature;
     const active = Boolean(view);
@@ -321,20 +326,55 @@
     text($("connected-state"), status);
     text($("sync-overlay-status"), view.timekeeperOnline === false ? "Timekeeper offline · last known timing" : status);
     const inviting = syncIntent === "inviter";
+    const reconnect = syncIntent === "viewer" && !terminal && !handoverMode && !view.state?.invitation
+      && !view.state?.handoverTo && !view.state?.handoverCommitted && !view.state?.awaitingHandover
+      && (view.connectionStatus === "reconnecting" || view.timekeeperOnline === false);
     const canInvite = (!isViewer() || inviting) && view.state && !terminal && !view.state.destination;
     if (!handoverMode) {
       const title = inviting ? "Invite a timekeeper" : "Invite presenters";
-      text($("sync-title"), canInvite ? title : isViewer() ? "Presenter connection" : "Timekeeper connection");
+      text($("sync-title"), reconnect ? "Reconnect timekeeper" : canInvite ? title : isViewer() ? "Presenter connection" : "Timekeeper connection");
     }
-    $("display-link-qr").setAttribute("aria-label", inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
+    $("display-link-qr").setAttribute("aria-label", reconnect ? "Scan with the original timekeeper’s phone to reconnect" : inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
     text($("leave-session-button"), inviting ? "Cancel invitation" : pendingInvitation ? "Cancel pairing" : isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
     $("leave-session-button").disabled = syncOperation || (!isViewer() && view.pending);
-    const link = canInvite ? displayLink(view) : "";
+    const link = canInvite || reconnect ? displayLink(view, syncClient, reconnect) : "";
     setInviteLink("display-link-input", "copy-display-link", link);
     renderDisplayQr(link);
   }
 
-  function rememberSession() {
+  function clearRecentSession() {
+    if (recentRecord && (!navigator.locks || recent.owns(recentRecord))) recent.forget(recentRecord.sessionId, recentRecord.role);
+    recent.release();
+    recentRecord = null;
+  }
+
+  function updateRecentSession(credentials, view) {
+    if (!view?.state || !credentials.sessionId || !["host", "viewer"].includes(syncIntent)) return;
+    if (view.state.invitation || view.state.handoverTo || view.state.handoverCommitted
+        || view.state.awaitingHandover || pendingInvitation || offerClient || handoverOfferId) {
+      if (recentRecord) clearRecentSession();
+      return;
+    }
+    const expiry = view.state.expiresAt;
+    recentRecord = { ...credentials, role: syncIntent, transport: syncTransport,
+      expiresAt: typeof expiry === "number" ? expiry : Date.parse(expiry) };
+    if (!navigator.locks) {
+      recent.forget(recentRecord.sessionId, recentRecord.role);
+      return;
+    }
+    if (recent.owns(recentRecord)) {
+      recent.save(recentRecord);
+    } else {
+      const client = syncClient;
+      recent.claim(recentRecord).then(owned => {
+        if (owned && client === syncClient && recentRecord && recent.owns(recentRecord)) {
+          recent.save(recentRecord);
+        }
+      });
+    }
+  }
+
+  function rememberSession(refresh = false) {
     if (!syncClient?.code) return;
     const credentials = syncClient.exportCredentials();
     if ((syncIntent === "host" || syncIntent === "inviter") && !credentials.hostToken) return;
@@ -353,7 +393,9 @@
     if (handoverOfferId && syncIntent === "host") credentials.handoverOfferId = handoverOfferId;
     if (TERMINAL_SYNC_STATUSES.has(sharedView()?.connectionStatus)) delete credentials.checkpoint;
     const snapshot = JSON.stringify({ ...credentials, role: syncIntent, transport: syncTransport });
-    if (snapshot === lastSessionSnapshot) return;
+    if (!refresh && snapshot === lastSessionSnapshot) return;
+    const view = sharedView();
+    if (!TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)) updateRecentSession(credentials, view);
     try { sessionStorage.setItem(ACTIVE_SESSION_KEY, snapshot); lastSessionSnapshot = snapshot; }
     catch (_) { /* Joining remains usable without persistent browser storage. */ }
   }
@@ -513,6 +555,7 @@
       }
     }
     if (TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+      if (view.connectionStatus !== "unavailable") clearRecentSession();
       stopBells();
       if (syncTransport === "relay" && syncIntent === "host") rememberSession();
     }
@@ -523,7 +566,7 @@
   function clearDisplayAddress() {
     const url = new URL(window.location.href);
     if (!url.searchParams.has("room") && !url.searchParams.has("session")) return;
-    for (const key of ["room", "session", "server", "transport", "pair"]) url.searchParams.delete(key);
+    for (const key of ["room", "session", "server", "transport", "pair", "reconnect"]) url.searchParams.delete(key);
     window.history.replaceState(null, "", url);
   }
 
@@ -989,6 +1032,11 @@
     cancelSyncDialogClose(true);
     syncDialogAutoClose = !restored || role === "viewer";
     try {
+      if (restored && role === "host" && navigator.locks
+          && !await recent.claim({ sessionId: restored.sessionId, role })) {
+        recent.release();
+        throw new Error("This timer is open in another tab. Return to that tab to reconnect.");
+      }
       const baseUrl = restored?.baseUrl ?? $("sync-server-input").value.trim();
       renderSync();
       const transport = await selectTransport(baseUrl, restored?.transport || requestedTransport || new URL(window.location.href).searchParams.get("transport"));
@@ -1057,6 +1105,7 @@
         setSpeakerView(false);
       }
       if (!syncClient?.code) {
+        restoringHost = false;
         cancelSyncDialogClose(true);
         syncClient?.leave();
         syncClient = null;
@@ -1076,6 +1125,7 @@
   }
 
   function leaveSession(continueLocally = false, preserveLocal = Boolean(pendingInvitation)) {
+    clearRecentSession();
     clearHandover();
     pendingInvitation = null;
     const previous = continueLocally ? sharedView() : null;
@@ -1110,6 +1160,7 @@
     url.searchParams.delete("server");
     url.searchParams.delete("transport");
     url.searchParams.delete("pair");
+    url.searchParams.delete("reconnect");
     window.history.replaceState(null, "", url);
     $("sync-dialog").close();
     text($("sync-error"), "");
@@ -1118,6 +1169,32 @@
     populateForm();
     renderSync();
     paint(currentState());
+  }
+
+  async function reopenRecent(saved, explicit = false) {
+    if (!saved || syncClient || syncOperation) return false;
+    syncOperation = true;
+    let owned;
+    try { owned = await recent.claim(saved); }
+    finally { syncOperation = false; }
+    if (!owned) {
+      recent.release();
+      if (explicit) {
+        openSyncDialog();
+        text($("sync-error"), "This timer is open in another tab. Return to that tab to reconnect.");
+      }
+      return explicit;
+    }
+    const current = recent.read();
+    if (current?.sessionId !== saved.sessionId || current.role !== saved.role) { recent.release(); return false; }
+    saved = current;
+    recentRecord = saved;
+    // On browsers without locks only a closed tab publishes a bookmark.
+    // Consume it now to avoid restoring it in another tab.
+    if (!navigator.locks) recent.forget(saved.sessionId, saved.role);
+    $("sync-server-input").value = saved.baseUrl;
+    await connectSession(saved.role, saved.code, saved);
+    return true;
   }
 
   async function bootstrapSession() {
@@ -1139,15 +1216,31 @@
       }
       $("join-code-input").value = code;
       const transport = url.searchParams.get("transport");
-      const sameDisplay = saved?.role === "viewer" && !saved.hostToken && saved.code === code
-        && saved.sessionId === sessionId && saved.baseUrl === $("sync-server-input").value
-        && saved.transport === transport && !url.searchParams.has("pair");
+      const invitation = url.searchParams.has("pair");
+      const recoveryLink = !invitation && url.searchParams.get("reconnect") === "1";
+      const matchesLink = record => record?.code === code && record.sessionId === sessionId
+        && record.transport === transport && record.baseUrl === $("sync-server-input").value;
+      const previous = recent.read();
+      if (!invitation && matchesLink(previous) && (recoveryLink ? previous.role === "host" : !saved && previous.role === "viewer")
+          && await reopenRecent(previous, recoveryLink)) return;
+      if (recoveryLink) {
+        if (matchesLink(saved) && saved.role === "host" && saved.hostToken) {
+          await connectSession("host", code, saved);
+        } else {
+          openSyncDialog();
+          text($("sync-error"), "To reconnect as timekeeper, open this link in the browser you used to control the timer.");
+        }
+        return;
+      }
+      const sameDisplay = !invitation && matchesLink(saved) && saved.role === "viewer" && !saved.hostToken;
       await connectSession("viewer", code, sameDisplay ? saved : null, transport, sessionId);
       return;
     }
     if (saved?.code && typeof saved.baseUrl === "string") {
       $("sync-server-input").value = saved.baseUrl;
       await connectSession(saved.role === "inviter" ? "inviter" : saved.hostToken ? "host" : "viewer", saved.code, saved);
+    } else {
+      await reopenRecent(recent.read());
     }
   }
 
@@ -1693,11 +1786,15 @@
   });
   window.addEventListener("pagehide", (event) => {
     const view = sharedView();
-    if (!view?.state) { rememberLocalRun(currentState(), true); return; }
-    // Only checkpoint an established session. A second reload during recovery
-    // must not replace the previous snapshot with an incomplete one.
-    if (syncOperation || view.pending || !view.connected) return;
-    rememberSession();
+    const closing = !event.persisted;
+    // During a reconnect, retain the last confirmed snapshot.
+    if (view?.state && !syncOperation && !view.pending && view.connected) rememberSession(true);
+    else if (!view?.state) rememberLocalRun(currentState(), true);
+    if (closing) {
+      if (recentRecord && (!navigator.locks || recent.owns(recentRecord))) recent.save(recentRecord);
+      recent.release();
+    }
+    if (!view?.state || syncOperation || view.pending || !view.connected) return;
     if (!event.persisted && syncTransport === "peer" && !handoverModeFor(view) && !pendingInvitation) {
       // Release this tab's signaling ID without ending the shared session.
       syncClient.onChange = () => {};
@@ -1843,9 +1940,16 @@
   $("join-code-input").addEventListener("input", (event) => {
     event.target.value = event.target.value.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0)).replace(/\D/g, "").slice(0, 6);
   });
-  $("join-session-form").addEventListener("submit", (event) => {
+  $("join-session-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    connectSession("viewer", $("join-code-input").value);
+    const input = $("join-code-input").value;
+    const previous = recent.read();
+    const server = $("sync-server-input").value.trim().replace(/\/+$/, "");
+    let code;
+    try { code = window.PresentationTimerSync.normalizeCode(input); } catch (_) {}
+    if (previous && previous.code === code && (!server || previous.baseUrl === server)
+        && await reopenRecent(previous, true)) return;
+    connectSession("viewer", input);
   });
   function setInviteLink(inputId, buttonId, url) {
     const input = $(inputId);

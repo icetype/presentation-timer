@@ -132,9 +132,9 @@ function sessionState(preset, extra = {}) {
 }
 
 async function appFixture({ initialSettings = LOCAL, transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, relayFetch, wake = "resolve",
-  url = "https://icetype.github.io/presentation-timer/", fetchImpl } = {}) {
+  url = "https://icetype.github.io/presentation-timer/", fetchImpl, browserStorage, browserLocks, renderQr = false } = {}) {
   const document = documentFromHtml();
-  const localStorage = storage({ [SETTINGS_KEY]: initialSettings });
+  const localStorage = browserStorage || storage({ [SETTINGS_KEY]: initialSettings });
   const sessionStorage = storage({
     ...(activeSession ? { [SESSION_KEY]: activeSession } : {}),
     ...(savedRun ? { "presentation-timer.local-run.v1": savedRun } : {}),
@@ -246,6 +246,11 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
   } : clientClass("relay") };
   context.PresentationTimerPeer = { SessionClient: clientClass("peer") };
   const element = (id) => document.getElementById(id);
+  if (browserLocks) context.navigator.locks = browserLocks;
+  if (renderQr) {
+    context.qrcode = require(join(DIST, "qrcode.js"));
+    element("display-link-qr").getContext = () => ({ fillRect() {} });
+  }
   if (transport === "relay") element("sync-server-input").value = "https://relay.example";
   vm.runInContext(readFileSync(join(DIST, "app.js"), "utf8"), context, { filename: "app.js" });
   await flush();
@@ -1058,4 +1063,192 @@ test("previous factory schedules update and ring once with two minutes left", as
   const app = await appFixture({ initialSettings, savedRun });
   checkRecovery(app, true);
   assert.equal(app.element("time-digits").textContent, "09:00");
+});
+
+function deviceLocks() {
+  const active = new Set();
+  return { async request(name, options, use) {
+    assert.equal(options.ifAvailable, true);
+    if (active.has(name)) return use(null);
+    active.add(name);
+    try { return await use({ name }); } finally { active.delete(name); }
+  } };
+}
+
+test("a disconnected lectern shows a scannable recovery QR and the pinned room code", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const app = await appFixture({ transport, renderQr: true });
+    await app.join();
+    const client = app.clients[0];
+    client.publish(transport === "relay" ? { timekeeperOnline: false } : { connectionStatus: "reconnecting" });
+    await app.dispatch("exit-speaker-button");
+    assert.equal(app.element("sync-dialog").open, true);
+    assert.equal(app.element("connected-code").textContent, "012 345");
+    assert.equal(app.element("display-link-qr").hidden, false);
+    const link = new URL(app.element("display-link-input").value);
+    assert.equal(link.searchParams.get("room"), "012345");
+    assert.equal(link.searchParams.get("session"), SESSION_ID);
+    assert.equal(link.searchParams.get("transport"), transport);
+    assert.equal(link.searchParams.get("server"), transport === "relay" ? "https://relay.example" : null);
+    assert.equal(link.searchParams.get("reconnect"), "1");
+    assert.equal(link.searchParams.has("pair"), false);
+    const stranger = await appFixture({ url: link.href });
+    assert.equal(stranger.clients.length, 0);
+    assert.match(stranger.element("sync-error").textContent, /browser you used/);
+    client.publish({ connectionStatus: "expired" });
+    assert.equal(app.element("display-link-qr").hidden, true);
+    assert.equal(app.element("display-link-input").value, "");
+  }
+});
+
+for (const transport of ["peer", "relay"]) {
+  test(transport + " reopens the original role after a full tab close and forgets an explicit exit", async () => {
+    for (const role of ["host", "viewer"]) {
+      const device = { transport, browserStorage: storage(), browserLocks: deviceLocks() };
+      const first = await appFixture(device);
+      await (role === "host" ? first.create() : first.join());
+      first.clients[0].publish({ state: sessionState(REMOTE, { status: "paused", expiresAt: Date.now() + 60000 }) });
+      await flush();
+      const duplicate = await appFixture(device);
+      assert.equal(duplicate.clients.length, 0, "a second live tab must not take the role");
+      await first.pagehide(false);
+      const reopened = await appFixture(device);
+      assert.equal(reopened.clients[0].role, role);
+      assert.equal(reopened.clients[0].restoredFrom.sessionId, SESSION_ID);
+      assert.equal(reopened.currentUrl().searchParams.has("hostToken"), false);
+      if (role === "host") {
+        assert.equal(reopened.clients[0].view.state.status, "paused");
+        checkRecovery(reopened, true);
+      }
+      await reopened.dispatch("leave-session-button");
+      const afterExit = await appFixture(device);
+      assert.equal(afterExit.clients.length, 0, "End session and Leave clear recovery");
+    }
+  });
+}
+
+test("the same timekeeper browser can reclaim a relay room by recovery QR or six digits", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const relay = createRelayHandler(new MemoryStore());
+  for (const method of ["qr", "code"]) {
+    const device = { transport: "relay", relayFetch: (url, init) => relay(new Request(url, init)), browserStorage: storage() };
+    const first = await appFixture(device);
+    const blank = await appFixture(device);
+    await first.create();
+    const owner = first.clients[0];
+    const { code, sessionId } = owner;
+    await owner.command("start");
+    await owner.command("pause");
+    await first.pagehide(false);
+    owner.leave();
+    const query = new URLSearchParams({ room: code, session: sessionId, transport: "relay", server: "https://relay.example", reconnect: "1" });
+    const reopened = method === "qr" ? await appFixture({ ...device, url: first.currentUrl().origin + "/presentation-timer/?" + query }) : blank;
+    if (method === "code") {
+      blank.element("join-code-input").value = code;
+      await blank.dispatch("join-session-form", "submit");
+    }
+    const recovered = reopened.clients[0];
+    try {
+      await waitForSessionUpdate(reopened, () => recovered.getView().connected && !recovered.getView().pending);
+      assert.equal(recovered.role, "host");
+      assert.equal(recovered.sessionId, sessionId);
+      assert.equal(recovered.getView().state.status, "paused");
+      await recovered.command("start");
+      assert.equal(recovered.getView().state.status, "running");
+    } finally { recovered.leave(); }
+  }
+});
+
+test("both relay tabs can close and the display can return before the timekeeper", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const relay = createRelayHandler(new MemoryStore());
+  const options = { transport: "relay", relayFetch: (url, init) => relay(new Request(url, init)) };
+  const hostDevice = { ...options, browserStorage: storage(), browserLocks: deviceLocks() };
+  const displayDevice = { ...options, browserStorage: storage(), browserLocks: deviceLocks() };
+  let host = await appFixture(hostDevice);
+  let display = await appFixture(displayDevice);
+  const clients = [];
+  try {
+    await host.create();
+    const owner = host.clients[0];
+    clients.push(owner);
+    display.element("join-code-input").value = owner.code;
+    await display.dispatch("join-session-form", "submit");
+    clients.push(display.clients[0]);
+    await waitForSessionUpdate(display, () => display.clients[0].getView().connected);
+    await owner.command("start");
+    await display.pagehide(false);
+    display.clients[0].leave();
+    await owner.command("pause");
+    const before = owner.getView().state;
+    await host.pagehide(false);
+    owner.leave();
+    display = await appFixture(displayDevice);
+    clients.push(display.clients[0]);
+    await waitForSessionUpdate(display, () => display.clients[0].getView().connected);
+    host = await appFixture(hostDevice);
+    clients.push(host.clients[0]);
+    await waitForSessionUpdate(host, () => host.clients[0].getView().connected);
+    assert.equal(host.clients[0].role, "host");
+    assert.equal(display.clients[0].role, "viewer");
+    for (const client of [host.clients[0], display.clients[0]]) {
+      assert.equal(client.sessionId, before.sessionId);
+      assert.equal(client.getView().state.status, "paused");
+      assert.equal(client.getView().state.elapsedAtAnchorMs, before.elapsedAtAnchorMs);
+    }
+    await host.clients[0].command("reset");
+    await display.clients[0].refresh();
+    assert.equal(display.clients[0].getView().state.status, "ready");
+  } finally { for (const client of clients) client?.leave(); }
+});
+
+test("a timekeeper recovery QR does not restore a saved presenter as the timekeeper", async () => {
+  const browserStorage = storage();
+  const display = await appFixture({ browserStorage });
+  await display.join();
+  display.clients[0].publish({ state: sessionState(REMOTE, { expiresAt: Date.now() + 60000 }), connectionStatus: "reconnecting" });
+  await display.dispatch("exit-speaker-button");
+  const url = display.element("display-link-input").value;
+  display.clients[0].publish({ connectionStatus: "connected" });
+  await display.pagehide(false);
+  const wrongDevice = await appFixture({ browserStorage, url });
+  assert.equal(wrongDevice.clients.length, 0);
+  assert.match(wrongDevice.element("sync-error").textContent, /browser you used/);
+});
+
+test("a duplicate timekeeper tab cannot restore controls while the original holds the session", async () => {
+  const device = { transport: "relay", browserStorage: storage(), browserLocks: deviceLocks() };
+  const original = await appFixture(device);
+  await original.create();
+  const duplicate = await appFixture({ ...device, activeSession: original.savedSession() });
+  assert.equal(duplicate.clients.length, 0);
+  assert.match(duplicate.element("sync-error").textContent, /another tab/);
+});
+
+test("a display closed before End session forgets the ended relay on its first return", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const relay = createRelayHandler(new MemoryStore());
+  const options = { transport: "relay", relayFetch: (url, init) => relay(new Request(url, init)) };
+  const owner = await appFixture(options);
+  const device = { ...options, browserStorage: storage(), browserLocks: deviceLocks() };
+  const clients = [];
+  try {
+    await owner.create();
+    const host = owner.clients[0];
+    clients.push(host);
+    const original = await appFixture(device);
+    original.element("join-code-input").value = host.code;
+    await original.dispatch("join-session-form", "submit");
+    clients.push(original.clients[0]);
+    await waitForSessionUpdate(original, () => original.clients[0].getView().connected);
+    await original.pagehide(false);
+    original.clients[0].leave();
+    await host.end();
+    const returning = await appFixture(device);
+    clients.push(returning.clients[0]);
+    await waitForSessionUpdate(returning, () => returning.clients[0].getView().connectionStatus === "expired");
+    const next = await appFixture(device);
+    clients.push(...next.clients);
+    assert.equal(next.clients.length, 0, "no automatic retry of an ended session");
+  } finally { for (const client of clients) client?.leave(); }
 });

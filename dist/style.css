@@ -210,6 +210,8 @@ input[aria-invalid="true"] { border-color: var(--red) !important; }
   .header-actions #sync-button > span { display: inline; }
 }
 @media(max-width:380px) {
+  .preset-tabs { gap: 2px; }
+  .preset-tab { padding-inline: 0; }
   .button.control .icon { display: none; }
   .time-setting { grid-template-columns: 1fr 140px; gap: 0 8px; }
   .time-inputs { grid-template-columns: 64px 14px 62px; }

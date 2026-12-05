@@ -26,6 +26,58 @@
     return null;
   }
 
+  // Tab storage handles reloads. This bookmark can also survive a closed tab.
+  // A browser lock prevents a second tab from restoring a live timekeeper.
+  function recentSession(storage, locks, scope) {
+    const key = "presentation-timer.recent-session.v1:" + scope;
+    let held = null;
+    function release() {
+      held?.release();
+      held = null;
+    }
+    function nameFor(saved) { return key + ":" + saved.sessionId + ":" + saved.role; }
+    function owns(saved) { return held?.acquired === true && held.name === nameFor(saved); }
+    function claim(saved) {
+      if (!locks) return Promise.resolve(true);
+      const name = nameFor(saved);
+      if (held?.name === name) return held.ready;
+      release();
+      const entry = { name, acquired: false, release: null, ready: null };
+      const lifetime = new Promise(resolve => { entry.release = resolve; });
+      held = entry;
+      entry.ready = new Promise(resolve => {
+        locks.request(name, { ifAvailable: true }, lock => {
+          const acquired = Boolean(lock) && held === entry;
+          entry.acquired = acquired;
+          resolve(acquired);
+          return acquired ? lifetime : undefined;
+        }).catch(() => resolve(false));
+      });
+      return entry.ready;
+    }
+    function read() {
+      try {
+        const saved = readStoredJson(storage(), key);
+        if (saved?.expiresAt > Date.now() && /^[0-9]{6}$/.test(saved.code) && /^[a-f0-9]{32}$/.test(saved.sessionId)
+            && typeof saved.baseUrl === "string" && ["peer", "relay"].includes(saved.transport)
+            && ((saved.role === "host" && typeof saved.hostToken === "string" && saved.hostToken)
+                || (saved.role === "viewer" && !saved.hostToken))) return saved;
+        if (saved) storage().removeItem(key);
+      } catch (_) { /* Browser storage can be disabled. */ }
+      return null;
+    }
+    function save(saved) {
+      try { storage().setItem(key, JSON.stringify(saved)); } catch (_) {}
+    }
+    function forget(sessionId, role) {
+      try {
+        const saved = read();
+        if (saved && saved.sessionId === sessionId && saved.role === role) storage().removeItem(key);
+      } catch (_) {}
+    }
+    return { read, claim, owns, release, save, forget };
+  }
+
   async function detectTransport({ baseUrl = "", requested, protocol, hostname, href, fetchImpl, timeoutMs = 2500 }) {
     if (baseUrl || requested === "relay") return "relay";
     if (requested === "peer" || protocol === "file:" || /(?:^|\.)github\.io$/.test(hostname)) return "peer";
@@ -58,5 +110,5 @@
     }
   }
 
-  return Object.freeze({ readStoredJson, detectTransport });
+  return Object.freeze({ readStoredJson, detectTransport, recentSession });
 });

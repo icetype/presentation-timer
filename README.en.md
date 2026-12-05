@@ -71,9 +71,16 @@ Venue Wi-Fi can block direct connections between devices on the same network. Tr
 
 ### If a display disconnects during a talk
 
-Bring the timer tab to the foreground on both devices. The lectern display reconnects automatically and shows the timekeeper’s current clock, including any **Pause**, **Resume**, or **Reset** during the interruption. If **Presenter offline** persists, select **Connection → Leave** on the lectern. Select the six-digit code at the top of the timekeeper’s screen and scan its current QR code again.
+**If you close a tab, reopen the timer on the same device in the same browser.** With the saved connection details, the timekeeper returns to the controls and the lectern returns to the display. If both tabs were closed, reopen both. A running timer keeps advancing. Select **Continue** on the timekeeper to enable bells again. A paused timer stays paused until you select **Resume**.
 
-Reloading the same tab also reconnects the display automatically. If you reload the timekeeper’s tab during a talk, the timer keeps advancing. Select **Continue** to enable bells again. A paused timer stays paused until you select **Resume**. [Connection and recovery help](https://icetype.github.io/presentation-timer/guide.html#connections)
+After sleep or a network interruption, bring the timer to the foreground on both devices. The lectern reconnects automatically and shows any **Pause**, **Resume**, or **Reset** made while disconnected.
+
+| Device to reconnect | Where to show the QR code | Where to scan it |
+| --- | --- | --- |
+| Lectern (Presenter) | Select the **six-digit code** at the top of the timekeeper’s phone. | Scan at the lectern and open the link. |
+| Timekeeper | Select **Connection** on the reconnecting lectern display. | Scan with the original timekeeper’s phone and open the link in the same browser. |
+
+If the lectern has no camera, select **Copy link** on the phone and open the invitation link at the lectern. [Connection and recovery help](https://icetype.github.io/presentation-timer/guide.html#connections)
 
 <details>
 <summary>Session lifetime and data use</summary>
