@@ -2,7 +2,7 @@
 
 日本語 · [English](cloudflare.en.md) · [README](../README.md)
 
-GitHub Pagesの[Presentation Timer](https://icetype.github.io/presentation-timer/)を使いながら、2台の同期を自分のCloudflare WorkersとD1で中継できます。両端末が中継先へHTTPSで接続するため、端末同士が直接通信できないWi-Fiでも使える構成です。会場から中継先への接続が許可されている必要はあります。
+大学や学会会場では、同じWi-Fiに接続していても、端末間の直接通信（P2P）が制限されることがあります。両端末から同じ中継サーバーに接続できれば、会場のWi-Fiのままタイマーを同期できます。 この手順では、[GitHub Pages版のPresentation Timer](https://icetype.github.io/presentation-timer/)から使える中継サーバーをCloudflare WorkersとD1で用意します。会場からWorkerのURLにHTTPSで接続できることが条件です。
 
 無料アカウントと付属の `workers.dev` URLで始められます。利用できる量は、後述の[無料枠と日常の運用](#無料枠と日常の運用)を確認してください。
 

@@ -2,7 +2,7 @@
 
 [日本語](cloudflare.ja.md) · English · [README](../README.en.md)
 
-You can keep using [Presentation Timer on GitHub Pages](https://icetype.github.io/presentation-timer/) while synchronizing two devices through your own Cloudflare Workers and D1 relay. Both devices connect to the relay over HTTPS, so they can synchronize on Wi-Fi that prevents direct communication between devices. The venue must still allow connections to the relay.
+Some university and conference Wi-Fi networks block direct (peer-to-peer) connections between devices on the same network. If both devices can reach the same relay server, they can stay on the venue Wi-Fi and synchronize the timer through the relay. This guide uses Cloudflare Workers and D1 to set up a relay for [Presentation Timer on GitHub Pages](https://icetype.github.io/presentation-timer/). The venue network must allow HTTPS access to the Worker URL.
 
 Start with a free account and its included `workers.dev` URL. See [Free allowances and everyday use](#free-allowances-and-everyday-use) for usage limits.
 

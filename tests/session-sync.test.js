@@ -521,6 +521,36 @@ test("unanswered polls become stale and lower revisions cannot replace confirmed
   assert.equal(f.client.getView().state.runId, "run-2");
 });
 
+for (const role of ["host", "viewer"]) {
+  test(`relay ${role} catches up on its first poll after its monotonic clock slept`, async (t) => {
+    let suspended = false;
+    let offline = false;
+    const f = fixture(t, ({ answer }) => {
+      if (offline) throw new Error("offline");
+      return answer({ state: state({ status: "running", revision: 1 }) },
+        200, suspended ? 40 : 2, suspended ? 60000 : 0);
+    });
+    await f.client.restore({ code: "012345", sessionId: SESSION_ID, ...(role === "host" ? { hostToken: TOKEN } : {}) });
+    offline = true;
+    await assert.rejects(f.client.refresh());
+    suspended = true;
+    offline = false;
+    const view = await f.client.refresh();
+    assert.equal(view.connected, true);
+    assert.equal(view.elapsedMs, 60042);
+    f.advance(1000);
+    assert.equal(f.client.getView().elapsedMs, 61042);
+  });
+}
+
+test("a delayed pre-sleep heartbeat cannot jump a running clock ahead", () => {
+  const clock = new ClockEstimator(() => 0);
+  clock.observe({ clientSentAt: 0, clientReceivedAt: 10, serverReceivedAt: EPOCH + 5, serverSentAt: EPOCH + 5 });
+  const estimate = clock.observe({ clientSentAt: 10, clientReceivedAt: 60010,
+    serverReceivedAt: EPOCH + 60000, serverSentAt: EPOCH + 60000 });
+  assert.equal(estimate, EPOCH + 60010);
+});
+
 test("a revised clock estimate cannot make elapsed time go backward within a running revision", async (t) => {
   let offset = 0;
   let rtt = 20;

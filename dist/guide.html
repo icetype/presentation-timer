@@ -161,10 +161,11 @@
           <h3>Using the GitHub Pages app</h3>
           <p>Both devices need internet access. No account or server setup is required.</p>
           <p>The Timekeeper shows <b>Waiting for presenter</b> until the first display connects. P2P shows a count such as <b>2 presenters connected</b> when several displays join. With a relay, <b>Presenter connected</b> means at least one display is online.</p>
-          <p>If pairing fails on university or venue Wi-Fi, <strong>try moving just one device to mobile data or a phone hotspot using mobile data.</strong> See <a href="#connection-help">connection troubleshooting</a>.</p>
+          <p>If venue Wi-Fi blocks pairing, <a href="#relay">use a relay</a> or <a href="#connection-help">try mobile data on one device</a>.</p>
           <h3>Mobile data use</h3>
           <p>With one Timekeeper and one Presenter on a stable connection, <b>relay sync used about 2.2 MB per device per hour (0.0022 GB/hour)</b>, extrapolated from local HTTP traffic. For a direct P2P connection, the timer messages sent and received about every two seconds total about 1.0 MB per device per hour before network overhead. Actual mobile data use varies with the connection, initial page load and reconnections.</p>
-          <h3>Using a relay server</h3>
+          <h3 id="relay">Using a relay server</h3>
+          <p>Some university and conference Wi-Fi networks block direct (peer-to-peer) connections between devices on the same network. If both devices can reach the same relay server, they can stay on the venue Wi-Fi and synchronize the timer through the relay.</p>
           <p>With a local or Cloudflare relay, changes normally appear on the presenter within about <b>two seconds plus network delay</b>. Timing stays synchronized: the display catches up to the current elapsed time when an update arrives.</p>
           <p>The connection button shows whether a Presenter has recently checked in. If the Timekeeper loses the relay, open the connection dialog and choose <b>Continue on this device</b> to keep the current time. Create a new session to share again.</p>
           <p>For Cloudflare setup, see the <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#cloudflare" target="_blank" rel="noopener">README instructions</a>.</p>
@@ -185,7 +186,7 @@
             <div>
               <p>If the QR is missing after an update, join using the six-digit code or <b>Copy link</b>. Reload both tabs between talks.</p>
               <p>Check all six digits, including leading zeros, and use the same app URL on both devices. Leave Server empty unless you configured a relay, and keep the timekeeper tab open.</p>
-              <p>University or venue Wi-Fi may restrict connections. With the GitHub Pages app, try these steps:</p>
+              <p>To keep both devices on the venue Wi-Fi, <a href="#relay">use a relay</a>. If you do not have one, try these steps.</p>
               <ol>
                 <li>Keep one device on the venue Wi-Fi and move the other to <b>a phone hotspot using mobile data</b> or mobile data directly. Either the timekeeper or presenter can use the mobile connection.</li>
                 <li>If the presenter shows <b>Connection unavailable</b>, select <b>Leave</b> in its connection dialog.</li>
@@ -213,7 +214,7 @@
             <summary>Full screen is unavailable, or the device sleeps</summary>
             <div>
               <p><b>Display</b> provides the large clock even when full screen is unavailable. Where supported, the app prevents automatic screen sleep while timing, in Display view, or during a connected session. Display view and connected sessions are also covered before Start and while paused.</p>
-              <p>Keep the timer tab in the foreground. Some devices or browsers cannot keep the screen awake, so increase the screen timeout in the device settings if needed. Synchronization and bells may stop while the device sleeps.</p>
+              <p>Keep the timer tab in the foreground. Some devices or browsers cannot keep the screen awake, so increase the screen timeout in the device settings if needed. A sleeping device may miss updates or bells. When it reconnects, the display jumps to the current countdown or overtime, including time spent asleep. If the timekeeper paused or reset the timer, the display reflects that change.</p>
             </div>
           </details>
           <details>

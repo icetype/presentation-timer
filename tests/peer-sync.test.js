@@ -452,6 +452,41 @@ test("a broken display connection keeps time and accepts a fresh connection", as
   assert.equal(host.client.getView().viewerCount, 1);
 });
 
+for (const sleeper of ["timekeeper", "presenter"]) {
+  test(`reconnecting after the ${sleeper} sleeps immediately restores elapsed time`, async (t) => {
+    const f = fixture(t);
+    const host = f.make(); const viewer = f.make(5000);
+    await host.client.create(PRESET); await viewer.client.join(host.client.code);
+    await host.client.command("start"); await settle();
+    viewer.client._connection.close();
+    const asleep = sleeper === "timekeeper" ? host : viewer;
+    const awake = sleeper === "timekeeper" ? viewer : host;
+    asleep.setWall(EPOCH + 60000); // Its monotonic clock stopped.
+    awake.advance(60000);
+    assert.equal(awake.client.getView().elapsedMs, 60000);
+    await viewer.client.refresh();
+    for (const device of [host, viewer]) assert.equal(device.client.getView().elapsedMs, 60000);
+    host.advance(1000); viewer.advance(1000);
+    for (const device of [host, viewer]) assert.equal(device.client.getView().elapsedMs, 61000);
+  });
+}
+
+for (const action of ["pause", "reset"]) {
+  test(`a returning presenter honors ${action} during sleep`, async (t) => {
+    const f = fixture(t);
+    const host = f.make(); const viewer = f.make();
+    await host.client.create(PRESET); await viewer.client.join(host.client.code);
+    await host.client.command("start"); await settle();
+    viewer.client._connection.close();
+    host.advance(8000);
+    await host.client.command(action);
+    host.advance(52000); viewer.setWall(EPOCH + 60000);
+    await viewer.client.refresh();
+    assert.equal(viewer.client.getView().running, false);
+    assert.equal(viewer.client.getView().elapsedMs, action === "pause" ? 8000 : 0);
+  });
+}
+
 test("refresh is single-flight and stale/no-response status does not freeze elapsed time", async (t) => {
   const f = fixture(t, { pollIntervalMs: 2000, requestTimeoutMs: 25 });
   const host = f.make(); const viewer = f.make();

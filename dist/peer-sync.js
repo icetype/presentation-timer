@@ -86,7 +86,17 @@
       return String(value % 1000000).padStart(6, "0");
     }
 
-    _hostNow() { return this._hostOriginMs + this._now(); }
+    _hostNow() {
+      const mono = this._now();
+      const wall = this._wallNow();
+      // Some mobile browsers suspend performance.now() when the device sleeps.
+      // Add only the missing interval. Normal wall-clock jitter is ignored.
+      const missing = (wall - this._lastHostWall) - (mono - this._lastHostMono);
+      if (missing > 250) this._hostOriginMs += missing;
+      this._lastHostMono = mono;
+      this._lastHostWall = wall;
+      return this._hostOriginMs + mono;
+    }
 
     _resetState() {
       this._code = "";
@@ -104,7 +114,9 @@
       this._resettingSignaling = false;
       this._lastSuccessAt = null;
       this._clock.reset();
-      this._hostOriginMs = this._wallNow() - this._now();
+      this._lastHostMono = this._now();
+      this._lastHostWall = this._wallNow();
+      this._hostOriginMs = this._lastHostWall - this._lastHostMono;
       this._elapsedKey = "";
       this._lastElapsed = 0;
       this._ping = null;

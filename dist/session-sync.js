@@ -131,6 +131,17 @@
         serverAtReceipt: serverSentAt + networkRttMs / 2,
         networkRttMs,
       };
+      if (this.best) {
+        const predicted = this.serverNow(clientReceivedAt);
+        const tolerance = this.uncertaintyMs + 100;
+        // A fresh server timestamp is a lower bound even on an asymmetric
+        // connection. If it is ahead, the local clock may have slept.
+        if (serverSentAt > predicted + tolerance) this.reset();
+        // A reply delayed across sleep can have a huge RTT. Its midpoint
+        // must not push a correctly advancing timer far ahead of the host.
+        else if (networkRttMs > 2000 && predicted >= serverSentAt - tolerance
+          && predicted <= serverSentAt + networkRttMs + tolerance) return predicted;
+      }
       this.samples = this.samples.filter((item) => item.clientReceivedAt >= clientReceivedAt - 30000);
       this.samples.push(sample);
       this.samples = this.samples.slice(-20);

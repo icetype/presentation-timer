@@ -87,7 +87,7 @@ Connect before the talk and check the time and controls on both screens. Additio
 
 ### During and after a session
 
-**Keep the Timekeeper tab open and the app visible on both devices.** Sleeping devices or background tabs may stop synchronizing or playing bells. Where supported, active sessions and Display view keep the screen awake before Start and while paused; adjust the device's sleep settings if needed.
+**Keep the Timekeeper tab open and the app visible on both devices.** A sleeping device may miss updates or bells. When it reconnects, the display jumps to the current countdown or overtime, including time spent asleep. If the timekeeper paused or reset the timer, the display reflects that change. Where supported, active sessions and Display view keep the screen awake before Start and while paused; adjust the device's sleep settings if needed.
 
 Use **Reset** for the next talk on the same devices; the connection code stays the same. To finish sharing, press **End session** on the Timekeeper. **Leave** on a Presenter disconnects only that display.
 
@@ -105,7 +105,9 @@ With one Timekeeper and one Presenter on a stable connection, **relay sync used 
 
 ### Unable to connect on the same Wi-Fi?
 
-University or venue Wi-Fi may restrict communication between devices. **If the public app cannot connect, try moving just one device to a phone hotspot using mobile data, or to mobile data directly.** Either device can use the mobile connection.
+Some university and conference Wi-Fi networks block direct (peer-to-peer) connections between devices on the same network. If both devices can reach the same relay server, they can stay on the venue Wi-Fi and synchronize the timer through the relay. [Set up a Cloudflare relay](#cloudflare).
+
+If you do not have a relay, try switching one device to mobile data.
 
 1. Keep one device on the venue Wi-Fi and connect the other through mobile data or another independent internet connection.
 2. If the Presenter does not reconnect, press **Leave** in its connection dialog.
@@ -146,7 +148,7 @@ Both devices must be able to reach the server over Wi-Fi or a wired network. Int
 
 ### Use a Cloudflare relay
 
-You can host your own synchronization relay on Cloudflare while continuing to use the GitHub Pages app. No domain purchase or always-on computer is required.
+When venue Wi-Fi blocks direct connections, the Timekeeper and Presenter can share timer updates by connecting to the same Cloudflare Worker over HTTPS. You can keep using the GitHub Pages app. No domain purchase or always-on computer is required.
 
 **[Cloudflare setup guide (English)](docs/cloudflare.en.md)** · [日本語](docs/cloudflare.ja.md)
 
