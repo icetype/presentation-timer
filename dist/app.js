@@ -282,6 +282,51 @@
     } catch (_) { /* The text link and code remain available. */ }
   }
 
+  let recoveryInvite = null;
+  let recoveryOwner = null;
+
+  function discardRecoveryInvite() {
+    const invite = recoveryInvite;
+    recoveryOwner = recoveryInvite = null;
+    if (invite) {
+      invite.onChange = () => {};
+      if (invite.getView().state) invite.end().catch(() => {}).finally(() => invite.leave());
+      else invite.leave();
+    }
+  }
+
+  function prepareRecoveryInvite() {
+    const display = sharedView();
+    if (!display?.state || recoveryOwner === syncClient) return;
+    const owner = syncClient;
+    const invite = new owner.constructor({ baseUrl: owner.baseUrl, trackPresence: true });
+    recoveryOwner = owner;
+    recoveryInvite = invite;
+    invite.onChange = view => {
+      if (owner !== syncClient || invite !== recoveryInvite) return;
+      if (view.state?.destination) {
+        const target = view.state.destination;
+        recoveryOwner = recoveryInvite = null;
+        invite.onChange = () => {};
+        invite.leave();
+        followTimekeeper(target);
+      } else {
+        lastSyncRender = "";
+        renderSync();
+      }
+    };
+    const bank = preferences.presets.map(p => p.id === display.state.preset.id ? display.state.preset : p);
+    invite.create(display.state.preset, { invitation: true,
+      handoverPresets: Transfer.validPresets(bank, display.state.preset, p => validatePreset(p).valid) ? bank : undefined,
+      clock: { status: display.state.status, elapsedMs: display.elapsedMs } })
+      .catch(() => {
+        if (recoveryInvite === invite) recoveryInvite = null;
+        invite.leave();
+        lastSyncRender = "";
+        renderSync();
+      });
+  }
+
   function renderSync(view = sharedView()) {
     const handoverMode = renderHandover(view);
     if (view?.viewerCount > 0 || view?.presenterJoined === true) presenterSeen = true;
@@ -309,19 +354,32 @@
     const presenterOnline = view?.viewerCount > 0 || view?.presenterOnline === true;
     const presenceKnown = syncIntent === "host" && view?.role === "host" && view.connectionStatus === "connected"
       && (Number.isInteger(view.viewerCount) || typeof view.presenterOnline === "boolean");
-    presence.hidden = !presenceKnown || (!presenterSeen && !presenterOnline);
+    presence.hidden = !presenceKnown || !presenterOnline;
+    const reconnect = active && syncIntent === "viewer" && !terminal && !handoverMode && !view.state?.invitation
+      && !view.state?.handoverTo && !view.state?.handoverCommitted && !view.state?.awaitingHandover
+      && (view.connectionStatus === "reconnecting" || view.timekeeperOnline === false);
+    const disconnectNotice = $("disconnect-notice");
+    const presenterOffline = presenceKnown && presenterSeen && !presenterOnline && !handoverMode;
+    const timekeeperOffline = reconnect && Boolean(view.state || syncClient.sessionId);
+    const message = presenterOffline ? "Presenter offline" : timekeeperOffline ? "Timekeeper offline" : "";
+    text($("disconnect-message"), message);
+    text($("connection-announcement"), message);
+    disconnectNotice.hidden = !message;
+    if (timekeeperOffline) $("sync-overlay-status").hidden = true;
     presence.dataset.online = String(presenterOnline);
     text(presence, presenterOnline ? "Presenter online" : "Presenter offline");
     document.body.classList.toggle("shared-viewer", isViewer());
-    text($("sync-button-label"), active ? prettyCode(syncClient.code) : "Connect");
-    text($("exit-speaker-label"), isViewer() ? "Connection" : "Exit display");
+    text($("sync-button-label"), presenterOffline ? "Reconnect" : active ? prettyCode(syncClient.code) : "Connect");
+    text($("exit-speaker-label"), timekeeperOffline ? "Reconnect" : isViewer() ? "Connection" : "Exit display");
     $("exit-speaker-glyph").setAttribute("href", isViewer() ? "#i-link" : "#i-close");
     $("sync-button").dataset.connected = String(Boolean(view?.connected));
     $("sync-button").classList.toggle("reconnecting", Boolean(active && view.connectionStatus !== "connected"));
-    $("sync-button").setAttribute("aria-label", active ? `Connection ${prettyCode(syncClient.code)}${!presence.hidden ? `, ${presence.textContent}` : ""}` : "Connect displays");
+    $("sync-button").setAttribute("title", presenterOffline ? "Reconnect presenter" : active ? "Connection" : "Connect displays");
+    $("sync-button").setAttribute("aria-label", presenterOffline ? "Reconnect presenter" : active ? `Connection ${prettyCode(syncClient.code)}${!presence.hidden ? `, ${presence.textContent}` : ""}` : "Connect displays");
     $("create-session-button").disabled = syncOperation;
     $("create-presenter-button").disabled = syncOperation;
     $("join-session-button").disabled = syncOperation;
+    if (!active && recoveryOwner) discardRecoveryInvite();
     if (!active) {
       if (!handoverMode) text($("sync-title"), "Connect displays");
       renderDisplayQr("");
@@ -332,18 +390,25 @@
     text($("connected-state"), status);
     text($("sync-overlay-status"), view.timekeeperOnline === false ? "Timekeeper offline · last known timing" : status);
     const inviting = syncIntent === "inviter";
-    const reconnect = syncIntent === "viewer" && !terminal && !handoverMode && !view.state?.invitation
-      && !view.state?.handoverTo && !view.state?.handoverCommitted && !view.state?.awaitingHandover
-      && (view.connectionStatus === "reconnecting" || view.timekeeperOnline === false);
+
+    if (recoveryOwner && (!reconnect || recoveryOwner !== syncClient)) discardRecoveryInvite();
+    if (reconnect && $("sync-dialog").open && !recoveryOwner) prepareRecoveryInvite();
     const canInvite = (!isViewer() || inviting) && view.state && !terminal && !view.state.destination;
     if (!handoverMode) {
       const title = inviting ? "Invite a timekeeper" : "Invite presenters";
-      text($("sync-title"), reconnect ? "Reconnect timekeeper" : canInvite ? title : isViewer() ? "Presenter connection" : "Timekeeper connection");
+      text($("sync-title"), reconnect ? "Reconnect timekeeper" : presenterOffline ? "Reconnect presenter" : canInvite ? title : isViewer() ? "Presenter connection" : "Timekeeper connection");
     }
-    $("display-link-qr").setAttribute("aria-label", reconnect ? "Scan with the original timekeeper device to reconnect" : inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
+    $("display-link-qr").setAttribute("aria-label", reconnect ? "Scan to reconnect as timekeeper" : inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
     text($("leave-session-button"), inviting ? "Cancel invitation" : pendingInvitation ? "Cancel pairing" : isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
     $("leave-session-button").disabled = syncOperation || (!isViewer() && view.pending);
-    const link = canInvite || reconnect ? displayLink(view, syncClient, reconnect) : "";
+    let link = canInvite || reconnect ? displayLink(view, syncClient, reconnect) : "";
+    if (reconnect && recoveryInvite && !recoveryInvite.getView().state?.invitation) link = "";
+    if (link && reconnect && recoveryInvite?.getView().state?.invitation) {
+      const url = new URL(link);
+      url.searchParams.set("inviteRoom", recoveryInvite.code);
+      url.searchParams.set("inviteSession", recoveryInvite.getView().state.sessionId);
+      link = url.href;
+    }
     setInviteLink("display-link-input", "copy-display-link", link);
     renderDisplayQr(link);
   }
@@ -510,7 +575,7 @@
       }
       if (syncCueRun !== null && syncCueRun !== view.state.runId) stopBells();
       const signature = JSON.stringify(view.state.preset);
-      if (incomingPresets && syncIntent === "host" && view.state.handoverFrom) {
+      if (incomingPresets && syncIntent === "host" && (view.state.handoverFrom || view.state.recoveredClock)) {
         if (Transfer.validPresets(incomingPresets, view.state.preset, p => validatePreset(p).valid)) {
           if (Transfer.validSound(incomingSound)) {
             preferences.volume = incomingSound.volume;
@@ -572,7 +637,7 @@
   function clearDisplayAddress() {
     const url = new URL(window.location.href);
     if (!url.searchParams.has("room") && !url.searchParams.has("session")) return;
-    for (const key of ["room", "session", "server", "transport", "pair", "reconnect"]) url.searchParams.delete(key);
+    for (const key of ["room", "session", "server", "transport", "pair", "reconnect", "usePresenterClock", "inviteRoom", "inviteSession"]) url.searchParams.delete(key);
     window.history.replaceState(null, "", url);
   }
 
@@ -910,6 +975,8 @@
       syncDialogAutoClose = Boolean(syncIntent && !TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)
         && !syncConnectionReady(view));
       dialog.showModal();
+      lastSyncRender = "";
+      renderSync();
     }
   }
 
@@ -977,9 +1044,18 @@
     const Client = invitation.constructor;
     const host = new Client({ baseUrl: invitation.baseUrl, trackPresence: true });
     try {
-      const invite = invitation.getView().state;
+      const snapshot = invitation.getView();
+      const invite = snapshot.state;
       if (takingOver) openSyncDialog();
-      await host.create(takingOver ? invite.preset : preferences.presets[preferences.selectedIndex], takingOver ? { handoverFrom: invite.handoverFrom } : {});
+      if (new URL(window.location.href).searchParams.has("usePresenterClock") && !invite.recoveredClock) {
+        throw new Error("Select Reconnect on the updated presenter and scan its QR to continue this timer.");
+      }
+      if (invite.recoveredClock) {
+        await host.create(invite.preset, { clock: { status: invite.status, elapsedMs: snapshot.elapsedMs } });
+        incomingPresets = invite.handoverPresets || null;
+      } else {
+        await host.create(takingOver ? invite.preset : preferences.presets[preferences.selectedIndex], takingOver ? { handoverFrom: invite.handoverFrom } : {});
+      }
       if (takingOver && !host.getView().state?.awaitingHandover) throw new Error("Update the relay before handing over.");
       if (takingOver) {
         handoverOfferId = Transfer.ref(invite);
@@ -1050,7 +1126,7 @@
         restoringOffer = role === "host" ? restored.handoverOffer || null : null;
         pendingInvitation = restored.pendingInvitation || null;
         handoverOfferId = restored.handoverOfferId || null;
-        incomingPresets = handoverOfferId ? restored.incomingPresets || null : null;
+        incomingPresets = restored.incomingPresets || null;
         incomingSound = handoverOfferId ? restored.incomingSound || null : null;
         try { await syncClient.restore(restored); }
         finally {
@@ -1230,9 +1306,23 @@
       if (recoveryLink) {
         if (matchesLink(saved) && saved.role === "host" && saved.hostToken) {
           await connectSession("host", code, saved);
+        } else if (/^\d{6}$/.test(url.searchParams.get("inviteRoom")) &&
+            window.PresentationTimerSync.isValidSessionId(url.searchParams.get("inviteSession"))) {
+          openSyncDialog();
+          $("sync-setup").hidden = true;
+          $("new-clock-panel").hidden = false;
+          text($("sync-title"), "Reconnect timekeeper");
+          $("new-clock-start").onclick = () => {
+            url.searchParams.set("room", url.searchParams.get("inviteRoom"));
+            url.searchParams.set("session", url.searchParams.get("inviteSession"));
+            url.searchParams.set("pair", "1");
+            url.searchParams.set("usePresenterClock", "1");
+            for (const key of ["reconnect", "inviteRoom", "inviteSession"]) url.searchParams.delete(key);
+            window.location.replace(url.href);
+          };
         } else {
           openSyncDialog();
-          text($("sync-error"), "On the original timekeeper device, reload the timer tab. If you closed it, open this link in the browser you used before (same profile).");
+          text($("sync-error"), "On the original timekeeper device, reload the timer tab. If you closed it, open this link in the browser you used before. For a different browser, select Reconnect on the presenter and scan the refreshed QR.");
         }
         return;
       }
@@ -1942,7 +2032,15 @@
   $("sync-dialog").addEventListener("close", () => {
     // Native close events are queued; an older event must not cancel a dialog
     // that has already been reopened for another connection attempt.
-    if (!$("sync-dialog").open) cancelSyncDialogClose(true);
+    if (!$("sync-dialog").open) {
+      if (!recoveryInvite) recoveryOwner = null;
+      cancelSyncDialogClose(true);
+      if (!$("new-clock-panel").hidden) {
+        $("new-clock-panel").hidden = true;
+        lastSyncRender = "";
+        renderSync();
+      }
+    }
   });
   $("create-session-button").addEventListener("click", () => connectSession("host"));
   $("create-presenter-button").addEventListener("click", () => connectSession("inviter"));

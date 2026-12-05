@@ -4,22 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="06950a946e8d">
+  <meta name="presentation-timer-version" content="a15ce2de85e8">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./style.css?v=653538b0666b">
+  <link rel="stylesheet" href="./style.css?v=bea295aedbd0">
   <script defer src="./timer-core.js?v=254cbecbf6c6"></script>
   <script defer src="./browser-support.js?v=0d97551796a7"></script>
   <script defer src="./bell-sample.js?v=645d71164106"></script>
   <script defer src="./bell-audio.js?v=d65e085fae7e"></script>
-  <script defer src="./handover-state.js?v=1cde6a10b7be"></script>
-  <script defer src="./session-sync.js?v=d4bbe533bc9e"></script>
+  <script defer src="./handover-state.js?v=2fdb78152234"></script>
+  <script defer src="./session-sync.js?v=0a08baaa55bc"></script>
   <script defer src="./peerjs.min.js?v=95f57b9e94e1"></script>
-  <script defer src="./peer-sync.js?v=ea0408d9dc93"></script>
+  <script defer src="./peer-sync.js?v=53c1b3911ec0"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=0ee5a6903e0f"></script>
+  <script defer src="./app.js?v=c5a9820c616b"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -56,6 +56,9 @@
       </nav>
     </header>
 
+    <div id="disconnect-notice" class="disconnect-notice" hidden>
+      <span class="disconnect-label"><span aria-hidden="true">⚠</span> <span id="disconnect-message"></span></span>
+    </div>
     <section class="timer-panel" id="timer-panel" tabindex="-1" aria-label="Presentation Timer">
       <div class="timer-face" id="timer-face">
         <div class="phase-area">
@@ -92,6 +95,7 @@
   <button id="resume-sound-button" class="button audio-recovery" type="button" hidden>Resume sound</button>
   <div id="sync-overlay-status" class="sync-overlay-status" role="status" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="connection-announcement" class="sr-only" role="status"></div>
   <div id="phase-announcement" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
 
   <dialog id="recovery-dialog" class="app-dialog recovery-dialog" closedby="none" aria-label="Timer recovery" aria-describedby="recovery-message">
@@ -127,6 +131,7 @@
   <dialog id="sync-dialog" class="app-dialog sync-dialog" aria-labelledby="sync-title">
     <button class="button quiet icon-button dialog-close" id="close-sync" type="button" aria-label="Close connection dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     <h2 id="sync-title" aria-live="polite">Connect displays</h2>
+    <section id="new-clock-panel" hidden><p>Continue with the time and preset shown on the presenter display.</p><button class="button primary" id="new-clock-start" type="button">Continue timer</button></section>
     <div id="sync-setup">
       <section class="sync-option">
         <h3>Create session</h3>

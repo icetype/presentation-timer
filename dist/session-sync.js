@@ -77,8 +77,8 @@
     if (!["ready", "running", "paused"].includes(state.status)) errors.push("status");
     if (!finite(state.elapsedAtAnchorMs) || state.elapsedAtAnchorMs < 0) errors.push("elapsedAtAnchorMs");
     if (!finite(state.anchorServerMs) || state.anchorServerMs < 0) errors.push("anchorServerMs");
-    if (state.invitation && (state.status !== "ready" || (state.destination != null && !validDestination(state.destination, state.code)))) errors.push("invitation");
-    if (state.handoverPresets !== undefined && (!state.invitation || !state.handoverFrom
+    if (state.invitation && ((state.status !== "ready" && !state.recoveredClock) || (state.destination != null && !validDestination(state.destination, state.code)))) errors.push("invitation");
+    if (state.handoverPresets !== undefined && (!state.invitation || (!state.handoverFrom && !state.recoveredClock)
       || !Transfer.validPresets(state.handoverPresets, state.preset, validPreset))) errors.push("handoverPresets");
     if (!validPreset(state.preset)) errors.push("preset");
     if (!(finite(state.expiresAt) && state.expiresAt > 0)
@@ -467,15 +467,17 @@
       if (this._pollTimer?.unref) this._pollTimer.unref();
     }
 
-    async create(preset, { invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
+    async create(preset, { clock, invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
+      if (clock && !Transfer.validClock(clock)) throw new SyncError("Invalid recovery clock.", "INVALID_PRESET");
       if (!validPreset(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._begin();
       try {
-        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, handoverFrom, handoverPresets, handoverSound } });
+        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, clock, handoverFrom, handoverPresets, handoverSound } });
         this._assertCurrent(epoch);
         if (typeof payload.hostToken !== "string" || payload.hostToken.length < 16 || payload.hostToken.length > 512) {
           throw new SyncError("The session server did not return a valid timekeeper key.", "INVALID_RESPONSE");
         }
+        if (clock && !payload.state?.recoveredClock) throw new SyncError("Update the relay to recover the timer.", "BACKEND_UNAVAILABLE");
         this._accept(payload, timing);
         this._hostToken = payload.hostToken;
         this._emit();

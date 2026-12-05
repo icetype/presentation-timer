@@ -202,13 +202,15 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         const body = await readJson(request);
         const preset = validatedPreset(body.preset);
         const source = body.handoverFrom;
+        const clock = body.clock;
+        if (clock && !Transfer.validClock(clock)) throw new ClientError("invalid_clock", "Invalid recovery clock.");
         if (source && !Transfer.address(source)) throw new ClientError("invalid_source", "Invalid handover session.");
         const sound = body.handoverSound;
         if (sound !== undefined && (!source || path !== "/api/invitations" || !Transfer.validSound(sound))) {
           throw new ClientError("invalid_sound", "Invalid handover sound settings.");
         }
         const bank = body.handoverPresets;
-        if (bank !== undefined && (!source || path !== "/api/invitations"
+        if (bank !== undefined && ((!source && !clock) || path !== "/api/invitations"
           || !Transfer.validPresets(bank, preset, validatedPreset))) throw new ClientError("invalid_preset", "Invalid handover presets.");
         const hostToken = randomHex(32);
         const hostHash = await hashToken(hostToken);
@@ -221,8 +223,9 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
             sessionId: randomHex(16),
             revision: 0,
             runId: randomHex(16),
-            status: 'ready',
-            elapsedAtAnchorMs: 0,
+            status: clock?.status || 'ready',
+            elapsedAtAnchorMs: clock?.elapsedMs || 0,
+            ...(clock ? { recoveredClock: true } : {}),
             anchorServerMs: createdAt,
             preset,
             expiresAt: createdAt + (source && path === "/api/invitations" ? Transfer.inviteTtl : SESSION_TTL_MS),

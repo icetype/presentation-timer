@@ -769,3 +769,18 @@ for (const adapter of ['memory', 'D1']) {
     assert.deepEqual(accepted.data.state.preset, original.state.preset);
   });
 }
+
+test('recovery invitations and new clocks retain the presenter state', async () => {
+  const relay = setup();
+  for (const path of ['/api/invitations', '/api/sessions']) {
+    for (const status of ['ready', 'running', 'paused']) {
+      const clock = { status, elapsedMs: status === 'ready' ? 0 : 270000 };
+      const result = await relay.request(path, { method: 'POST', body: { preset: PRESET, clock } });
+      assert.equal(result.response.status, 201);
+      assert.equal(result.data.state.recoveredClock, true);
+      assert.equal(result.data.state.status, status);
+      assert.equal(result.data.state.elapsedAtAnchorMs, clock.elapsedMs);
+      assert.deepEqual(result.data.state.preset, PRESET);
+    }
+  }
+});

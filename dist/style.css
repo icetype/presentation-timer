@@ -361,3 +361,19 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
   .timer-controls .control, .recovery-actions .button { padding-inline: 4px; }
   .timer-controls .control > .icon, .recovery-actions .button > .icon { display: none; }
 }
+
+.disconnect-notice {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 12px;
+  border: 1px solid var(--yellow);
+  border-radius: 10px;
+  background: #292617;
+  color: var(--yellow);
+}
+.disconnect-label { font-weight: 700; white-space: nowrap; }
+
+body.speaker-mode:has(#disconnect-notice:not([hidden])) .display-toolbar { opacity: 1; }

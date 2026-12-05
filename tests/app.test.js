@@ -360,7 +360,10 @@ test("Timekeeper connection status updates without a new timer revision for peer
     client.publish({ viewerCount });
     assert.equal(client.view.state.revision, revision);
     assert.equal(app.element("connected-state").textContent, expected);
-    assert.equal(app.element("presenter-status").hidden, expected === "Waiting for presenter");
+    assert.equal(app.element("presenter-status").hidden, viewerCount === 0);
+    assert.equal(app.element("disconnect-notice").hidden, expected !== "Presenter offline");
+    if (expected === "Presenter offline") assert.equal(app.element("sync-title").textContent, "Reconnect presenter");
+    assert.equal(app.element("sync-button-label").textContent, expected === "Presenter offline" ? "Reconnect" : "012 345");
   }
   client.publish({ connectionStatus: "reconnecting" });
   assert.equal(app.element("sync-overlay-status").hidden, false);
@@ -1095,11 +1098,16 @@ test("a disconnected lectern shows a scannable recovery QR and the pinned room c
     assert.equal(link.searchParams.get("session"), SESSION_ID);
     assert.equal(link.searchParams.get("transport"), transport);
     assert.equal(link.searchParams.get("server"), transport === "relay" ? "https://relay.example" : null);
+    assert.equal(app.element("exit-speaker-label").textContent, "Reconnect");
+    assert.equal(app.element("disconnect-message").textContent, "Timekeeper offline");
+    assert.equal(app.element("disconnect-notice").hidden, false);
+    assert.equal(app.element("sync-overlay-status").hidden, true);
     assert.equal(link.searchParams.get("reconnect"), "1");
     assert.equal(link.searchParams.has("pair"), false);
     const stranger = await appFixture({ url: link.href });
     assert.equal(stranger.clients.length, 0);
-    assert.match(stranger.element("sync-error").textContent, /browser you used/);
+    assert.equal(stranger.element("new-clock-panel").hidden, false);
+    assert.equal(stranger.element("sync-setup").hidden, true);
     client.publish({ connectionStatus: "expired" });
     assert.equal(app.element("display-link-qr").hidden, true);
     assert.equal(app.element("display-link-input").value, "");
@@ -1218,7 +1226,7 @@ test("a timekeeper recovery QR does not restore a saved presenter as the timekee
   await display.pagehide(false);
   const wrongDevice = await appFixture({ browserStorage, url });
   assert.equal(wrongDevice.clients.length, 0);
-  assert.match(wrongDevice.element("sync-error").textContent, /browser you used/);
+  assert.equal(wrongDevice.element("new-clock-panel").hidden, false);
 });
 
 test("a duplicate timekeeper tab cannot restore controls while the original holds the session", async () => {

@@ -1054,3 +1054,23 @@ test("only an updated handover client can claim a time-limited peer handover inv
   await candidate.pair(target);
   assert.deepEqual(invite.getView().state.destination, target);
 });
+
+for (const status of ["ready", "paused", "running"]) {
+  test("presenter recovery carries the " + status + " clock across browser clocks", async t => {
+    const f = fixture(t);
+    const lectern = f.make();
+    const scanner = f.make(90000);
+    const elapsedMs = status === "ready" ? 0 : 245000;
+    await lectern.client.create(PRESET, { invitation: true, clock: { status, elapsedMs } });
+    lectern.advance(6000);
+    await scanner.client.join(lectern.client.code);
+    const source = scanner.client.getView();
+    assert.equal(source.state.recoveredClock, true);
+    const next = f.make();
+    await next.client.create(source.state.preset, { clock: { status: source.state.status, elapsedMs: source.elapsedMs } });
+    next.advance(4000);
+    assert.equal(next.client.getView().state.status, status);
+    assert.equal(next.client.getView().elapsedMs, elapsedMs + (status === "running" ? 10000 : 0));
+    assert.deepEqual(next.client.getView().state.preset, PRESET);
+  });
+}

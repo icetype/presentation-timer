@@ -77,8 +77,10 @@ After sleep or a network interruption, bring the timer to the foreground on both
 
 | Device to reconnect | Where to show the QR code | Where to scan it |
 | --- | --- | --- |
-| Lectern (Presenter) | Select the **six-digit code** at the top of the timekeeper’s phone. | Scan at the lectern and open the link. |
-| Timekeeper | Select **Connection** on the reconnecting lectern display. | Scan with the original timekeeper’s phone and open the link in the same browser. |
+| Lectern (Presenter) | Select **Reconnect** on the timekeeper (the **six-digit code** if another presenter is online). | Scan at the lectern and open the link. |
+| Timekeeper | Select **Reconnect** on the reconnecting lectern display. | Scan with the original timekeeper’s phone and open the link in the same browser. |
+
+In another browser, scan the same QR and select Continue timer to take over the elapsed time, running or paused state, and active preset from the lectern.
 
 If the lectern has no camera, select **Copy link** on the phone and open the invitation link at the lectern. [Connection and recovery help](https://icetype.github.io/presentation-timer/guide.html#connections)
 

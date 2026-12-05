@@ -760,11 +760,13 @@
       this._emit();
     }
 
-    async create(preset, { invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
+    async create(preset, { clock, invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
+      if (clock && !Transfer.validClock(clock)) throw new SyncError("Invalid recovery clock.", "INVALID_PRESET");
       if (!this._presetValid(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       if (handoverSound !== undefined && (!invitation || !handoverFrom || !Transfer.validSound(handoverSound))) throw new SyncError("Invalid handover sound settings.", "INVALID_PRESET");
-      if (handoverPresets !== undefined && (!invitation || !handoverFrom
+      if (handoverPresets !== undefined && (!invitation || (!handoverFrom && !clock)
         || !Transfer.validPresets(handoverPresets, preset, p => this._presetValid(p)))) throw new SyncError("Invalid handover presets.", "INVALID_PRESET");
+      const started = this._now();
       const epoch = this._begin("host", "", this._randomHex(24), this._randomHex(16));
       try {
         let opened = false;
@@ -777,9 +779,10 @@
         this._assertCurrent(epoch);
         if (!opened) throw new SyncError("Could not reserve a room code. Please try creating the session again.", "CODE_IN_USE");
         const now = this._hostNow();
-        this._state = frozenState({ code: this._code, sessionId: this._sessionId, revision: 0, runId: this._randomHex(), status: "ready",
+        this._state = frozenState({ code: this._code, sessionId: this._sessionId, revision: 0, runId: this._randomHex(), status: clock?.status || "ready",
+          ...(clock ? { recoveredClock: true } : {}),
           ...(invitation ? { invitation: true, handoverPresets, handoverSound } : {}), ...(handoverFrom ? { handoverFrom, awaitingHandover: !invitation } : {}),
-          elapsedAtAnchorMs: 0, anchorServerMs: now, preset, expiresAt: now + (invitation && handoverFrom ? Math.min(Transfer.inviteTtl, this._sessionTtlMs) : this._sessionTtlMs) });
+          elapsedAtAnchorMs: (clock?.elapsedMs || 0) + (clock?.status === "running" ? this._now() - started : 0), anchorServerMs: now, preset, expiresAt: now + (invitation && handoverFrom ? Math.min(Transfer.inviteTtl, this._sessionTtlMs) : this._sessionTtlMs) });
         this._hostReady = true;
         this._status = "connected";
         this._error = null;
