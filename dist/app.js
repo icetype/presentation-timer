@@ -1188,7 +1188,7 @@
       }
       return explicit;
     }
-    const current = recent.read();
+    const current = saved.role === "host" ? recent.readHost() || recent.read() : recent.read();
     if (current?.sessionId !== saved.sessionId || current.role !== saved.role) { recent.release(); return false; }
     saved = current;
     recentRecord = saved;
@@ -1223,7 +1223,8 @@
       const recoveryLink = !invitation && url.searchParams.get("reconnect") === "1";
       const matchesLink = record => record?.code === code && record.sessionId === sessionId
         && record.transport === transport && record.baseUrl === $("sync-server-input").value;
-      const previous = recent.read();
+      const hostBookmark = recoveryLink && recent.readHost();
+      const previous = matchesLink(hostBookmark) ? hostBookmark : recent.read();
       if (!invitation && matchesLink(previous) && (recoveryLink ? previous.role === "host" : !saved && previous.role === "viewer")
           && await reopenRecent(previous, recoveryLink)) return;
       if (recoveryLink) {
@@ -1231,7 +1232,7 @@
           await connectSession("host", code, saved);
         } else {
           openSyncDialog();
-          text($("sync-error"), "To reconnect as timekeeper, open this link in the browser you used to control the timer.");
+          text($("sync-error"), "On the original timekeeper device, reload the timer tab. If you closed it, open this link in the browser you used before (same profile).");
         }
         return;
       }

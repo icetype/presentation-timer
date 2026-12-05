@@ -55,27 +55,33 @@
       });
       return entry.ready;
     }
-    function read() {
+    function read(storageKey = key) {
       try {
-        const saved = readStoredJson(storage(), key);
+        const saved = readStoredJson(storage(), storageKey);
         if (saved?.expiresAt > Date.now() && /^[0-9]{6}$/.test(saved.code) && /^[a-f0-9]{32}$/.test(saved.sessionId)
             && typeof saved.baseUrl === "string" && ["peer", "relay"].includes(saved.transport)
             && ((saved.role === "host" && typeof saved.hostToken === "string" && saved.hostToken)
                 || (saved.role === "viewer" && !saved.hostToken))) return saved;
-        if (saved) storage().removeItem(key);
+        if (saved) storage().removeItem(storageKey);
       } catch (_) { /* Browser storage can be disabled. */ }
       return null;
     }
     function save(saved) {
-      try { storage().setItem(key, JSON.stringify(saved)); } catch (_) {}
+      try {
+        const value = JSON.stringify(saved);
+        if (saved.role === "host") storage().setItem(key + ":host", value);
+        storage().setItem(key, value);
+      } catch (_) {}
     }
     function forget(sessionId, role) {
       try {
-        const saved = read();
-        if (saved && saved.sessionId === sessionId && saved.role === role) storage().removeItem(key);
+        for (const storageKey of [key, key + ":host"]) {
+          const saved = read(storageKey);
+          if (saved?.sessionId === sessionId && saved.role === role) storage().removeItem(storageKey);
+        }
       } catch (_) {}
     }
-    return { read, claim, owns, release, save, forget };
+    return { read, readHost: () => read(key + ":host"), claim, owns, release, save, forget };
   }
 
   async function detectTransport({ baseUrl = "", requested, protocol, hostname, href, fetchImpl, timeoutMs = 2500 }) {

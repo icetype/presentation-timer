@@ -77,3 +77,17 @@ test("a service probe times out even when fetch ignores cancellation", async () 
   await assert.rejects(detectTransport({ ...options(fetchImpl), timeoutMs: 5 }), /try again/);
   assert.equal(signal.aborted, true);
 });
+
+test("a presenter tab cannot overwrite or clear a saved timekeeper recovery record", () => {
+  const browser = storage();
+  const recent = require("../dist/browser-support.js").recentSession(() => browser, null, "/timer/");
+  const host = { role: "host", code: "123456", sessionId: "ab".repeat(16), hostToken: "private",
+    transport: "peer", baseUrl: "", expiresAt: Date.now() + 60000 };
+  recent.save(host);
+  recent.save({ ...host, role: "viewer", hostToken: null });
+  assert.equal(recent.read().role, "viewer");
+  recent.forget(host.sessionId, "viewer");
+  assert.deepEqual(recent.readHost(), host);
+  recent.forget(host.sessionId, "host");
+  assert.equal(recent.readHost(), null);
+});
