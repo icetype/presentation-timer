@@ -291,6 +291,11 @@
     lastSyncRender = signature;
     const active = Boolean(view);
     const terminal = TERMINAL_SYNC_STATUSES.has(view?.connectionStatus);
+    const waiting = !terminal && !handoverMode && (syncOperation || (active && !syncConnectionReady(view)));
+    $("sync-title").classList.toggle("wait-indicator", (waiting && !active) || handoverMode === "offering");
+    $("connected-state").classList.toggle("wait-indicator", waiting);
+    $("sync-button").classList.toggle("wait-indicator", waiting);
+    $("exit-speaker-button").classList.toggle("wait-indicator", waiting && isViewer());
     $("sync-setup").hidden = active || Boolean(handoverMode);
     $("sync-connected").hidden = !active || Boolean(handoverMode);
     $("handover-open").hidden = !active || syncIntent !== "host" || terminal || Boolean(pendingInvitation) || !view?.connected;
@@ -1027,6 +1032,7 @@
     }
     if (!restored && role === "host" && !(await applyDraft(false))) return;
     syncOperation = true;
+    renderSync();
     restoringHost = Boolean(restored && role === "host");
     syncIntent = role;
     cancelSyncDialogClose(true);
@@ -1588,6 +1594,7 @@
     text($("recovery-phase"), state.label);
     text($("recovery-time"), formatTime(state.displaySeconds));
     text($("recovery-action-label"), action);
+    $("recovery-message").classList.toggle("wait-indicator", recoveryBusy || Boolean(sharedView()?.pending));
     $("recovery-reset").disabled = blocked || recoveryBusy;
     $("recovery-continue").disabled = blocked || recoveryBusy;
     $("recovery-silent").disabled = blocked || recoveryBusy;
@@ -1633,6 +1640,8 @@
     $("pause-indicator").hidden = !(activeTime && !state.running);
     const pauseAction = state.running;
     const actionLabel = state.running ? "Pause" : activeTime ? "Resume" : "Start";
+    $("start-button").classList.toggle("wait-indicator", Boolean(shared?.pending));
+    $("save-preset-button").classList.toggle("wait-indicator", Boolean(shared?.pending));
     text($("start-label"), shared?.pending ? "Syncing…" : actionLabel);
     $("start-icon").querySelector("use").setAttribute("href", pauseAction ? "#i-pause" : "#i-play");
     $("start-button").setAttribute("aria-label", actionLabel + " timer");
@@ -1681,6 +1690,7 @@
   async function recoverTimer(withoutSound = false) {
     if (recoveryBusy || !recoveryPending || controlBlocked()) return;
     recoveryBusy = true;
+    paint(currentState());
     const client = syncClient;
     const runId = sharedView()?.state?.runId;
     try {

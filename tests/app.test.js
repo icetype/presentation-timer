@@ -390,6 +390,7 @@ test("P2P Create keeps the code visible until a Presenter is ready, then exposes
   await app.create();
   const client = app.clients[0];
   assert.equal(app.element("connected-state").textContent, "Waiting for presenter");
+  assert.equal(app.element("connected-state").classList.contains("wait-indicator"), true);
   assert.equal(app.element("bell-check-hint").hidden, false, "sound can be checked locally before the Presenter joins");
   await app.tick(3000);
   assert.equal(dialog.open, true, "creating a P2P code alone is not a Presenter connection");
@@ -398,6 +399,7 @@ test("P2P Create keeps the code visible until a Presenter is ready, then exposes
   assert.equal(dialog.open, true, "a pending connection cannot dismiss the dialog");
   client.publish({ pending: false });
   assert.equal(app.element("connected-state").textContent, "Presenter connected");
+  assert.equal(app.element("connected-state").classList.contains("wait-indicator"), false);
   assert.equal(dialog.open, false);
   assert.equal(app.element("bell-check-hint").hidden, false);
 });

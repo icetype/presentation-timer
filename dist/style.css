@@ -282,8 +282,22 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
   border-top-color: var(--accent);
   border-radius: 50%;
 }
+.wait-indicator::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: .9em;
+  height: .9em;
+  flex: none;
+  vertical-align: -.05em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+.wait-indicator:not(.button)::before { margin-inline-end: .4em; }
+.button.wait-indicator > .icon { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .handover-spinner { animation: handover-spin .8s linear infinite; }
+  .wait-indicator::before, .handover-spinner { animation: handover-spin .8s linear infinite; }
 }
 @keyframes handover-spin { to { transform: rotate(360deg); } }
 .handover-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
