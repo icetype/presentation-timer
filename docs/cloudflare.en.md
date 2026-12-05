@@ -75,12 +75,12 @@ In a browser, open that URL with **`/api/health`** appended and check that the r
 
 ## 6. Connect from the GitHub Pages app
 
-1. Open the **[public Presentation Timer app](https://icetype.github.io/presentation-timer/)** on both devices, or use the same URL of your own GitHub Pages copy on both.
-2. On the timekeeper, open **Connect → Server** and enter the Worker's HTTPS URL. **Do not append `/api` or `/api/health`.** Under **Create session**, select **Timekeeper**. To pair from the Presenter first, update the relay Worker and select **Presenter** on that device.
-3. On the presenter, enter the same URL under **Connect → Server**, then **Join** with the six-digit code shown on the timekeeper. Alternatively, open the timekeeper's **Copy link** on the presenter; the link supplies the relay URL and session information automatically.
+1. **At the lectern**, open the [public Presentation Timer app](https://icetype.github.io/presentation-timer/) or your own GitHub Pages copy.
+2. Enter the Worker’s HTTPS URL under **Connect → Server**, then select **Presenter** to show the QR code. Use the base URL without `/api` or `/api/health`.
+3. **On the timekeeper’s phone**, scan the QR code and open the link. The QR code and **Copy link** invitation both include the relay URL. To join by six-digit code instead, enter the same URL under **Connect → Server** on the phone, then enter the lectern’s code under **Join session** and select **Join**.
 4. Try **Start → Pause → Resume** on the timekeeper and check that the presenter follows. Changes normally take up to about two seconds plus network delay to appear. After checking, press **Reset** to prepare for the first talk.
 
-If already connected, wait until between talks, then select **End session** on the timekeeper and **Leave** on the presenter before configuring the relay. When using a new tab, enter the Server URL or open the timekeeper's **Copy link**.
+If already connected, wait until between talks, then select **End session** on the timekeeper and **Leave** on the presenter before configuring the relay. If the Timekeeper is ready first, enter the Worker URL there, select **Timekeeper**, and scan its QR code at the lectern.
 
 ### Use the app hosted on Cloudflare
 

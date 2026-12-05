@@ -75,12 +75,12 @@ npx wrangler deploy
 
 ## 6. GitHub Pagesの画面から接続する
 
-1. 両端末で **[Presentation Timerの公開版](https://icetype.github.io/presentation-timer/)** を開きます。自分のGitHub Pagesで公開している場合は、両端末でそのURLを開きます。
-2. Timekeeper側で **Connect → Server** を開き、発行されたWorkerのHTTPS URLを入力します。**`/api` や `/api/health` は付けません。** **Create session** の下の **Timekeeper** を選びます。演台を先に準備する場合は、Workerを更新し、演台側で **Presenter** を選んでください。
-3. Presenter側でも **Connect → Server** に同じURLを入力し、Timekeeperに表示された6桁コードで **Join** します。Timekeeperの **Copy link** をPresenter側で開く方法なら、接続先のURLとセッション情報も自動で引き継がれます。
+1. **演台の端末**で [Presentation Timerの公開版](https://icetype.github.io/presentation-timer/) または自分のGitHub Pages版を開きます。
+2. 演台で **Connect → Server** にWorkerのHTTPS URLを入力し、**Presenter** を選んでQRを表示します。URLに `/api` や `/api/health` は付けません。
+3. **時計係のスマホ**でQRを読み、リンクを開きます。QRと **Copy link** の招待リンクには中継先も含まれます。6桁コードで参加する場合は、スマホの **Connect → Server** にも同じURLを入力し、**Join session** で演台のコードを入力して **Join** を押します。
 4. Timekeeperで **Start → Pause → Resume** を試し、Presenter側にも反映されることを確認します。反映には通常、最大約2秒と通信時間がかかります。確認後は **Reset** で最初の発表に備えます。
 
-すでに接続中の場合は、発表の合間にTimekeeperで **End session**、Presenterで **Leave** を押してから設定します。新しいタブで使うときは、Server URLを入力するか、Timekeeperの **Copy link** から開いてください。
+すでに接続中の場合は、発表の合間にTimekeeperで **End session**、Presenterで **Leave** を押してから設定します。時計係を先に準備する場合は、その端末にWorkerのURLを入力して **Timekeeper** を選び、演台でQRを読みます。
 
 ### Cloudflare側のアプリを開く方法
 

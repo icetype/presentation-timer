@@ -58,11 +58,15 @@ A connected Presenter uses the Timekeeper's settings for its display. Its own sa
 
 ## Connect presenter displays
 
-1. **At the clock desk**, open the app and select **Connect → Timekeeper**. With the public app, connect both devices to the internet and leave **Server** blank (**Automatic**) for normal use.
-2. **At the lectern**, scan the QR code. You can also open the invitation from **Copy link**, or open the same app, enter all six digits (including any leading zero) under **Connect → Join session**, and select **Join**.
-3. When the Timekeeper shows **Presenter connected**, check the time on both screens. Press **Ring bell** on the Timekeeper to check the sound.
+**One Timekeeper can connect to several Presenter displays at once.**
 
-**If the lectern is ready first**, select **Connect → Presenter** there and scan its QR code on the Timekeeper. **To add another display**, scan the Timekeeper’s QR code on that device. Displays can join during a talk.
+1. **Show the QR code at the lectern.** Open the app on the lectern device and select **Connect → Presenter**.
+2. **Scan the QR code with the timekeeper’s phone.** Open the link from the phone’s camera. The phone becomes the **Timekeeper**, and the lectern device displays the timer.
+3. Check that the time matches on both screens, then press **Ring bell** on the phone to test the sound.
+
+If scanning is inconvenient, use **Copy link** at the lectern to send the invitation, or enter all six digits (including any leading zero) under **Connect → Join session** on the phone and select **Join**. With the public app, connect both devices to the internet and normally leave **Server** blank (**Automatic**).
+
+If the Timekeeper is ready first, select **Connect → Timekeeper** there and scan its QR code on the lectern device.
 
 ### During and after a talk
 
