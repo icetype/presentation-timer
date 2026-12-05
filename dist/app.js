@@ -100,6 +100,7 @@
   let pendingInvitation = null;
   const Transfer = window.PresentationTimerHandover;
   let offerClient = null;
+  let restoringOffer = null;
   let handoverProbe = null;
   let handoverProbeId = "";
   let handoverProbeRetryAt = 0;
@@ -338,7 +339,15 @@
     const credentials = syncClient.exportCredentials();
     if ((syncIntent === "host" || syncIntent === "inviter") && !credentials.hostToken) return;
     if (syncIntent === "host" && pendingInvitation) credentials.pendingInvitation = pendingInvitation;
-    if (offerClient?.getView().state && syncIntent === "host") credentials.handoverOffer = offerClient.exportCredentials();
+    if (syncIntent === "host") {
+      if (offerClient?.getView().state && !TERMINAL_SYNC_STATUSES.has(offerClient.getView().connectionStatus)) {
+        credentials.handoverOffer = offerClient.exportCredentials();
+        restoringOffer = null;
+      } else if (restoringOffer) {
+        // The main session may finish restoring before its invitation does.
+        credentials.handoverOffer = restoringOffer;
+      }
+    }
     if (incomingSound && syncIntent === "host") credentials.incomingSound = incomingSound;
     if (incomingPresets && syncIntent === "host") credentials.incomingPresets = incomingPresets;
     if (handoverOfferId && syncIntent === "host") credentials.handoverOfferId = handoverOfferId;
@@ -428,6 +437,7 @@
       if (!syncOperation && syncConnectionReady(view)) pendingInvitation = null;
       else {
         rememberSession();
+        clearDisplayAddress();
         paint(currentState());
         return;
       }
@@ -527,6 +537,7 @@
     dropProbe();
     offerClient?.leave();
     offerClient = null;
+    restoringOffer = null;
     handoverOfferId = null;
     handoverClaimSeen = false;
     incomingPresets = null;
@@ -541,7 +552,8 @@
   }
 
   function restoreHandoverOffer(saved) {
-    if (offerClient || !syncClient || sharedView()?.state?.handoverCommitted) return;
+    if (sharedView()?.state?.handoverCommitted) { restoringOffer = null; return; }
+    if (offerClient || !syncClient) return;
     const invitation = offerClient = newSideClient();
     invitation.restore(saved).catch(() => {});
   }
@@ -663,6 +675,7 @@
       if (state?.handoverTo) await syncClient.command("cancel-handover", { target: state.handoverTo });
       const invitation = offerClient;
       offerClient = null;
+      restoringOffer = null;
       if (invitation) {
         try { await invitation.end(); } catch (_) { /* A withdrawn offer cannot move the original timer. */ }
         invitation.leave();
@@ -983,6 +996,7 @@
       localRunSuspended = true;
       renderSync();
       if (restored) {
+        restoringOffer = role === "host" ? restored.handoverOffer || null : null;
         pendingInvitation = restored.pendingInvitation || null;
         handoverOfferId = restored.handoverOfferId || null;
         incomingPresets = handoverOfferId ? restored.incomingPresets || null : null;
@@ -1030,6 +1044,9 @@
         syncIntent = null;
         setSpeakerView(false);
       }
+      // A known room can be temporarily unreachable while both tabs reload.
+      // Let the transport retry in place; terminal failures still open the dialog.
+      if (restored && sharedView()?.connectionStatus === "reconnecting") return;
       const hint = error.code === "CONNECTION_TIMEOUT" && syncTransport === "peer"
         ? " If the code is correct, try a different network or an HTTPS relay." : "";
       text($("sync-error"), (error.message || "Could not connect. Please try again.") + hint);
@@ -1110,6 +1127,8 @@
     let savedRelay;
     try { savedRelay = readStoredJson(localStorage, RELAY_URL_KEY); } catch (_) {}
     $("sync-server-input").value = typeof savedRelay === "string" ? savedRelay : defaultRelay || $("sync-server-input").value;
+    let saved;
+    try { saved = readStoredJson(sessionStorage, ACTIVE_SESSION_KEY, ["stage-timer.active-session.v1"]); } catch (_) {}
     if (code) {
       $("sync-server-input").value = url.searchParams.get("server") || "";
       const sessionId = url.searchParams.get("session");
@@ -1119,11 +1138,13 @@
         return;
       }
       $("join-code-input").value = code;
-      await connectSession("viewer", code, null, url.searchParams.get("transport"), sessionId);
+      const transport = url.searchParams.get("transport");
+      const sameDisplay = saved?.role === "viewer" && !saved.hostToken && saved.code === code
+        && saved.sessionId === sessionId && saved.baseUrl === $("sync-server-input").value
+        && saved.transport === transport && !url.searchParams.has("pair");
+      await connectSession("viewer", code, sameDisplay ? saved : null, transport, sessionId);
       return;
     }
-    let saved;
-    try { saved = readStoredJson(sessionStorage, ACTIVE_SESSION_KEY, ["stage-timer.active-session.v1"]); } catch (_) {}
     if (saved?.code && typeof saved.baseUrl === "string") {
       $("sync-server-input").value = saved.baseUrl;
       await connectSession(saved.role === "inviter" ? "inviter" : saved.hostToken ? "host" : "viewer", saved.code, saved);
@@ -1670,8 +1691,21 @@
     const view = sharedView();
     if (!isViewer() && view?.state && !view.connected && !view.pending && !syncOperation) leaveSession(true);
   });
-  window.addEventListener("pagehide", () => {
-    if (!sharedView()?.state) rememberLocalRun(currentState(), true);
+  window.addEventListener("pagehide", (event) => {
+    const view = sharedView();
+    if (!view?.state) { rememberLocalRun(currentState(), true); return; }
+    // Only checkpoint an established session. A second reload during recovery
+    // must not replace the previous snapshot with an incomplete one.
+    if (syncOperation || view.pending || !view.connected) return;
+    rememberSession();
+    if (!event.persisted && syncTransport === "peer" && !handoverModeFor(view) && !pendingInvitation) {
+      // Release this tab's signaling ID without ending the shared session.
+      syncClient.onChange = () => {};
+      syncClient.leave();
+    }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) syncClient?.refresh().catch(() => {});
   });
   $("settings-button").addEventListener("click", () => $("settings-dialog").showModal());
   $("close-settings").addEventListener("click", () => $("settings-dialog").close());

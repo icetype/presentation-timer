@@ -695,6 +695,62 @@ test("an existing presenter display reconnects to a reloaded host without losing
   assert.equal(viewer.client.getView().elapsedMs, 8000);
 });
 
+for (const status of ["ready", "running", "paused"]) {
+  test(`simultaneous reload restores the same ${status} timer when the Presenter returns first`, async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const f = fixture(t, { reconnectDelayMs: 500 });
+    const host = f.make(), display = f.make();
+    await host.client.create(PRESET); await display.client.join(host.client.code);
+    if (status !== "ready") {
+      await host.client.command("start"); host.advance(5000); display.advance(5000);
+      if (status === "paused") await host.client.command("pause");
+    }
+    const original = host.client.exportCredentials(), saved = display.client.exportCredentials();
+    display.client.leave(); host.client.leave();
+    const returning = f.make(), restored = f.make();
+    returning.setWall(EPOCH + 8000); restored.setWall(EPOCH + 8000);
+    await assert.rejects(returning.client.restore(saved), { code: "ROOM_NOT_FOUND" });
+    assert.equal(returning.client.getView().connectionStatus, "reconnecting");
+    t.mock.timers.tick(500); await settle();
+    assert.equal(returning.client.getView().connectionStatus, "reconnecting");
+    await restored.client.restore(original);
+    t.mock.timers.tick(1000); await settle();
+    const result = returning.client.getView();
+    assert.equal(result.connected, true);
+    assert.equal(result.state.sessionId, original.sessionId);
+    assert.equal(result.state.runId, original.state.runId);
+    assert.equal(result.state.status, status);
+    assert.equal(result.elapsedMs, status === "running" ? 8000 : status === "paused" ? 5000 : 0);
+    await assert.rejects(returning.client.command("start"), { code: "READ_ONLY" });
+  });
+}
+
+test("a timekeeper reclaims the saved room automatically after reloading without signaling", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture(t);
+  const host = f.make();
+  await host.client.create(PRESET); await host.client.command("start");
+  const saved = host.client.exportCredentials();
+  host.client.leave();
+  let offline = true;
+  class TransientPeer extends f.net.Peer {
+    constructor(id, options) {
+      if (offline) throw Error("temporarily offline");
+      super(id, options);
+    }
+  }
+  const returning = f.make(0, { PeerClass: TransientPeer, reconnectDelayMs: 500 });
+  await assert.rejects(returning.client.restore(saved), { code: "SIGNALING_UNAVAILABLE" });
+  assert.equal(returning.client.getView().connected, false);
+  await assert.rejects(returning.client.command("reset"), { code: "READ_ONLY" });
+  offline = false;
+  returning.advance(3500); t.mock.timers.tick(500); await settle();
+  assert.equal(returning.client.getView().connected, true);
+  assert.equal(returning.client.code, saved.code);
+  assert.equal(returning.client.getView().state.runId, saved.state.runId);
+  assert.equal(returning.client.getView().elapsedMs, 3500);
+});
+
 test("restoring while the original timekeeper owns the ID cannot create a second authority", async (t) => {
   const f = fixture(t);
   const first = f.make();

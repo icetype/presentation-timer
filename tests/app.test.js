@@ -222,7 +222,7 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
       return this.activate("viewer", sessionState(REMOTE, claimedInvite ? { invitation: true, destination: null } : {}));
     }
     async pair() { throw Object.assign(new Error("Invitation already used"), { code: "INVITATION_USED" }); }
-    async restore(saved) { return this.activate(saved.hostToken ? "host" : "viewer", saved.state || sessionState(REMOTE)); }
+    async restore(saved) { this.restoredFrom = saved; return this.activate(saved.hostToken ? "host" : "viewer", saved.state || sessionState(REMOTE)); }
     exportCredentials() {
       return { code: this.code, sessionId: SESSION_ID, baseUrl: this.baseUrl, transport: kind,
         hostToken: this.role === "host" ? "host-token" : null, ...(this.role === "host" ? { state: this.view.state } : {}) };
@@ -252,6 +252,9 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
   const dispatch = async (id, type = "click", extra) => { await element(id).emit(type, extra); await flush(); };
   return { document, element, clients, locks, wakeRequests, dispatch, audio,
     settings: () => JSON.parse(localStorage.getItem(SETTINGS_KEY)),
+    savedSession: () => JSON.parse(sessionStorage.getItem(SESSION_KEY)),
+    currentUrl: () => new URL(context.location.href),
+    pagehide: (persisted) => windowEvents.emit("pagehide", { persisted }),
     savedLocalRun: () => JSON.parse(sessionStorage.getItem("presentation-timer.local-run.v1")),
     join: async () => { element("join-code-input").value = "012345"; await dispatch("join-session-form", "submit"); },
     create: () => dispatch("create-session-button"),
@@ -793,6 +796,35 @@ for (const transport of ["peer", "relay"]) {
   });
 }
 
+for (const transport of ["peer", "relay"]) {
+  test(`${transport} reload uses tab storage only for the matching display link`, async () => {
+    const state = sessionState(REMOTE, { status: "running" });
+    const saved = { code: state.code, sessionId: state.sessionId, baseUrl: "", role: "viewer", transport, state };
+    const url = `https://icetype.github.io/presentation-timer/?room=${state.code}&session=${state.sessionId}&transport=${transport}`;
+    const same = await appFixture({ activeSession: saved, url });
+    assert.equal(same.clients[0].restoredFrom.sessionId, saved.sessionId);
+    assert.equal(same.document.body.classList.contains("speaker-mode"), true);
+    checkRecovery(same, false);
+    for (const other of [{ ...saved, sessionId: "f".repeat(32) }, { ...saved, baseUrl: "https://another.example" }, { ...saved, role: "host", hostToken: "secret" }]) {
+      const fresh = await appFixture({ activeSession: other, url });
+      assert.equal(fresh.clients[0].restoredFrom, undefined);
+      assert.equal(fresh.clients[0].role, "viewer");
+    }
+  });
+}
+
+test("pagehide saves the peer session and only releases the code on a real departure", async () => {
+  const app = await appFixture();
+  await app.create();
+  const host = app.clients[0];
+  await app.pagehide(true);
+  assert.equal(host.code, "012345");
+  await app.pagehide(false);
+  assert.equal(host.code, "");
+  assert.equal(app.savedSession().role, "host");
+  assert.equal(app.savedSession().state.sessionId, SESSION_ID);
+});
+
 test("the reload prompt requires a choice and reports blocked audio before continuing", async () => {
   for (const running of [true, false]) {
     const savedRun = { preset: LOCAL.presets[0], elapsedMs: 3000, running, savedAt: Date.now() };
@@ -840,6 +872,74 @@ test("a pending successor returns to setup if the original relay session ends", 
   assert.equal(app.element("sync-dialog").open, true);
   assert.match(app.element("sync-error").textContent, /original session has ended/i);
   app.clients.forEach(client => client.leave());
+});
+
+async function waitForSessionUpdate(app, condition) {
+  for (let i = 0; i < 60; i++) {
+    if (condition()) return;
+    await app.tick(50);
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  assert.fail(app.element("sync-title").textContent + " / " + app.element("sync-error").textContent);
+}
+
+test("a reload during a QR pairing acknowledgement restores the pending host instead of consuming the invite again", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const relay = createRelayHandler(new MemoryStore());
+  const baseUrl = "https://relay.example";
+  const { state } = await (await relay(new Request(baseUrl + "/api/invitations", {
+    method: "POST", body: JSON.stringify({ preset: REMOTE }), headers: { "Content-Type": "application/json" },
+  }))).json();
+  const inviteUrl = `https://icetype.github.io/presentation-timer/?room=${state.code}&session=${state.sessionId}&server=${baseUrl}&transport=relay&pair=1`;
+  let loseReply = true, roomsCreated = 0;
+  const relayFetch = async (url, options) => {
+    if (options.method === "POST" && url.endsWith("/api/sessions")) roomsCreated++;
+    const response = await relay(new Request(url, options));
+    if (loseReply && url.endsWith("/pair")) throw Error("lost acknowledgement");
+    return response;
+  };
+  const first = await appFixture({ transport: "relay", relayFetch, url: inviteUrl });
+  await waitForSessionUpdate(first, () => first.savedSession()?.pendingInvitation && first.element("sync-error").textContent);
+  assert.equal(first.currentUrl().searchParams.has("room"), false);
+  const saved = first.savedSession();
+  assert.equal(saved.role, "host");
+  assert.equal(saved.pendingInvitation.sessionId, state.sessionId);
+  first.clients.forEach(client => client.leave());
+  loseReply = false;
+  const resumed = await appFixture({ transport: "relay", relayFetch, activeSession: saved, url: first.currentUrl().href });
+  await waitForSessionUpdate(resumed, () => !resumed.savedSession()?.pendingInvitation);
+  assert.equal(resumed.savedSession().sessionId, saved.sessionId);
+  assert.equal(resumed.savedSession().hostToken, saved.hostToken);
+  assert.equal(resumed.savedSession().pendingInvitation, undefined);
+  assert.equal(roomsCreated, 1);
+  resumed.clients.forEach(client => client.leave());
+});
+
+test("a delayed handover invitation survives a second reload of the outgoing timekeeper", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const relay = createRelayHandler(new MemoryStore());
+  let offerPath, delayOffer = false;
+  const relayFetch = (url, options) => {
+    if (delayOffer && new URL(url).pathname === offerPath) throw Error("offer temporarily offline");
+    return relay(new Request(url, options));
+  };
+  const first = await appFixture({ transport: "relay", relayFetch });
+  await first.create();
+  await first.dispatch("sync-button"); await first.dispatch("handover-open");
+  const original = first.savedSession();
+  offerPath = "/api/sessions/" + original.handoverOffer.code;
+  first.clients.forEach(client => client.leave());
+  delayOffer = true;
+  const waiting = await appFixture({ transport: "relay", relayFetch, activeSession: original });
+  await waitForSessionUpdate(waiting, () => waiting.clients.length === 2 && waiting.clients[1].getView().connectionStatus === "reconnecting");
+  const saved = waiting.savedSession();
+  assert.deepEqual(saved.handoverOffer, original.handoverOffer);
+  waiting.clients.forEach(client => client.leave());
+  delayOffer = false;
+  const resumed = await appFixture({ transport: "relay", relayFetch, activeSession: saved });
+  await waitForSessionUpdate(resumed, () => resumed.element("handover-code").textContent.trim());
+  assert.equal(resumed.element("handover-code").textContent.replace(/ /g, ""), original.handoverOffer.code);
+  resumed.clients.forEach(client => client.leave());
 });
 
 for (const first of ["Timekeeper", "Presenter"]) {

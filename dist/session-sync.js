@@ -358,9 +358,12 @@
           if (allowEmpty && response.ok && !raw.trim()) payload = {};
           else payload = JSON.parse(raw);
         } catch (_) {
+          // Gateways can return HTML or an empty body before the relay handles the request.
+          if (response.status === 429 || response.status >= 500) throw responseError(response.status, null);
           throw new SyncError("Synchronization is unavailable at this address. Open the hosted timer or configure a running session backend.", "BACKEND_UNAVAILABLE", response.status);
         }
         if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+          if (response.status === 429 || response.status >= 500) throw responseError(response.status, null);
           throw new SyncError("The synchronization server returned an invalid response.", "INVALID_RESPONSE", response.status);
         }
         const timing = { clientSentAt: sent, clientReceivedAt: received, serverReceivedAt: payload.serverReceivedAt, serverSentAt: payload.serverSentAt };

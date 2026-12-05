@@ -104,6 +104,8 @@
       this._role = "viewer";
       this._hostToken = null;
       this._hostReady = false;
+      this._hostRestore = null;
+      this._viewerRestoreDeadline = null;
       this._state = null;
       this._pending = false;
       this._status = "idle";
@@ -255,6 +257,10 @@
         credentials.savedAtHostMs = this._hostNow();
         credentials.savedAtWallMs = this._wallNow();
       }
+      if (this._role === "viewer" && this._state && this._clock.best) {
+        const expiry = typeof this._state.expiresAt === "number" ? this._state.expiresAt : Date.parse(this._state.expiresAt);
+        credentials.restoreUntil = this._wallNow() + Math.max(0, expiry - this._clock.serverNow());
+      }
       return credentials;
     }
 
@@ -264,6 +270,7 @@
     }
 
     _viewerExpired() {
+      if (this._viewerRestoreDeadline !== null && !this._state) return this._wallNow() >= this._viewerRestoreDeadline;
       if (this._role !== "viewer" || !this._state || !this._clock.best) return false;
       const expiry = typeof this._state.expiresAt === "number" ? this._state.expiresAt : Date.parse(this._state.expiresAt);
       return this._clock.serverNow() >= expiry;
@@ -394,6 +401,7 @@
         operation.reject(peerError(error));
         // A constructor can fail before the operation is awaited.
         await operation.promise.catch(() => {});
+        if (epoch === this._epoch && peer === this._peer) this._disposePeer();
         throw peerError(error);
       } finally {
         if (epoch === this._epoch && peer === this._peer) this._peerOpening = false;
@@ -496,6 +504,11 @@
       this._retryTimer = this._later(async () => {
         this._retryTimer = null;
         if (epoch !== this._epoch || TERMINAL.has(this._status)) return;
+        if (this._hostRestore) {
+          await this._reclaimHost(epoch).catch(() => {});
+          return;
+        }
+        if (this._viewerExpired()) { this._receiveEnded(); return; }
         try {
           if (!this._peer || this._peer.destroyed) {
             await this._openPeer(this._role === "host" ? PREFIX + this._code : undefined);
@@ -509,8 +522,7 @@
           // Ending/expiry disposes the peer and rejects in-flight signaling.
           // Its late rejection must not resurrect a terminated session.
           if (epoch !== this._epoch || TERMINAL.has(this._status) || error.code === "CANCELLED") return;
-          if (this._role === "viewer" && error.code === "ROOM_NOT_FOUND" && !this._state) this._status = "unavailable";
-          else this._status = "reconnecting";
+          this._status = this._role === "viewer" ? this._viewerFailureStatus(error) : "reconnecting";
           this._error = peerError(error);
           this._emit();
         } finally {
@@ -518,6 +530,15 @@
             && (!this._peer?.open || (this._role === "viewer" && !this._connection?.open && !this._connectionAttempt))) this._scheduleReconnect();
         }
       }, delay);
+    }
+
+    _viewerFailureStatus(error) {
+      if (error.code === "SESSION_CHANGED") return "replaced";
+      if (error.code === "EXPIRED") return "expired";
+      if (!this._state && ["INVALID_RESPONSE", "UNSUPPORTED"].includes(error.code)) return "unavailable";
+      const firstJoin = !this._state && this._viewerRestoreDeadline === null;
+      if (firstJoin && ["ROOM_NOT_FOUND", "CONNECTION_TIMEOUT"].includes(error.code)) return "unavailable";
+      return "reconnecting";
     }
 
     _failViewer(error) {
@@ -535,7 +556,7 @@
       this._pollTimer = null;
       this._cancelTimer(this._healthTimer);
       this._healthTimer = null;
-      this._status = !this._state && ["ROOM_NOT_FOUND", "INVALID_RESPONSE", "UNSUPPORTED", "CONNECTION_TIMEOUT"].includes(error.code) ? "unavailable" : "reconnecting";
+      this._status = this._viewerFailureStatus(error);
       this._error = this._state && error.code === "ROOM_NOT_FOUND"
         ? new SyncError("The timekeeper is offline. Keeping the last timing while reconnecting.", "TIMEKEEPER_OFFLINE") : error;
       if (this._status === "unavailable") this._disposePeer();
@@ -788,21 +809,22 @@
       } finally { if (this._pairAck === ack) this._pairAck = null; }
     }
 
-    async join(code, { sessionId } = {}) {
+    async join(code, { sessionId, restoreUntil = null } = {}) {
       const normalized = normalizeCode(code);
       if (sessionId !== undefined && !isValidSessionId(sessionId)) {
         throw new SyncError("This display link has an invalid session identity. Ask the timekeeper for a new link.", "INVALID_SESSION_ID");
       }
       const epoch = this._begin("viewer", normalized, null, sessionId || null);
+      this._viewerRestoreDeadline = restoreUntil;
       try {
+        if (this._viewerExpired()) throw new SyncError("This saved session has expired.", "EXPIRED", 404);
         await this._openPeer();
         this._assertCurrent(epoch);
         await this._connectViewer();
         this._assertCurrent(epoch);
       } catch (error) {
         if (epoch === this._epoch) {
-          this._status = error.code === "SESSION_CHANGED" ? "replaced" : error.code === "EXPIRED" ? "expired"
-            : ["ROOM_NOT_FOUND", "INVALID_RESPONSE", "UNSUPPORTED", "CONNECTION_TIMEOUT"].includes(error.code) ? "unavailable" : "reconnecting";
+          this._status = this._viewerFailureStatus(error);
           this._error = peerError(error);
           this._scheduleReconnect();
         }
@@ -817,7 +839,10 @@
       if (!credentials || typeof credentials !== "object" || !isValidSessionId(credentials.sessionId)) {
         throw new SyncError("This saved session has no valid session identity. Leave it and join using a new code or display link.", "INVALID_RESTORE");
       }
-      if (!credentials.hostToken) return this.join(credentials.code, { sessionId: credentials.sessionId });
+      if (!credentials.hostToken) {
+        const restoreUntil = Number.isFinite(credentials.restoreUntil) ? credentials.restoreUntil : this._wallNow() + TTL_MS;
+        return this.join(credentials.code, { sessionId: credentials.sessionId, restoreUntil });
+      }
       const code = normalizeCode(credentials.code);
       if (typeof credentials.hostToken !== "string" || credentials.hostToken.length < 16 || credentials.hostToken.length > 512
         || !validateState(credentials.state).valid || credentials.state.code !== code
@@ -826,9 +851,22 @@
         throw new SyncError("This saved timekeeper session cannot be restored. Create a new session.", "INVALID_RESTORE");
       }
       const epoch = this._begin("host", code, credentials.hostToken, credentials.sessionId);
+      this._hostRestore = credentials;
+      try { await this._reclaimHost(epoch); }
+      finally {
+        if (epoch === this._epoch) { this._pending = false; this._emit(); }
+      }
+      return this.getView();
+    }
+
+    async _reclaimHost(epoch) {
+      const credentials = this._hostRestore;
+      const previous = credentials.state;
+      const expiry = typeof previous.expiresAt === "number" ? previous.expiresAt : Date.parse(previous.expiresAt);
       try {
         for (let attempt = 0; ; attempt += 1) {
-          try { await this._openPeer(PREFIX + code); break; }
+          if (this._wallNow() >= expiry) throw new SyncError("This saved session has expired.", "EXPIRED", 404);
+          try { await this._openPeer(PREFIX + credentials.code); break; }
           catch (error) {
             this._assertCurrent(epoch);
             if (error.code !== "CODE_IN_USE" || attempt >= this._restoreRetryDelaysMs.length) throw error;
@@ -836,8 +874,6 @@
           }
         }
         this._assertCurrent(epoch);
-        const previous = credentials.state;
-        const expiry = typeof previous.expiresAt === "number" ? previous.expiresAt : Date.parse(previous.expiresAt);
         if (this._wallNow() >= expiry) throw new SyncError("This saved session has expired. Create a new session.", "EXPIRED", 404);
         const running = previous.status === "running";
         const atSave = previous.elapsedAtAnchorMs + (running ? Math.max(0, credentials.savedAtHostMs - previous.anchorServerMs) : 0);
@@ -847,14 +883,24 @@
         this._hostReady = true;
         this._status = "connected";
         this._error = null;
+        this._hostRestore = null;
         this._setExpiry();
+        this._emit();
       } catch (error) {
-        if (epoch === this._epoch) { this._status = error.code === "EXPIRED" ? "expired" : "unavailable"; this._error = peerError(error); this._disposePeer(); }
+        if (epoch === this._epoch) {
+          this._disposePeer();
+          this._error = peerError(error);
+          if (this._error.code === "SIGNALING_UNAVAILABLE") {
+            this._status = "reconnecting";
+            this._scheduleReconnect();
+          } else {
+            this._hostRestore = null;
+            this._status = error.code === "EXPIRED" ? "expired" : "unavailable";
+          }
+          this._emit();
+        }
         throw error;
-      } finally {
-        if (epoch === this._epoch) { this._pending = false; this._emit(); }
       }
-      return this.getView();
     }
 
     async command(type, extra = {}) {

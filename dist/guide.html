@@ -118,7 +118,7 @@
             <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It also works with Auto bells turned off.</dd></div>
             <div><dt>Auto bells</dt><dd>Turn scheduled bells on or off in Settings. The volume slider controls both automatic and manual bells. Changing sound settings does not reset the timer.</dd></div>
           </dl>
-          <p><strong>During sync, bells play only on the Timekeeper.</strong> Keep the timekeeper tab visible and both devices awake throughout the session. Reloading a running or paused timer opens a dialog. If the timer is running, press <b>Continue</b> to enable bell audio. The clock keeps counting during the reload. If the timer was paused, press <b>Resume</b> to restart it and enable bell audio. Reset returns to the start of the preset.</p>
+          <p><strong>During sync, bells play only on the Timekeeper.</strong> Keep the timekeeper tab visible and both devices awake throughout the session. See <a href="#reload">After reloading a tab</a> to enable bells again.</p>
         </section>
 
         <section id="two-screens" aria-labelledby="two-screens-title">
@@ -141,6 +141,8 @@
             <div><dt>Presenter offline</dt><dd>The Timekeeper can no longer see any active Presenter. The relay marks displays offline five seconds after the last recorded contact. This appears on the Timekeeper’s next check, normally five to seven seconds after that contact, plus network delay.</dd></div>
             <div><dt>Reconnecting…</dt><dd>This device is reconnecting automatically. The clock keeps moving from the last update. When the connection returns, it shows the Timekeeper’s current time, including any pause, resume or reset during the interruption.</dd></div>
           </dl>
+          <h3 id="reload">After reloading a tab</h3>
+          <p>Reloading the same tab reconnects it to the original session. If both tabs reload, the Presenter returns automatically when the Timekeeper is available. On the Timekeeper, select <b>Continue</b> to enable bells on a running timer. Time keeps advancing during the reload. A paused timer stays paused until you select <b>Resume</b>.</p>
           <h3>If the connection drops during a talk</h3>
           <p>Keep the Timekeeper tab open and bring the Presenter tab to the foreground. If it stays offline, choose <b>Connection → Leave</b> on that Presenter and scan the Timekeeper’s current QR again.</p>
           <p>If the Timekeeper itself loses the relay, choose <b>Continue on this device</b> to keep timing locally. Create a new session to share again, or if your session reaches its 24-hour expiry.</p>
@@ -152,6 +154,7 @@
             <li><strong>Outgoing Timekeeper</strong>Leave the lectern displays open and select <b>Hand over</b> in the connection dialog. If the timer is running or paused, confirm the reset.</li>
             <li><strong>Incoming Timekeeper</strong>Scan the handover QR, open the invitation link, or enter the six-digit handover code. Both devices return to the timer automatically when the transfer finishes.</li>
           </ol>
+          <p>At least one Presenter must connect to the incoming Timekeeper to complete the handover. If another display was asleep and does not reconnect, scan the new Timekeeper’s QR on that display.</p>
           <p>All three presets, the current selection, volume and Auto bells setting transfer to the incoming device. The code lasts 10 minutes. While waiting, use <b>Cancel handover</b> to withdraw the offer. If both operators use the same device, simply pass it to the next operator.</p>
         </section>
 

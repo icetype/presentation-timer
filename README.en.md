@@ -93,6 +93,8 @@ University and conference Wi-Fi networks sometimes block direct connections betw
 1. Leave the lectern displays open. On the outgoing Timekeeper, select **Hand over**. If the timer is running or paused, confirm the reset.
 2. Scan the handover QR on the incoming Timekeeper, open the invitation link, or join using the six-digit handover code. Both devices return to the timer automatically when the transfer finishes.
 
+At least one Presenter must connect to the incoming Timekeeper to complete the handover. If another display was asleep and does not reconnect, scan the new Timekeeper’s QR on that display.
+
 The incoming Timekeeper receives all three presets, the current selection, volume and Auto bells setting. The handover code lasts 10 minutes. While waiting, the outgoing Timekeeper can select **Cancel handover**. If both operators use the same device, simply pass it to the next operator.
 
 <details>
@@ -100,7 +102,7 @@ The incoming Timekeeper receives all three presets, the current selection, volum
 
 - On a stable connection, relay traffic is about 2.2 MB per device per hour, extrapolated from local HTTP measurements. For P2P, timer messages alone total about 1.0 MB per device per hour. Page loads and reconnections affect actual data use.
 - The relay is polled about every two seconds. Timekeeper controls normally appear on the Presenter within about two seconds plus network delay.
-- Keep the timer visible on both devices. Sync and bells may stop during sleep. After reloading the same tab, select **Continue** for a running timer or **Resume** for a paused timer to enable sound and continue. A running timer includes the time spent reloading.
+- Keep the timer visible on both devices. Sync and bells may stop during sleep. Reloading the same tab reconnects it to the original session. The Presenter returns automatically. A running timer includes the time spent reloading the Timekeeper. Select **Continue** to enable bells. A paused timer stays paused until you select **Resume**.
 - Creating or joining a session resets the standalone timer on that device. Anyone with the code or invitation link can view the shared timer.
 
 </details>

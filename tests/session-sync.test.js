@@ -297,6 +297,53 @@ test("real relay and clients confirm a Presenter join without changing timer rev
   assert.ok(requests.every(({ url }) => !url.includes(token)));
 });
 
+for (const status of ["running", "paused"]) {
+  test(`both relay tabs reload offline and recover the same ${status} session automatically`, async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+    let now = 0, offline = false;
+    const relay = createRelayHandler(new MemoryStore(), { now: () => EPOCH + now });
+    const device = () => {
+      const client = new SessionClient({
+        baseUrl: "https://timer.example", now: () => now, trackPresence: true,
+        fetchImpl: (url, options) => {
+          if (offline) throw Error("offline");
+          return relay(new Request(url, options));
+        },
+      });
+      t.after(() => client.leave());
+      return client;
+    };
+    const first = device(), screen = device();
+    await first.create(PRESET); await screen.join(first.code);
+    await first.command("start"); now += 3000;
+    if (status === "paused") await first.command("pause");
+    await screen.refresh();
+    const hostAddress = first.exportCredentials(), screenAddress = screen.exportCredentials();
+    const original = first.getView().state;
+    first.leave(); screen.leave();
+    const host = device(), viewer = device();
+    offline = true;
+    await Promise.all([assert.rejects(viewer.restore(screenAddress)), assert.rejects(host.restore(hostAddress))]);
+    assert.equal(host.getView().connected, false);
+    assert.equal(viewer.getView().connected, false);
+    offline = false; now += 5000;
+    t.mock.timers.tick(500);
+    // refresh shares the in-flight automatic retry (including the host's key check).
+    await Promise.all([host.refresh(), viewer.refresh()]);
+    for (const client of [host, viewer]) {
+      const view = client.getView();
+      assert.equal(view.connected, true);
+      assert.equal(view.state.sessionId, original.sessionId);
+      assert.equal(view.state.runId, original.runId);
+      assert.equal(view.state.revision, original.revision);
+      assert.equal(view.state.status, status);
+      assert.equal(view.elapsedMs, status === "running" ? 8000 : 3000);
+    }
+    await assert.rejects(viewer.command("reset"), { code: "READ_ONLY" });
+  });
+}
+
 for (const hostToken of [null, TOKEN]) {
   test(`default ${hostToken ? "timekeeper" : "presenter"} polls every two seconds while its clock keeps moving`, async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -379,6 +426,24 @@ test("a rate-limited relay does not receive rapid retries", async (t) => {
   await tick(t, f, 1);
   assert.equal(f.client.getView().connected, true);
 });
+
+for (const [status, body, retryMs] of [[503, "<html>Unavailable</html>", 500], [429, "", 4000]]) {
+  test(`a ${status} gateway page preserves the running relay session and retries`, async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const f = fixture(t, ({ answer, calls }) => calls.length === 2
+      ? new Response(body, { status, headers: { "Content-Type": "text/html" } })
+      : answer({ state: state({ status: "running" }) }, 200, 0), { pollIntervalMs: 2000 });
+    await f.client.join("012345");
+    await tick(t, f, 2000);
+    assert.equal(f.client.getView().connectionStatus, "reconnecting");
+    assert.equal(f.client.getView().elapsedMs, 2000);
+    await tick(t, f, retryMs - 1);
+    assert.equal(f.calls.length, 2);
+    await tick(t, f, 1);
+    assert.equal(f.client.getView().connected, true);
+    assert.equal(f.client.getView().state.sessionId, SESSION_ID);
+  });
+}
 
 test("invalid timer intervals cannot create a request loop or overflow browser timers", () => {
   for (const options of [
