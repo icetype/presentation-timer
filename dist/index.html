@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="6ce65824420d">
+  <meta name="presentation-timer-version" content="5874346dfb80">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./style.css?v=0ea3a272db5d">
+  <link rel="stylesheet" href="./style.css?v=adc3f42a5907">
   <script defer src="./timer-core.js?v=254cbecbf6c6"></script>
   <script defer src="./browser-support.js?v=76bf5cb8a62e"></script>
   <script defer src="./bell-sample.js?v=645d71164106"></script>
@@ -19,7 +19,7 @@
   <script defer src="./peerjs.min.js?v=95f57b9e94e1"></script>
   <script defer src="./peer-sync.js?v=11413af708df"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=efbe3be90634"></script>
+  <script defer src="./app.js?v=8ad0cd8a5f70"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -126,7 +126,7 @@
 
   <dialog id="sync-dialog" class="app-dialog sync-dialog" aria-labelledby="sync-title">
     <button class="button quiet icon-button dialog-close" id="close-sync" type="button" aria-label="Close connection dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-    <h2 id="sync-title">Connect displays</h2>
+    <h2 id="sync-title" aria-live="polite">Connect displays</h2>
     <div id="sync-setup">
       <section class="sync-option">
         <h3>Create session</h3>
@@ -153,21 +153,19 @@
       <div id="handover-share" class="invite-card" hidden>
         <canvas id="handover-qr" class="display-link-qr" width="180" height="180" role="img" aria-label="Scan to take over as timekeeper" hidden></canvas>
         <strong id="handover-code" class="invite-code"></strong>
-        <span class="invite-note">Valid for 10 minutes</span>
         <button id="handover-copy" class="button secondary" type="button" hidden>Copy link</button>
         <input id="handover-link-input" aria-label="Invitation link" readonly hidden>
       </div>
-      <p id="handover-instruction" role="status" aria-live="polite"></p>
       <div class="handover-actions">
         <button class="button secondary" id="handover-back" type="button" hidden>Cancel handover</button>
       </div>
     </section>
     <p id="sync-error" class="field-error" role="alert"></p>
-    <div class="settings-footer"><button class="button quiet help-link" type="button" id="sync-help" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
+    <div id="sync-footer" class="settings-footer"><button class="button quiet help-link" type="button" id="sync-help" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
   </dialog>
   <dialog id="handover-reset-dialog" class="app-dialog" aria-labelledby="handover-reset-title" aria-describedby="handover-reset-message">
     <h2 id="handover-reset-title">Reset and hand over?</h2>
-    <p id="handover-reset-message">The timer will reset on all displays. Your time settings will be kept.</p>
+    <p id="handover-reset-message">The timer will reset on all displays.</p>
     <div class="handover-actions">
       <button id="handover-reset-cancel" class="button secondary" type="button" autofocus>Cancel</button>
       <button id="handover-reset-confirm" class="button primary" type="button">Reset &amp; hand over</button>

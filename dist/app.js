@@ -563,29 +563,27 @@
     if (!mode && panel.hidden) return "";
     const changed = panel.dataset.mode !== mode;
     panel.dataset.mode = mode;
-    $("sync-help").dataset.help = mode ? "handover" : "two-screens";
+    $("sync-footer").hidden = Boolean(mode);
     panel.hidden = !mode;
     $("close-sync").hidden = Boolean(mode) && mode !== "sent";
-    const copy = {
-      creating: ["Hand over timer", "Creating a code for the next timekeeper…"],
-      offering: ["Invite next timekeeper", "Keep this tab open."],
-      checking: ["Connecting the presenter", "Keep this tab open."],
-      finishing: ["Finishing handover", "Keep this tab open."],
-      receiving: ["Waiting for the presenter", "Keep both devices open."],
-      sent: ["Handover complete", "You can close this tab."],
+    const titles = {
+      creating: "Creating invitation…",
+      offering: "Invite next timekeeper",
+      checking: "Handing over…",
+      finishing: "Handing over…",
+      receiving: "Handing over…",
+      sent: "Handover complete",
     };
-    text($("sync-title"), copy[mode]?.[0] || "Connect displays");
+    text($("sync-title"), titles[mode] || "Connect displays");
     if (!mode) return "";
-    text($("handover-instruction"), copy[mode][1]);
     const offer = offerClient?.getView();
     const url = mode === "offering" && offer?.state ? displayLink(offer, offerClient) : "";
     $("handover-share").hidden = !url;
     setInviteLink("handover-link-input", "handover-copy", url);
     if (url) text($("handover-code"), prettyCode(offerClient.code));
     if (url !== lastHandoverQr) { lastHandoverQr = url; drawQr($("handover-qr"), url); }
-    $("handover-back").hidden = !["offering", "checking", "receiving"].includes(mode);
+    $("handover-back").hidden = !["offering", "checking"].includes(mode);
     $("handover-back").disabled = handoverBusy || syncOperation;
-    text($("handover-back"), mode === "receiving" ? "Check connection" : "Cancel handover");
     if (changed && $("sync-dialog").open) {
       if (mode === "offering") $("sync-dialog").scrollTop = 0;
       if (mode === "sent") $("close-sync").focus();
@@ -809,14 +807,7 @@
     confirmation.close();
     return beginHandover(confirmation.dataset.run);
   });
-  $("handover-back").addEventListener("click", async () => {
-    const mode = handoverModeFor(sharedView());
-    if (mode === "receiving") {
-      await handoverProbe?.refresh().catch(() => {});
-      await advanceHandover();
-      if (handoverModeFor(sharedView()) === "receiving") text($("sync-error"), "Keep the previous timekeeper and presenter online. The previous timekeeper can cancel before the switch.");
-    } else await withdrawHandover();
-  });
+  $("handover-back").addEventListener("click", withdrawHandover);
   function dismissConnection() {
     if (handoverResult === "sent") {
       leaveSession();
