@@ -75,7 +75,7 @@ Once the Timekeeper can control a new or handed-over session, it shows **Sound c
 
 1. On the current timekeeper, select Hand over. If the timer is running or paused, confirm the reset.
 2. On the next device, scan the handover QR, open the invitation link, or enter the handover code and select Join. The transfer starts automatically.
-3. Leave the presenter displays open. The timer opens automatically with all three presets and the same preset selected. The app volume and Auto bells setting transfer as well.
+3. Leave the presenter displays open. Both timekeepers briefly see Handover complete, then return to the timer automatically. The new timekeeper receives all three presets, the selected preset, the app volume and the Auto bells setting.
 
 These steps work whichever device created the initial invitation. While waiting, the outgoing operator can select **Cancel handover** to withdraw the offer. If the timer was reset, it stays ready for the next talk. An unused handover code expires after 10 minutes. If both operators use the same device, simply pass it to the next operator.
 

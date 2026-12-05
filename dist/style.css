@@ -272,6 +272,18 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
   font-size: clamp(20px, 6.4vw, 26px);
   text-align: center;
 }
+.handover-spinner {
+  width: 32px;
+  height: 32px;
+  margin: 0 auto 8px;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .handover-spinner { animation: handover-spin .8s linear infinite; }
+}
+@keyframes handover-spin { to { transform: rotate(360deg); } }
 .handover-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .handover-actions button { min-height: 48px; }
 

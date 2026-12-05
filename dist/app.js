@@ -106,6 +106,7 @@
   let handoverBusy = false;
   let handoverStarting = false;
   let handoverResult = "";
+  let handoverCompleteTimeout;
   let handoverClaimSeen = false;
   let incomingPresets = null;
   let incomingSound = null;
@@ -531,6 +532,7 @@
     incomingPresets = null;
     incomingSound = null;
     handoverResult = "";
+    clearTimeout(handoverCompleteTimeout);
     handoverRetryAfter = 0;
   }
 
@@ -565,7 +567,9 @@
     panel.dataset.mode = mode;
     $("sync-footer").hidden = Boolean(mode);
     panel.hidden = !mode;
-    $("close-sync").hidden = Boolean(mode) && mode !== "sent";
+    const completed = mode === "sent" || mode === "received";
+    $("close-sync").hidden = Boolean(mode) && !completed;
+    $("handover-spinner").hidden = !["creating", "checking", "finishing", "receiving"].includes(mode);
     const titles = {
       creating: "Creating invitation…",
       offering: "Invite next timekeeper",
@@ -573,6 +577,7 @@
       finishing: "Handing over…",
       receiving: "Handing over…",
       sent: "Handover complete",
+      received: "Handover complete",
     };
     text($("sync-title"), titles[mode] || "Connect displays");
     if (!mode) return "";
@@ -586,7 +591,7 @@
     $("handover-back").disabled = handoverBusy || syncOperation;
     if (changed && $("sync-dialog").open) {
       if (mode === "offering") $("sync-dialog").scrollTop = 0;
-      if (mode === "sent") $("close-sync").focus();
+      if (completed) $("close-sync").focus();
     }
     return mode;
   }
@@ -725,8 +730,7 @@
         handoverOfferId = null;
         dropProbe();
         rememberSession();
-        text($("sync-error"), "");
-        closeSyncToTimer();
+        showHandoverComplete("received");
       } else if (syncIntent === "host" && !state.awaitingHandover && (offerClient || state.handoverTo)) {
         const invite = offerClient?.getView();
         const target = state.handoverTo || invite?.state?.destination;
@@ -740,12 +744,10 @@
         const next = attachProbe(target, true).getView();
         if (!next.connected || !next.state || !Transfer.same(next.state.handoverFrom, state)) return;
         if (state.handoverCommitted && !next.state.awaitingHandover && next.presenterJoined === true) {
-          handoverResult = "sent";
           if (offerClient) { const invitation = offerClient; offerClient = null; invitation.end().catch(() => {}).finally(() => invitation.leave()); }
           dropProbe();
           rememberSession();
-          text($("sync-error"), "");
-          openSyncDialog();
+          showHandoverComplete("sent");
         } else if (!state.handoverTo && next.state.awaitingHandover) {
           await main.command("prepare-handover", { target });
         } else if (!state.handoverCommitted && next.state.awaitingHandover && presenterReady(next) && next.timekeeperOnline !== false) {
@@ -808,10 +810,21 @@
     return beginHandover(confirmation.dataset.run);
   });
   $("handover-back").addEventListener("click", withdrawHandover);
+  function showHandoverComplete(result) {
+    handoverResult = result;
+    text($("sync-error"), "");
+    openSyncDialog();
+    handoverCompleteTimeout = setTimeout(dismissConnection, 800);
+  }
+
   function dismissConnection() {
     if (handoverResult === "sent") {
       leaveSession();
-      paint(currentState());
+      $("timer-panel").focus({ preventScroll: true });
+    } else if (handoverResult === "received") {
+      clearHandover();
+      renderSync();
+      closeSyncToTimer();
     } else {
       $("sync-dialog").close();
     }
@@ -819,7 +832,7 @@
   $("sync-dialog").addEventListener("cancel", event => {
     if (handoverModeFor(sharedView())) {
       event.preventDefault();
-      if (handoverResult === "sent") dismissConnection();
+      if (handoverResult) dismissConnection();
     }
   });
 

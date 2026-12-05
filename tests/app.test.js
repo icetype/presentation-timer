@@ -892,6 +892,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
     await old.dispatch("handover-open");
     await old.dispatch("handover-reset-confirm");
     await until(() => display.document.body.dataset.state === "ready" && secondDisplay.document.body.dataset.state === "ready");
+    assert.equal(old.element("handover-spinner").hidden, true);
     if (first === "Timekeeper") {
       const url = old.element("handover-link-input").value;
       assert.equal(new URL(url).searchParams.get("pair"), "1");
@@ -900,8 +901,19 @@ for (const first of ["Timekeeper", "Presenter"]) {
     } else {
       await join(incoming, old.element("handover-code").textContent.replace(/ /g, ""));
     }
-    await until(() => old.element("sync-title").textContent === "Handover complete"
-      && !incoming.element("sync-dialog").open
+    assert.equal(incoming.element("handover-spinner").hidden, false);
+    const completed = new Set();
+    await until(() => {
+      for (const device of [old, incoming]) {
+        if (device.element("sync-title").textContent === "Handover complete") {
+          assert.equal(device.element("handover-spinner").hidden, true);
+          assert.equal(device.element("sync-dialog").open, true);
+          completed.add(device);
+        }
+      }
+      return completed.size === 2;
+    });
+    await until(() => !old.element("sync-dialog").open && !incoming.element("sync-dialog").open
       && code(display) === code(incoming) && code(secondDisplay) === code(incoming));
     assert.equal(display.element("sync-dialog").open, false);
     assert.deepEqual(incoming.settings().presets, old.settings().presets);
@@ -911,10 +923,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
     assert.equal(incoming.settings().autoBells, old.settings().autoBells);
     assert.equal(incoming.element("auto-bells").checked, old.settings().autoBells);
     assert.equal(incoming.element("time-digits").textContent, "08:00");
-    assert.equal(old.element("close-sync").hidden, false);
-    if (first === "Timekeeper") await old.dispatch("close-sync");
-    else await old.dispatch("sync-dialog", "cancel", { preventDefault() {} });
-    assert.equal(old.element("sync-dialog").open, false);
+    assert.equal(old.element("sync-button-label").textContent, "Connect");
     await until(() => !incoming.element("bell-check-hint").hidden);
     assert.equal(old.element("bell-check-hint").hidden, true);
     assert.equal(display.element("bell-check-hint").hidden, true);
