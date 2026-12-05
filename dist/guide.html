@@ -33,9 +33,9 @@
         <h2>ON THIS PAGE</h2>
         <ul>
           <li><a href="#quick-start">Start a talk</a></li>
-          <li><a href="#two-screens">Connect the lectern display</a></li>
           <li><a href="#bell-times">Set the bell times</a></li>
           <li><a href="#timer-sound">Clock and bell signals</a></li>
+          <li><a href="#two-screens">Connect the lectern display</a></li>
           <li><a href="#handover">Change timekeepers</a></li>
           <li><a href="#connections">Reconnect or reload</a></li>
           <li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -45,7 +45,7 @@
       <main>
         <section id="quick-start" aria-labelledby="quick-start-title">
           <h2 id="quick-start-title">Start a talk</h2>
-          <p>If you use a phone and a lectern display, <a href="#two-screens">connect them first</a>, then follow these steps on the phone. For one device, start here.</p>
+          <p>For one device, start here. If you also use a lectern display, <a href="#two-screens">connect the devices first</a>, then follow these steps on the phone.</p>
           <ol class="steps">
             <li><strong>Choose a preset</strong>At the top, select <b>Short talk</b> (12 minutes + 3 for Q&amp;A), <b>Standard talk</b> (20 + 5), or <b>Long talk</b> (30 + 10). You can also <a href="#bell-times">set your own times</a>.</li>
             <li><strong>Check the sound</strong>Press <b>Ring bell</b> on the timekeeper’s device. This is where the bells will sound.</li>
@@ -57,27 +57,6 @@
             <span>Open full-size diagram ↗</span>
           </a>
           <p class="subtle">When you open Help from the timer, close it with × or <kbd>Esc</kbd>. Timing continues while you read.</p>
-        </section>
-
-        <section id="two-screens" aria-labelledby="two-screens-title">
-          <h2 id="two-screens-title">Connect the lectern display</h2>
-          <p>Connect both devices to the internet when using the public app. One timekeeper’s phone can control several displays.</p>
-          <ol class="steps">
-            <li><strong>Open the timer at the lectern</strong>Select <b>Connect</b>, then <b>Presenter</b>. A QR code appears on the lectern screen.</li>
-            <li><strong>Scan with the timekeeper’s phone</strong>Scan the lectern QR code with the phone’s camera and open the link. The phone becomes the <b>Timekeeper</b>, which controls the timer and sounds the bells.</li>
-            <li><strong>Check the display</strong>Choose a preset on the phone. When the lectern shows the same time, press <b>Ring bell</b> on the phone to check the sound before the talk.</li>
-          </ol>
-          <details>
-            <summary>If you cannot scan the QR code</summary>
-            <div><p>Select <b>Copy link</b> at the lectern and open the link on the phone. To join with a code, select <b>Connect</b> on the phone, enter all six digits from the lectern screen (including any leading zero) in the <b>Join session</b> field, and select <b>Join</b>.</p></div>
-          </details>
-          <details>
-            <summary>If you set up the phone first</summary>
-            <div><p>Select <b>Connect → Timekeeper</b> on the phone. At the lectern, open the invitation link or join using the six-digit code on the phone. You can also scan the QR code if the lectern device has a camera.</p></div>
-          </details>
-          <p>Normally, leave <b>Server</b> blank (Automatic). If <a href="#relay">the devices cannot connect on venue Wi-Fi</a>, you can use a relay or mobile data.</p>
-          <h3>Between talks and at the end of the session</h3>
-          <p>For the next talk, select <b>Reset</b> on the phone. The connection and code stay active. To disconnect one display, select <b>Connection → Leave</b> on that display. To end sharing for everyone, select the six-digit code at the top of the phone’s screen, then <b>End session</b>.</p>
         </section>
 
         <section id="bell-times" aria-labelledby="bell-times-title">
@@ -106,7 +85,7 @@
             </table>
           </div>
           <h3>Saved settings</h3>
-          <p>This browser saves the presets and sound settings for this site. They remain after you close the page and are removed if you clear site data. A connected display shows the timekeeper’s settings. Selecting <b>Leave</b> returns it to its own preset.</p>
+          <p>This browser saves the presets and sound settings for this site. They remain after you close the page and are removed if you clear site data.</p>
         </section>
 
         <section id="timer-sound" aria-labelledby="timer-sound-title">
@@ -140,6 +119,28 @@
             <div><dt>Auto bells</dt><dd>Turn scheduled bells on or off in Settings. The volume slider controls both automatic and manual bells. Changing sound settings does not reset the timer.</dd></div>
           </dl>
           <p><strong>During sync, bells play only on the Timekeeper.</strong> Keep the timekeeper tab visible and both devices awake throughout the session. See <a href="#reload">After reloading a tab</a> to enable bells again.</p>
+        </section>
+
+        <section id="two-screens" aria-labelledby="two-screens-title">
+          <h2 id="two-screens-title">Connect the lectern display</h2>
+          <p>Connect both devices to the internet when using the public app. One timekeeper’s phone can control several displays.</p>
+          <ol class="steps">
+            <li><strong>Open the timer at the lectern</strong>Select <b>Connect</b>, then <b>Presenter</b>. A QR code appears on the lectern screen.</li>
+            <li><strong>Scan with the timekeeper’s phone</strong>Scan the lectern QR code with the phone’s camera and open the link. The phone becomes the <b>Timekeeper</b>, which controls the timer and sounds the bells.</li>
+            <li><strong>Check the display</strong>Choose a preset on the phone. When the lectern shows the same time, press <b>Ring bell</b> on the phone to check the sound before the talk.</li>
+          </ol>
+          <details>
+            <summary>If you cannot scan the QR code</summary>
+            <div><p>Select <b>Copy link</b> at the lectern and open the link on the phone. To join with a code, select <b>Connect</b> on the phone, enter all six digits from the lectern screen (including any leading zero) in the <b>Join session</b> field, and select <b>Join</b>.</p></div>
+          </details>
+          <details>
+            <summary>If you set up the phone first</summary>
+            <div><p>Select <b>Connect → Timekeeper</b> on the phone. At the lectern, open the invitation link or join using the six-digit code on the phone. You can also scan the QR code if the lectern device has a camera.</p></div>
+          </details>
+          <p>Normally, leave <b>Server</b> blank (Automatic). If <a href="#relay">the devices cannot connect on venue Wi-Fi</a>, you can use a relay or mobile data.</p>
+          <p>A connected display shows the timekeeper’s settings. Selecting <b>Leave</b> returns it to its own preset.</p>
+          <h3>Between talks and at the end of the session</h3>
+          <p>For the next talk, select <b>Reset</b> on the phone. The connection and code stay active. To disconnect one display, select <b>Connection → Leave</b> on that display. To end sharing for everyone, select the six-digit code at the top of the phone’s screen, then <b>End session</b>.</p>
         </section>
 
         <section id="handover" aria-labelledby="handover-title">

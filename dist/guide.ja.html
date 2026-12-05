@@ -33,9 +33,9 @@
         <h2>目次</h2>
         <ul>
           <li><a href="#quick-start">発表を始める</a></li>
-          <li><a href="#two-screens">演台とスマホをつなぐ</a></li>
           <li><a href="#bell-times">ベル時刻を設定する</a></li>
           <li><a href="#timer-sound">時間表示とベル</a></li>
+          <li><a href="#two-screens">演台とスマホをつなぐ</a></li>
           <li><a href="#handover">時計係を交代する</a></li>
           <li><a href="#connections">切断・再読み込み</a></li>
           <li><a href="#troubleshooting">困ったときは</a></li>
@@ -45,7 +45,7 @@
       <main>
         <section id="quick-start" aria-labelledby="quick-start-title">
           <h2 id="quick-start-title">発表を始める</h2>
-          <p>演台とスマホを使う場合は、<a href="#two-screens">先に2台を接続</a>してから、時計係のスマホで次の操作をします。1台で使う場合は、すぐに始められます。</p>
+          <p>1台なら、このまま始められます。演台にも映す場合は、<a href="#two-screens">先に2台を接続</a>し、時計係のスマホで次の操作をします。</p>
           <ol class="steps">
             <li><strong>プリセットを選ぶ</strong>画面上部の <b>Short talk</b> は発表12分＋質疑3分、<b>Standard talk</b> は20分＋5分、<b>Long talk</b> は30分＋10分です。<a href="#bell-times">時間を変更</a>することもできます。</li>
             <li><strong>音を確かめる</strong>時計係の端末で <b>Ring bell</b> を押します。ベルはこの端末から鳴ります。</li>
@@ -57,27 +57,6 @@
             <span>模式図を拡大 ↗</span>
           </a>
           <p class="subtle">アプリ内のヘルプは × または <kbd>Esc</kbd> で閉じます。読んでいる間も計時は続きます。</p>
-        </section>
-
-        <section id="two-screens" aria-labelledby="two-screens-title">
-          <h2 id="two-screens-title">演台とスマホをつなぐ</h2>
-          <p>公開版では両端末をインターネットにつなぎます。時計係のスマホ1台に、演台などの表示端末を複数台つなげられます。</p>
-          <ol class="steps">
-            <li><strong>演台の端末でタイマーを開く</strong><b>Connect</b> を押し、<b>Presenter</b> を選びます。演台にQRコードが表示されます。</li>
-            <li><strong>時計係のスマホでQRコードを読む</strong>スマホのカメラで演台のQRコードを読み、表示されたリンクを開きます。これでスマホが <b>Timekeeper</b>（操作・ベル）になります。</li>
-            <li><strong>演台の表示を確かめる</strong>スマホでプリセットを選びます。演台に同じ時間が表示されたら、スマホで <b>Ring bell</b> を押して音を確認し、発表開始を待ちます。</li>
-          </ol>
-          <details>
-            <summary>QRコードを読めないとき</summary>
-            <div><p>演台で <b>Copy link</b> を押し、そのリンクをスマホで開きます。コードで参加する場合は、スマホで <b>Connect</b> を開き、<b>Join session</b> 欄に演台の6桁コード（先頭の0も含む）を入力して <b>Join</b> を押します。</p></div>
-          </details>
-          <details>
-            <summary>時計係のスマホを先に準備する場合</summary>
-            <div><p>スマホで <b>Connect → Timekeeper</b> を選びます。演台の端末で招待リンクを開くか、スマホに表示された6桁コードで参加します。カメラがあればQRコードも使えます。</p></div>
-          </details>
-          <p>通常は <b>Server</b> を空欄（Automatic）にします。<a href="#relay">会場Wi-Fiで接続できないとき</a>は、中継サーバーや携帯回線を使えます。</p>
-          <h3>次の発表と共有の終了</h3>
-          <p>次の発表は時計係で <b>Reset</b> を押して準備します。接続とコードはそのまま使えます。表示端末を1台外すには、その端末で <b>Connection → Leave</b> を選びます。共有をすべて終えるには、時計係で画面上部の6桁コードを押し、<b>End session</b> を選びます。</p>
         </section>
 
         <section id="bell-times" aria-labelledby="bell-times-title">
@@ -106,7 +85,7 @@
             </table>
           </div>
           <h3>設定の保存</h3>
-          <p>プリセットと音の設定は、このサイトを開いたブラウザーに保存されます。ページを閉じても残り、サイトデータを削除すると消えます。演台の端末は時計係の設定を表示し、<b>Leave</b> で退出すると自分のプリセットに戻ります。</p>
+          <p>プリセットと音の設定は、このサイトを開いたブラウザーに保存されます。ページを閉じても残り、サイトデータを削除すると消えます。</p>
         </section>
 
         <section id="timer-sound" aria-labelledby="timer-sound-title">
@@ -140,6 +119,28 @@
             <div><dt>Auto bells</dt><dd>Settings で自動ベルをオン／オフにします。音量スライダーは自動・手動の両方に適用されます。音の設定を変えてもタイマーはリセットされません。</dd></div>
           </dl>
           <p><strong>同期中、ベルが鳴るのは時計係側だけです。</strong>使用中は時計係のタブを表示したままにし、両端末がスリープしないようにしてください。再読み込み後の操作は<a href="#reload">再読み込みしたとき</a>をご覧ください。</p>
+        </section>
+
+        <section id="two-screens" aria-labelledby="two-screens-title">
+          <h2 id="two-screens-title">演台とスマホをつなぐ</h2>
+          <p>公開版では両端末をインターネットにつなぎます。時計係のスマホ1台に、演台などの表示端末を複数台つなげられます。</p>
+          <ol class="steps">
+            <li><strong>演台の端末でタイマーを開く</strong><b>Connect</b> を押し、<b>Presenter</b> を選びます。演台にQRコードが表示されます。</li>
+            <li><strong>時計係のスマホでQRコードを読む</strong>スマホのカメラで演台のQRコードを読み、表示されたリンクを開きます。これでスマホが <b>Timekeeper</b>（操作・ベル）になります。</li>
+            <li><strong>演台の表示を確かめる</strong>スマホでプリセットを選びます。演台に同じ時間が表示されたら、スマホで <b>Ring bell</b> を押して音を確認し、発表開始を待ちます。</li>
+          </ol>
+          <details>
+            <summary>QRコードを読めないとき</summary>
+            <div><p>演台で <b>Copy link</b> を押し、そのリンクをスマホで開きます。コードで参加する場合は、スマホで <b>Connect</b> を開き、<b>Join session</b> 欄に演台の6桁コード（先頭の0も含む）を入力して <b>Join</b> を押します。</p></div>
+          </details>
+          <details>
+            <summary>時計係のスマホを先に準備する場合</summary>
+            <div><p>スマホで <b>Connect → Timekeeper</b> を選びます。演台の端末で招待リンクを開くか、スマホに表示された6桁コードで参加します。カメラがあればQRコードも使えます。</p></div>
+          </details>
+          <p>通常は <b>Server</b> を空欄（Automatic）にします。<a href="#relay">会場Wi-Fiで接続できないとき</a>は、中継サーバーや携帯回線を使えます。</p>
+          <p>演台の端末は時計係の設定を表示し、<b>Leave</b> で退出すると自分のプリセットに戻ります。</p>
+          <h3>次の発表と共有の終了</h3>
+          <p>次の発表は時計係で <b>Reset</b> を押して準備します。接続とコードはそのまま使えます。表示端末を1台外すには、その端末で <b>Connection → Leave</b> を選びます。共有をすべて終えるには、時計係で画面上部の6桁コードを押し、<b>End session</b> を選びます。</p>
         </section>
 
         <section id="handover" aria-labelledby="handover-title">

@@ -8,13 +8,31 @@ A browser timer for conference talks. No installation or account is needed. Swit
 
 ## Quick start
 
-1. Open the timer on a phone, tablet, or computer. You can use one device on its own. **To control the timer from a phone and show it at the lectern, [connect the devices](#connect) before starting.**
-2. On the device you will use to control the timer, choose a preset and press **Ring bell** to check the volume.
+1. Open the timer on a phone, tablet, or computer. You can use one device on its own. If you also use a lectern display, [connect the devices](#connect) before starting.
+2. Choose a preset and press **Ring bell** to check the sound. To change the times or volume, see [Set the times and bells](#bell-times).
 3. Press **Start** when the talk begins. The clock switches to Q&A and then to overtime automatically. Use **Pause** and **Resume** as needed.
 
 On a single device, select **Display** for a larger clock and **Exit display** to return to the controls.
 
 [![Visual guide to presets, lectern setup, bell signals and timekeeper handover](docs/presentation-timer-guide-en.png)](docs/presentation-timer-guide-en.png)
+
+<a id="bell-times"></a>
+
+## Set the times and bells
+
+Open **Settings**, edit the selected preset’s name or bell times, then select **Save preset**. Enter all three times in minutes and seconds **from the start of the talk**. For example, **Standard talk** starts with these settings.
+
+| Bell time | Enter | What happens |
+| --- | --- | --- |
+| **Reminder** | 18:00 | One bell. The white countdown turns yellow with two minutes of the talk left. |
+| **Talk ends** | 20:00 | Two bells. The orange Q&A countdown starts at five minutes. |
+| **Q&A ends** | 25:00 | Three bells. The clock turns red and counts up into overtime. |
+
+The numbers on the progress bar give the length of each planned segment. **▼** marks the current position. Selecting another preset or saving a new name or time resets the clock to the start.
+
+Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of **Ring bell** sounds one strike, even with automatic bells off. The volume slider applies to both. If the bell is silent, check Silent mode on iPhone or media volume on Android.
+
+This browser saves presets and sound settings for the next time you open the page.
 
 <a id="connect"></a>
 <a id="connect-presenter-displays"></a>
@@ -30,6 +48,8 @@ The lectern device is the **Presenter** display. The timekeeper’s phone is the
 **If you cannot scan the code**, select **Copy link** at the lectern and open that link on the phone. To use a code instead, select **Connect** on the phone, enter all six digits (including any leading zero) in the **Join session** field, and select **Join**.
 
 **If you set up the timekeeper’s phone first**, select **Connect → Timekeeper** on the phone. On the lectern device, open the invitation link or join with the code shown on the phone. You can also scan the QR code if the lectern device has a camera.
+
+A connected display shows the timekeeper’s settings. Selecting **Leave** returns it to its own preset.
 
 ### Between talks and at the end of the session
 
@@ -54,22 +74,6 @@ Venue Wi-Fi can block direct connections between devices on the same network. Tr
 Bring the timer tab to the foreground on both devices. The lectern display reconnects automatically and shows the timekeeper’s current clock, including any **Pause**, **Resume**, or **Reset** during the interruption. If **Presenter offline** persists, select **Connection → Leave** on the lectern. Select the six-digit code at the top of the timekeeper’s screen and scan its current QR code again.
 
 Reloading the same tab also reconnects the display automatically. If you reload the timekeeper’s tab during a talk, the timer keeps advancing. Select **Continue** to enable bells again. A paused timer stays paused until you select **Resume**. [Connection and recovery help](https://icetype.github.io/presentation-timer/guide.html#connections)
-
-## Set the times and bells
-
-Open **Settings**, edit the selected preset’s name or bell times, then select **Save preset**. Enter all three times in minutes and seconds **from the start of the talk**. For example, **Standard talk** starts with these settings.
-
-| Bell time | Enter | What happens |
-| --- | --- | --- |
-| **Reminder** | 18:00 | One bell. The white countdown turns yellow with two minutes of the talk left. |
-| **Talk ends** | 20:00 | Two bells. The orange Q&A countdown starts at five minutes. |
-| **Q&A ends** | 25:00 | Three bells. The clock turns red and counts up into overtime. |
-
-The numbers on the progress bar give the length of each planned segment. **▼** marks the current position. Selecting another preset or saving a new name or time resets the clock to the start.
-
-Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of **Ring bell** sounds one strike, even with automatic bells off. The volume slider applies to both. If the bell is silent, check Silent mode on iPhone or media volume on Android.
-
-This browser saves presets and sound settings for the next time you open the page. A connected display shows the timekeeper’s settings. Selecting **Leave** returns it to its own preset.
 
 <details>
 <summary>Session lifetime and data use</summary>
