@@ -47,7 +47,6 @@ button:disabled, fieldset:disabled input { opacity: .4; cursor: default; }
 .header-actions { display: flex; align-items: center; gap: 4px; }
 .header-actions .button { font-size: 16px; padding-inline: 12px; }
 #sync-button[data-connected="true"] { color: #c2d9fc; }
-#sync-button.reconnecting { color: var(--yellow); }
 #sync-button-label { font-variant-numeric: tabular-nums; }
 .presenter-status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; }
 .presenter-status::before { content: ""; display: block; width: 9px; height: 9px; flex: none; border: 2px solid var(--muted); border-radius: 2px; }

@@ -427,6 +427,9 @@ test("relay Timekeeper waits for Presenter acknowledgement and successful joins 
       assert(app.document.body.classList.contains("speaker-mode"));
       await app.tick(1000);
       assert.equal(dialog.open, true, `${transport}: a Join still in progress stays open`);
+      const button = app.element("sync-button");
+      assert.equal(button.classList.contains("reconnect-action"), false);
+      assert.equal(button.classList.contains("reconnecting"), false);
       assert.equal(app.element("countdown").getAttribute("aria-hidden"), "true");
       app.clients[0].completeJoin();
       await flush();

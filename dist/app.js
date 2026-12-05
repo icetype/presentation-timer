@@ -374,7 +374,6 @@
     $("exit-speaker-button").setAttribute("title", timekeeperOffline ? "Timekeeper offline. Reconnect" : isViewer() ? "Connection" : "Exit display");
     $("exit-speaker-glyph").setAttribute("href", isViewer() ? "#i-link" : "#i-close");
     $("sync-button").dataset.connected = String(Boolean(view?.connected));
-    $("sync-button").classList.toggle("reconnecting", Boolean(active && view.connectionStatus !== "connected"));
     $("sync-button").setAttribute("title", presenterOffline ? "Presenter offline. Reconnect" : active ? "Connection" : "Connect displays");
     $("sync-button").setAttribute("aria-label", presenterOffline ? "Presenter offline. Reconnect" : active ? `Connection ${prettyCode(syncClient.code)}${!presence.hidden ? `, ${presence.textContent}` : ""}` : "Connect displays");
     $("create-session-button").disabled = syncOperation;
