@@ -15,12 +15,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
+    name: Check and upload website
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out source
         uses: actions/checkout@v6
@@ -31,14 +29,28 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - name: Test timer and synchronization
-        run: npm test
+      - name: Check source, tests, and website assets
+        run: |
+          npm run check
+          npm test
+          npm run validate:artifact
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist
+
+  # A separate job avoids deploying immediately after upload and allows a
+  # failed deployment to be retried without uploading a duplicate artifact.
+  deploy:
+    name: Deploy website
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
