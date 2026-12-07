@@ -4,7 +4,7 @@
 
 <a href="https://icetype.github.io/presentation-timer/"><strong>Open the timer</strong> · https://icetype.github.io/presentation-timer/</a> · [English help](https://icetype.github.io/presentation-timer/guide.html)
 
-Control the timer from a phone or computer and show the remaining talk and Q&A time at the lectern. Open it in a browser without installing an app or creating an account. You can also time a talk on a single device.
+Control the timer from a phone, tablet, or laptop and show the remaining talk and Q&A time on a tablet or other device at the lectern. Open it in a browser without installing an app or creating an account. You can also time a talk on a single device.
 
 <a id="quick-start"></a>
 
@@ -39,31 +39,32 @@ This browser saves presets and sound settings for the next time you open the pag
 
 <a id="connect"></a>
 <a id="connect-presenter-displays"></a>
+<a id="connect-a-phone-to-the-lectern-display"></a>
 
-## Connect a phone to the lectern display
+## Connect the lectern display
 
 **One Timekeeper can control multiple Presenter displays.** The timekeeper’s device controls the timer and sounds the bells. The lectern displays show the time. For most setups, connect each device to the internet.
 
 1. **At the lectern**, open the timer and select **Connect**. Select **Presenter**. A QR code appears on the lectern screen.
-2. **Connect the timekeeper’s phone**. Choose one of these methods.
+2. **Connect the timekeeper’s device**
 
-   - **QR code**. Scan the lectern’s QR code with the phone’s camera and open the link.
-   - **Invitation link**. Select **Copy link** at the lectern, send the link to the phone, and open it there.
-   - **Six-digit code**. Open the timer on the phone and select **Connect**. Under **Join with a code**, enter all six digits from the lectern screen, including any leading zero, and select **Join**.
+   - **QR code**. Scan the lectern’s QR code with a phone or tablet camera and open the link.
+   - **Invitation link**. Select **Copy link** at the lectern, send the link to the timekeeper, and open it on their device.
+   - **Six-digit code**. Open the timer on the timekeeper’s device and select **Connect**. Under **Join with a code**, enter all six digits from the lectern screen, including any leading zero, and select **Join**.
 
-3. When the phone and the lectern show the same remaining time, you’re ready to start.
+3. When both screens show the same remaining time, you’re ready to start.
 
 <details>
 <summary>Add another display (for example, at the session chair’s table)</summary>
 
-Once the lectern is connected, tap the **six-digit code** at the top of the timekeeper’s phone. Scan the QR code with the device you want to add and open the link. Use the same QR code for each additional display.
+Once the lectern is connected, select the **six-digit code** at the top of the timekeeper’s device. Scan the QR code with the device you want to add and open the link. Use the same QR code for each additional display.
 
 </details>
 
 <details>
-<summary>If you set up the timekeeper’s phone first</summary>
+<summary>If you set up the timekeeper’s device first</summary>
 
-If you’re using several displays, such as one at the lectern and another at the session chair’s table, it’s easier to set up the timekeeper’s phone first. On the phone, select **Connect → Timekeeper**. Then **scan the same QR code once on each display** and open the link.
+If you’re using several displays, such as one at the lectern and another at the session chair’s table, it’s easier to set up the timekeeper’s device first. On that device, select **Connect → Timekeeper**. Then **scan the same QR code once on each display** and open the link. Displays without a camera can use the same invitation link or six-digit code.
 
 </details>
 
@@ -73,16 +74,16 @@ If you’re using several displays, such as one at the lectern and another at th
 | What you want to do | What to press |
 | --- | --- |
 | Start the next talk on the same devices | Select **Reset** on the timekeeper’s device. |
-| Give the same phone to the next timekeeper | Simply pass it to the next person. |
-| Switch to the next timekeeper’s phone | Keep the timer visible at the lectern. On the outgoing phone, select the **six-digit code → Hand over**. On the incoming phone, scan the handover QR code and open the link. |
+| Change timekeepers on the same device | The next timekeeper can use the controls straight away. |
+| Switch to the next timekeeper’s device | Keep the timer visible at the lectern. On the outgoing device, select the **six-digit code → Hand over**. Scan the handover QR code on the new device or open the link sent via **Copy link**. |
 | Disconnect one display | Select **Connection → Leave** on that display. |
-| Stop sharing on all devices | Select the **six-digit code → End session** on the timekeeper’s phone. |
+| Stop sharing on all devices | Select the **six-digit code → End session** on the timekeeper’s device. |
 
 **Use Hand over between talks.** If the timer is running or paused, the outgoing timekeeper selects **Reset & hand over** to reset it. All three presets, the current selection, and bell settings transfer to the new device. If the timekeeper loses connection during a talk, [reconnect to keep the current time](#reconnect).
 
 ### If the devices cannot connect on the same Wi-Fi
 
-**First, switch one device (such as the timekeeper’s phone) to mobile data and try connecting again with the QR code.** Leave the other device on venue Wi-Fi.
+**First, switch one device to mobile data and try connecting again.** Leave the other device on venue Wi-Fi.
 
 <details>
 <summary>Optional: keep both devices on venue Wi-Fi</summary>
@@ -99,12 +100,14 @@ If venue Wi-Fi blocks direct connections between devices, you can use a relay se
 
 On both the timekeeper’s device and the lectern display, open the browser and select the timer tab. Unlock either device first if needed. If you closed the tab, open the timer page again in the same browser. The devices usually reconnect automatically.
 
-If a device stays offline, follow the steps for that device.
+If a device stays offline, show the QR code on the other device.
 
-- **Reconnect the timekeeper.** Select **Reconnect** on the lectern display. On the device you want to use as timekeeper, scan the QR code and open the link. Even in a different browser, you can pick up the timer and all three presets from the lectern.
-- **Reconnect the lectern display.** Select **Reconnect** on the timekeeper’s device (the **six-digit code** at the top if another display is connected). Scan the QR code at the lectern and open the link to show the timekeeper’s current clock.
+- **Reconnect the timekeeper.** Select **Reconnect** at the lectern.
+- **Reconnect the lectern display.** Select **Reconnect** on the timekeeper’s device (the **six-digit code** at the top if another display is connected).
 
-[If you cannot scan the QR code](https://icetype.github.io/presentation-timer/guide.html#recovery-code) · [After reloading a tab](https://icetype.github.io/presentation-timer/guide.html#reload)
+Use the device you’re reconnecting to scan the QR code and open the link. If you can’t scan it, select **Copy link** on the device showing the QR code, send the link, and open it on the device you’re reconnecting. The timekeeper can pick up the lectern’s timer state and all three presets, even in a different browser.
+
+[Reconnect with a six-digit code](https://icetype.github.io/presentation-timer/guide.html#recovery-code) · [After reloading a tab](https://icetype.github.io/presentation-timer/guide.html#reload)
 
 <details>
 <summary>Session lifetime and data use</summary>

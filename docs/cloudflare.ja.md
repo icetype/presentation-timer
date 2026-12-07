@@ -4,7 +4,7 @@
 
 会場のWi-Fiで端末同士が直接つながらないときでも、両端末が同じ中継サーバーにアクセスできれば、そのWi-Fiのままタイマーを共有できます。
 
-**中継URLを渡された方**は、[演台とスマホを接続する手順](#connect)から始めてください。**中継サーバーを用意する方**は、手順1から順に進めます。Cloudflare WorkersとD1でサーバーを用意し、会場のWi-FiからそのURLをHTTPSで開けることを確認します。
+**中継URLを渡された方**は、[演台と時計係の端末をつなぐ手順](#connect)から始めてください。**中継サーバーを用意する方**は、手順1から順に進めます。Cloudflare WorkersとD1でサーバーを用意し、会場のWi-FiからそのURLをHTTPSで開けることを確認します。
 
 無料アカウントと付属の `workers.dev` URLで始められます。利用できる量は、後述の[無料枠と日常の運用](#無料枠と日常の運用)を確認してください。
 
@@ -81,10 +81,10 @@ npx wrangler deploy
 
 1. **演台の端末**で [Presentation Timerの公開版](https://icetype.github.io/presentation-timer/) または自分のGitHub Pages版を開きます。
 2. 演台で **Connect → Server** にWorkerのHTTPS URLを入力し、**Presenter** を選んでQRを表示します。URLに `/api` や `/api/health` は付けません。
-3. **時計係のスマホ**で演台のQRを読み、表示されたリンクを開きます。中継URLはQRと招待リンクに含まれます。
-4. 時計係のスマホで **Start → Pause → Resume** を試し、演台の時間表示が追従することを確かめます。確認後は **Reset** を押し、最初の発表に備えます。
+3. **時計係の端末**で演台のQRを読むか、演台の **Copy link** で送った招待リンクを開きます。中継URLはQRと招待リンクに含まれます。
+4. 時計係の端末で **Start → Pause → Resume** を試し、演台の時間表示が追従することを確かめます。確認後は **Reset** を押し、最初の発表に備えます。
 
-QRを読めないときは演台の **Copy link** でリンクを送り、スマホで開きます。6桁コードで参加する場合は、スマホの **Connect → Server** にも同じ中継URLを入力し、**Join with a code** 欄に演台のコードを入力して **Join** を押します。
+6桁コードで参加する場合は、時計係の端末の **Connect → Server** にも同じ中継URLを入力し、**Join with a code** 欄に演台のコードを入力して **Join** を押します。
 
 すでに接続中の場合は、発表の合間にTimekeeperで **End session**、Presenterで **Leave** を押してから設定します。時計係を先に準備する場合は、その端末にWorkerのURLを入力して **Timekeeper** を選び、演台でQRを読みます。
 
