@@ -7,6 +7,7 @@ const { join } = require("node:path");
 const vm = require("node:vm");
 
 const DIST = join(__dirname, "../dist");
+const inviteBootstrap = readFileSync(join(DIST, "index.html"), "utf8").match(/<script id="invite-bootstrap">([\s\S]*?)<\/script>/)[1];
 const SETTINGS_KEY = "presentation-timer.settings.v1";
 const SESSION_KEY = "presentation-timer.active-session.v1";
 const SESSION_ID = "ab".repeat(16);
@@ -132,7 +133,7 @@ function sessionState(preset, extra = {}) {
 }
 
 async function appFixture({ initialSettings = LOCAL, transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, relayFetch, wake = "resolve",
-  url = "https://icetype.github.io/presentation-timer/", fetchImpl, browserStorage, browserLocks, renderQr = false } = {}) {
+  url = "https://icetype.github.io/presentation-timer/", fetchImpl, browserStorage, browserLocks, renderQr = false, pendingStyles = false } = {}) {
   const document = documentFromHtml();
   const localStorage = browserStorage || storage({ [SETTINGS_KEY]: initialSettings });
   const sessionStorage = storage({
@@ -245,7 +246,10 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
     constructor(options) { super({ ...options, fetchImpl: relayFetch }); clients.push(this); }
   } : clientClass("relay") };
   context.PresentationTimerPeer = { SessionClient: clientClass("peer") };
+  if (transport === "peer") context.Peer = class {};
   const element = (id) => document.getElementById(id);
+  if (!pendingStyles) element("timer-styles").sheet = {};
+  vm.runInContext(inviteBootstrap, context, { filename: "invite-bootstrap" });
   if (browserLocks) context.navigator.locks = browserLocks;
   if (renderQr) {
     context.qrcode = require(join(DIST, "qrcode.js"));
@@ -282,6 +286,57 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
     visibility: async (state) => { document.visibilityState = state; await document.emit("visibilitychange"); await flush(); },
     focus: async () => { await windowEvents.emit("focus"); await flush(); },
   };
+}
+
+test("a slow invitation keeps progress and a reload action until the timer and stylesheet are ready", async () => {
+  const url = "https://icetype.github.io/presentation-timer/?room=012345&session=" + SESSION_ID + "&transport=relay&server=https://relay.example";
+  for (const stylesFirst of [true, false]) {
+    const app = await appFixture({ url, transport: "relay", pendingStyles: true, deferJoin: true });
+    const classes = app.document.documentElement.classList;
+    assert.ok(classes.contains("invite-opening"));
+    assert.equal(app.element("invite-progress").textContent, "Connecting…");
+    assert.equal(classes.contains("invite-slow"), false);
+    await app.tick(5000);
+    assert.ok(classes.contains("invite-slow"));
+    if (stylesFirst) await app.element("timer-styles").emit("load");
+    else { app.clients[0].completeJoin(); await flush(); }
+    assert.ok(classes.contains("invite-opening"));
+    if (stylesFirst) { app.clients[0].completeJoin(); await flush(); }
+    else await app.element("timer-styles").emit("load");
+    assert.equal(classes.contains("invite-opening"), false);
+    assert.equal(classes.contains("invite-slow"), false);
+    assert.equal(app.element("time-digits").textContent, "10:00");
+  }
+});
+
+for (const first of ["Timekeeper", "Presenter"]) {
+  test(`a Pages invitation from the ${first} joins a separate relay without the peer library`, async () => {
+    const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+    const origin = "https://icetype.github.io";
+    const handle = createRelayHandler(new MemoryStore(), { allowedOrigins: [origin] });
+    const relayFetch = (url, options) => {
+      assert.equal(new URL(url).origin, "https://relay.example");
+      return handle(new Request(url, { ...options, headers: { ...options.headers, Origin: origin } }));
+    };
+    const options = { transport: "relay", relayFetch };
+    const owner = await appFixture(options);
+    let joiner;
+    try {
+      await owner.dispatch(first === "Timekeeper" ? "create-session-button" : "create-presenter-button");
+      const url = owner.element("display-link-input").value;
+      assert.equal(new URL(url).origin, origin);
+      assert.equal(new URL(url).searchParams.get("server"), "https://relay.example");
+      joiner = await appFixture({ ...options, url });
+      const [keeper, lectern] = first === "Timekeeper" ? [owner, joiner] : [joiner, owner];
+      await waitForSessionUpdate(lectern, () => lectern.savedSession()?.role === "viewer");
+      await keeper.dispatch("preset-tab-2");
+      await lectern.clients.at(-1).refresh();
+      assert.equal(lectern.element("time-digits").textContent, "08:00");
+      assert.equal(joiner.document.documentElement.classList.contains("invite-opening"), false);
+    } finally {
+      for (const app of [owner, joiner]) app?.clients.forEach(client => client.leave());
+    }
+  });
 }
 
 test("Presenter uses remote timing without overwriting local presets or selection on later saves", async () => {

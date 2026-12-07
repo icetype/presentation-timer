@@ -1012,6 +1012,25 @@
     if (role === "inviter" || (role === "viewer" && !new URL(window.location.href).searchParams.has("pair"))) setSpeakerView(true);
   }
 
+  async function loadPeerLibrary() {
+    if (window.Peer || window.peerjs?.Peer) return;
+    const script = document.createElement("script");
+    script.src = $("peer-library").dataset.src;
+    let timeout;
+    try {
+      await new Promise((resolve, reject) => {
+        const fail = () => reject(new Error("Could not load the display connection. Please try again."));
+        script.onload = resolve;
+        script.onerror = fail;
+        timeout = setTimeout(fail, 10000);
+        document.head.append(script);
+      });
+    } finally {
+      clearTimeout(timeout);
+      script.remove();
+    }
+  }
+
   function followTimekeeper(target) {
     const invitation = syncClient;
     const baseUrl = invitation.baseUrl;
@@ -1130,6 +1149,7 @@
       const baseUrl = restored?.baseUrl ?? $("sync-server-input").value.trim();
       renderSync();
       const transport = await selectTransport(baseUrl, restored?.transport || requestedTransport || new URL(window.location.href).searchParams.get("transport"));
+      if (transport === "peer") await loadPeerLibrary();
       makeSyncClient(baseUrl, role, transport);
       localRunSuspended = true;
       renderSync();
@@ -2169,5 +2189,9 @@
   paint(currentState());
   setInterval(() => paint(currentState()), 100);
   setInterval(advanceHandover, 500);
-  bootstrapSession();
+  window.inviteStartup?.connecting();
+  bootstrapSession().then(() => window.inviteStartup?.ready(), error => {
+    window.inviteStartup?.failed();
+    console.error("Could not open the timer session.", error);
+  });
 })();

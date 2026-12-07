@@ -81,7 +81,7 @@ npx wrangler deploy
 
 1. **演台の端末**で [Presentation Timerの公開版](https://icetype.github.io/presentation-timer/) または自分のGitHub Pages版を開きます。
 2. 演台で **Connect → Server** にWorkerのHTTPS URLを入力し、**Presenter** を選んでQRを表示します。URLに `/api` や `/api/health` は付けません。
-3. **時計係の端末**で演台のQRを読むか、演台の **Copy link** で送った招待リンクを開きます。中継URLはQRと招待リンクに含まれます。
+3. **時計係の端末**で演台のQRを読むか、演台の **Copy link** で送った招待リンクを開きます。iPhoneではリンクをSafariで開きます。中継URLはQRと招待リンクに含まれます。
 4. 時計係の端末で **Start → Pause → Resume** を試し、演台の時間表示が追従することを確かめます。確認後は **Reset** を押し、最初の発表に備えます。
 
 すでに接続中の場合は、発表の合間にTimekeeperで **End session**、Presenterで **Leave** を押してから設定します。時計係を先に準備する場合は、その端末にWorkerのURLを入力して **Timekeeper** を選び、演台でQRを読みます。

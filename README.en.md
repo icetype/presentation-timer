@@ -50,7 +50,7 @@ With one timekeeper device and one lectern display, follow these steps for a qui
 1. **At the lectern**, open the timer and select **Connect**. Select **Presenter**. The lectern shows a QR code and a six-digit code.
 2. **Connect the timekeeper’s device**
 
-   - **QR code**. Scan the lectern’s QR code with a phone or tablet camera and open the link.
+   - **QR code**. Scan the lectern’s QR code and open the link. On iPhone, open it in Safari.
    - **Invitation link**. Select **Copy link** at the lectern, send the link to the timekeeper, and open it on their device.
    - **Six-digit code**. Open **Connect** in the timer, enter the six digits shown at the lectern under **Join with a code**, and select **Join**.
 

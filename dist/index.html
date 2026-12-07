@@ -4,24 +4,78 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="0ceaf7005838">
+  <meta name="presentation-timer-version" content="8f10b350cb87">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./style.css?v=6b1214010352">
+  <style>
+    #invite-opening { display: none; }
+    html.invite-opening #invite-opening {
+      position: fixed; inset: 0; z-index: 10; display: grid; align-content: center;
+      justify-items: center; gap: 1rem; padding: 1rem; text-align: center;
+      background: #080a0e; color: #f4f7fa; font: 600 1.15rem/1.4 system-ui, sans-serif;
+    }
+    html.invite-opening .app-shell { visibility: hidden; }
+    #invite-opening::before {
+      content: ""; width: 1.5rem; height: 1.5rem; border: 3px solid #48505c;
+      border-top-color: currentColor; border-radius: 50%;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #invite-opening::before { animation: invite-spin .8s linear infinite; }
+    }
+    @keyframes invite-spin { to { transform: rotate(360deg); } }
+    #invite-reload { font: inherit; color: inherit; background: #202630; border: 1px solid #647184; border-radius: .5rem; padding: .6rem 1rem; }
+    html:not(.invite-slow) #invite-reload { display: none; }
+  </style>
+  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=6b1214010352">
+  <noscript><link rel="stylesheet" href="./style.css?v=6b1214010352"></noscript>
+  <script id="invite-bootstrap">
+    (() => {
+      const styles = document.getElementById("timer-styles");
+      if (!new URLSearchParams(location.search).has("room")) {
+        styles.media = "all";
+        return;
+      }
+      // A QR invitation can show progress even if the external CSS or scripts stall.
+      const classes = document.documentElement.classList;
+      classes.add("invite-opening");
+      const showRetry = () => classes.add("invite-slow");
+      const timeout = setTimeout(showRetry, 5000);
+      let joined = false;
+      function finish() {
+        if (joined && styles.media === "all") {
+          clearTimeout(timeout);
+          classes.remove("invite-opening", "invite-slow");
+        }
+      }
+      function applyStyles() { styles.media = "all"; finish(); }
+      styles.addEventListener("load", applyStyles, { once: true });
+      styles.addEventListener("error", showRetry, { once: true });
+      if (styles.sheet) applyStyles();
+      window.inviteStartup = {
+        connecting() { document.getElementById("invite-progress").textContent = "Connecting…"; },
+        ready() { joined = true; finish(); },
+        failed: showRetry,
+      };
+    })();
+  </script>
   <script defer src="./timer-core.js?v=254cbecbf6c6"></script>
   <script defer src="./browser-support.js?v=0d97551796a7"></script>
   <script defer src="./bell-sample.js?v=645d71164106"></script>
   <script defer src="./bell-audio.js?v=d65e085fae7e"></script>
   <script defer src="./handover-state.js?v=52268b6ad8b7"></script>
   <script defer src="./session-sync.js?v=14734056ca01"></script>
-  <script defer src="./peerjs.min.js?v=95f57b9e94e1"></script>
+  <meta id="peer-library" data-src="./peerjs.min.js?v=95f57b9e94e1">
   <script defer src="./peer-sync.js?v=35bf5e720d2e"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=b7e09c0a4200"></script>
+  <script defer src="./app.js?v=9b12acaac99c"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
+  <div id="invite-opening">
+    <span id="invite-progress" role="status">Opening timer…</span>
+    <button id="invite-reload" type="button" onclick="location.reload()">Reload</button>
+  </div>
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M9 2h6M12 2v2.5M12 8v5l3 2"/></symbol>
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4M12 1v1"/></symbol>
