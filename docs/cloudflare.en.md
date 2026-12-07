@@ -2,7 +2,7 @@
 
 [日本語](cloudflare.ja.md) · English · [README](../README.en.md)
 
-If the devices can’t connect directly on venue Wi-Fi, you can set up a relay server to sync the timer over that same Wi-Fi.
+If the devices can’t connect directly on venue Wi-Fi, a relay server can sync the timer over that same Wi-Fi, provided both devices can reach it over HTTPS.
 
 **If an organizer has given you a relay URL**, go straight to [connecting the lectern and the timekeeper’s device](#connect). **If you are setting up the relay**, start with step 1. You will create a relay with Cloudflare Workers and D1 and check that the venue network allows HTTPS access to its URL.
 
@@ -104,14 +104,14 @@ Start, pause, and reset changes normally take up to about two seconds plus netwo
 
 Updates are requested about every two seconds: **two devices connected for eight hours make roughly 28,800 periodic requests.** Connections, controls, page loads, and other traffic add to the total. Requests continue while paused or waiting to start if the session remains connected. Select **End session** when sharing is finished, or **Reset** for the next talk using the same connection.
 
-As of December 3, 2026, Workers Free allows **100,000 requests per day across the account**. The allowance resets at 00:00 UTC, or 09:00 in Japan. Other rooms using the relay and other Workers in the same account share this allowance. Synchronization requests fail when the free limit is reached. Check usage in the Cloudflare dashboard.
+Verified December 7, 2026: [Workers Free allows](https://developers.cloudflare.com/workers/platform/limits/) **100,000 requests per day across the account**. The allowance resets at 00:00 UTC, or 09:00 in Japan. Other rooms using the relay and other Workers in the same account share this allowance. Synchronization requests fail when the free limit is reached. Check usage in the Cloudflare dashboard.
 
-D1's free allowances include 5 million rows read per day, 100,000 rows written per day, and 500 MB per database.
+[D1's free allowances](https://developers.cloudflare.com/d1/platform/pricing/) include 5 million rows read and 100,000 rows written per day across the account. [Storage limits](https://developers.cloudflare.com/d1/platform/limits/) are 500 MB per database and 5 GB across the account.
 
 ### Stored data and access
 
 - Preset names and timer state are stored on Cloudflare. Sessions expire 24 hours after creation. Expired records are removed automatically.
-- Anyone who knows the six-digit code or display link can view the timer. Controls are on the timekeeper.
+- Display codes and links grant access to view the timer. Timekeeper invitation, handover, and recovery QR codes or links are used to connect as the timekeeper.
 - The relay has no user sign-in restriction. `ALLOWED_ORIGINS` does not fully prevent use by other people or excessive traffic, which can consume the free allowance. If you share the relay with the general public, consider restricting who can use it or adding further access controls.
 
 This setup is intended for a small personal relay within the free allowances. Before the event, check that the venue can reach Cloudflare and that the devices remain awake and synchronized.

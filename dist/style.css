@@ -386,6 +386,7 @@ body.speaker-mode .display-toolbar:has(.reconnect-action) { opacity: 1; }
   border-color: currentColor;
 }
 
-.connection-pending .countdown { visibility: hidden; }
+.connection-pending .countdown { display: none; }
+.connection-pending .phase-area { padding-bottom: 0; }
 .connection-pending .phase-heading { font-size: 1.25rem !important; }
 .connection-pending + .timeline { visibility: hidden; }

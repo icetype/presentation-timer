@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
   <link rel="stylesheet" href="./guide.css?v=069a2cc1e499">
   <link rel="alternate" hreflang="ja" href="./guide.ja.html">
-  <script defer src="./guide.js?v=b8c6ad30cb6a"></script>
+  <script defer src="./guide.js?v=28dc6144c486"></script>
 </head>
 <body>
   <a class="skip-link" href="#quick-start">Skip to instructions</a>
@@ -84,7 +84,7 @@
           </div>
           <p>Switching presets or saving a change to a preset’s name or times resets the clock.</p>
           <h3>Adjust the bell sound</h3>
-          <p>Use <b>Auto bells</b> to turn scheduled bells on or off. Adjust <b>Bell volume</b> for both automatic and manual bells, then select <b>Test bell</b> to hear the result. You can change the sound settings during a talk.</p>
+          <p>Use <b>Auto bells</b> to turn scheduled bells on or off. Adjust <b>Bell volume</b> for both automatic and manual bells, then select <b>Test bell</b> to hear the result. Sound changes take effect and are saved immediately, even during a talk; <b>Save preset</b> is not needed.</p>
           <p>This browser saves your presets and sound settings for the next time you use the timer.</p>
         </section>
 
@@ -151,7 +151,7 @@
           <ul>
             <li><b>Prepare for the next talk.</b> Select <b>Reset</b> on the timekeeper’s device.</li>
             <li><b>Disconnect one display.</b> Select <b>Connection → Leave</b> on that display. It returns to its own preset.</li>
-            <li><b>End sharing for everyone.</b> On the timekeeper’s device, select the <b>six-digit code → End session</b>.</li>
+            <li><b>End sharing for everyone.</b> On the timekeeper’s device, select the <b>six-digit code → End session</b>. Closing a tab or browser does not end the session.</li>
           </ul>
         </section>
 
@@ -184,13 +184,14 @@
           </ul>
           <p id="recovery-code">On the device you’re reconnecting, scan the QR code, open the link sent via <b>Copy link</b>, or select <b>Connect</b> and enter the six-digit code shown on the other device.</p>
           <p>To reconnect the timekeeper by code, use the original browser with its saved connection details. When reconnecting the lectern display by code, select <b>Reconnect → Leave</b> on that display first if its Reconnect button is yellow.</p>
-          <p>To take over as timekeeper in a different browser, use the QR code or link from the lectern. The new browser picks up the lectern’s timer state and all three presets. Reconnect other displays using the new timekeeper’s QR code. A reconnected display shows the timekeeper’s current timer, including changes made while it was offline.</p>
+          <p>To take over as timekeeper in a different browser, use the QR code or link from the lectern. The new browser picks up the lectern’s last known timer state and all three presets. Reconnect other displays using the new timekeeper’s QR code. A reconnected display shows the timekeeper’s current timer, including changes made while it was offline.</p>
           <details>
             <summary>If the session expires or the relay is unavailable</summary>
             <div><p>Sessions expire 24 hours after creation. Start a new session if yours has expired. If the relay disconnects, the timekeeper can select <b>Continue on this device</b> to keep timing locally. Start a new session when you want to share again.</p></div>
           </details>
           <h3 id="reload">After reloading a tab</h3>
-          <p>A running timer keeps advancing. Select <b>Continue</b> on the timekeeper to enable bells again. A paused timer stays paused until you select <b>Resume</b>. The lectern display reconnects to the timekeeper automatically.</p>
+          <p>After reloading the same tab, a running timer keeps advancing. Select <b>Continue</b> on the timekeeper to enable bells again. A paused timer stays paused until you select <b>Resume</b>. Select <b>Reset</b> to return to the starting time. The lectern display reconnects to the timekeeper automatically.</p>
+          <p>When using one device without a shared session, closing the tab and opening a new one may lose the current timing. Keep the tab open during a talk. Your saved presets and sound settings remain.</p>
         </section>
 
         <section id="troubleshooting" aria-labelledby="troubleshooting-title">
@@ -206,14 +207,14 @@
                 <li>Switch one device to mobile data and try connecting again.</li>
                 <li>If that fails, switch the device still on venue Wi-Fi to a phone hotspot.</li>
               </ol>
-              <p>With one timekeeper and one display, a direct connection uses about 1.5 MB of timer data per device per hour.</p>
+              <p>With one timekeeper and one display, direct timer messages total about 1.5 MB per device per hour. Page loads, network overhead, and reconnections add to this estimate.</p>
               <details>
                 <summary>Use a relay server (optional)</summary>
                 <div id="relay">
-                  <p>If the devices can’t connect directly on venue Wi-Fi, you can set up a relay server to sync the timer over that same Wi-Fi. If the organizer gives you a relay URL, enter it under <b>Connect → Server</b> on the device sending the invitation before choosing a role.</p>
+                  <p>If the devices can’t connect directly on venue Wi-Fi, a relay server can sync the timer over that same Wi-Fi, provided both devices can reach it over HTTPS. If the organizer gives you a relay URL, enter it under <b>Connect → Server</b> on the device sending the invitation before choosing a role.</p>
                   <p>The QR code and invitation link include the relay URL. If the timer won’t open in your iPhone’s QR code reader, open the same invitation link in Safari.</p>
                   <p>When using a six-digit code, enter the same relay URL under <b>Connect → Server</b> on the device entering the code. This applies to initial connections, handovers, and reconnections.</p>
-                  <p>A relay uses about 2.8 MB per device per hour.</p>
+                  <p>With one timekeeper and one display, relay traffic is about 2.8 MB per device per hour based on local HTTP measurements. Device count and connection conditions affect actual usage.</p>
                   <p>Organizers can <a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.en.md" target="_blank" rel="noopener">set up a Cloudflare relay</a> or, at a venue without internet access, <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#local" target="_blank" rel="noopener">host a relay on the local network</a>.</p>
                 </div>
               </details>

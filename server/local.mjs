@@ -96,7 +96,10 @@ server.on('error', error => {
 server.listen(port, host, () => {
   console.log(`Presentation Timer listening on http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
   if (host === '0.0.0.0' || host === '::') {
-    const addresses = new Set(Object.values(networkInterfaces()).flat().filter(address => address && !address.internal && address.family === 'IPv4').map(address => address.address));
+    let interfaces = {};
+    try { interfaces = networkInterfaces(); }
+    catch (_) { /* Address discovery is optional in restricted environments. */ }
+    const addresses = new Set(Object.values(interfaces).flat().filter(address => address && !address.internal && address.family === 'IPv4').map(address => address.address));
     for (const address of addresses) console.log(`Other computers on this network: http://${address}:${port}`);
     if (!addresses.size) console.log('No LAN address detected. Connect to a network to share with another computer.');
   }

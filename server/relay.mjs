@@ -61,8 +61,8 @@ function validatedPreset(value) {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(id)) {
     throw new ClientError('invalid_preset', 'The preset ID is invalid.');
   }
-  if (typeof name !== 'string' || !name.trim() || name.trim().length > 48 || /[\u0000-\u001f\u007f]/.test(name)) {
-    throw new ClientError('invalid_preset', 'Preset names must contain 1 to 48 characters.');
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 40 || /[\u0000-\u001f\u007f]/.test(name)) {
+    throw new ClientError('invalid_preset', 'Preset names must contain 1 to 40 characters.');
   }
   if (![warning, talkEnd, sessionEnd].every(time => Number.isInteger(time) && time > 0 && time <= 59999)
       || !(warning < talkEnd && talkEnd < sessionEnd)) {

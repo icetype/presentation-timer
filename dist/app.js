@@ -74,6 +74,8 @@
   let audioNeedsGesture = false;
   let recoveryPending = false;
   let recoveryBusy = false;
+  let bootstrapping = true;
+  let startupDialogRequested = false;
   let restoringHost = false;
   let localRunSuspended = false;
   let presenterSeen = false;
@@ -329,7 +331,9 @@
     const handoverMode = renderHandover(view);
     if (view?.viewerCount > 0 || view?.presenterJoined === true) presenterSeen = true;
     const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation, Boolean(pendingInvitation), handoverMode, view?.state?.status,
-      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, syncClient?.sessionId, view?.state?.invitation, view?.state?.destination?.code, view?.viewerCount, view?.presenterJoined, view?.presenterOnline, view?.timekeeperOnline, isViewer()]);
+      view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, syncClient?.sessionId, view?.state?.invitation, view?.state?.destination?.code,
+      Boolean(view?.state?.handoverTo), Boolean(view?.state?.handoverCommitted), Boolean(view?.state?.awaitingHandover),
+      view?.viewerCount, view?.presenterJoined, view?.presenterOnline, view?.timekeeperOnline, isViewer()]);
     if (signature === lastSyncRender) return;
     lastSyncRender = signature;
     const active = Boolean(view);
@@ -488,7 +492,7 @@
   }
 
   function updateSyncDialogClose(view) {
-    if (!syncDialogAutoClose || handoverModeFor(view)) return;
+    if (bootstrapping || !syncDialogAutoClose || handoverModeFor(view)) return;
     if (TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)) {
       cancelSyncDialogClose(true);
       return;
@@ -728,6 +732,7 @@
     if (syncIntent !== "host" || !view?.connected || controlBlocked()) return;
     const needsReset = view.state.status !== "ready";
     if (confirmedRun !== null && confirmedRun !== view.state.runId) return;
+    hideToast();
     if (needsReset && confirmedRun === null) {
       const confirmation = $("handover-reset-dialog");
       cancelSyncDialogClose(true);
@@ -939,6 +944,7 @@
   });
   $("handover-back").addEventListener("click", withdrawHandover);
   function showHandoverComplete(result) {
+    hideToast();
     handoverResult = result;
     text($("sync-error"), "");
     openSyncDialog();
@@ -946,12 +952,13 @@
   }
 
   function dismissConnection() {
+    startupDialogRequested = false;
     if (handoverResult === "sent") {
       leaveSession();
       $("timer-panel").focus({ preventScroll: true });
     } else if (handoverResult === "received") {
       clearHandover();
-      renderSync();
+      paint(currentState());
       closeSyncToTimer();
     } else {
       $("sync-dialog").close();
@@ -966,11 +973,15 @@
   });
 
   function closeSyncToTimer() {
+    startupDialogRequested = false;
+    hideToast();
+    fitDisplay();
     $("sync-dialog").close();
     $("timer-panel").focus({ preventScroll: true });
   }
 
   function openSyncDialog() {
+    if (bootstrapping) { startupDialogRequested = true; return; }
     const dialog = $("sync-dialog");
     const view = sharedView();
     renderSync(view);
@@ -1127,6 +1138,7 @@
 
   async function connectSession(role, code, restored = null, requestedTransport = null, sessionId = undefined) {
     if (syncOperation) return;
+    hideToast();
     joinMayPair = role === "viewer" && !restored && (sessionId === undefined || new URL(window.location.href).searchParams.get("pair") === "1");
     text($("sync-error"), "");
     if (!restored && role === "viewer") {
@@ -1135,6 +1147,7 @@
     }
     if (!restored && role === "host" && !(await applyDraft(false))) return;
     syncOperation = true;
+    window.inviteStartup?.connecting();
     renderSync();
     restoringHost = Boolean(restored && role === "host");
     syncIntent = role;
@@ -1236,6 +1249,8 @@
   }
 
   function leaveSession(continueLocally = false, preserveLocal = Boolean(pendingInvitation)) {
+    startupDialogRequested = false;
+    hideToast();
     clearRecentSession();
     clearHandover();
     pendingInvitation = null;
@@ -1273,6 +1288,7 @@
     populateForm();
     renderSync();
     paint(currentState());
+    fitDisplay();
   }
 
   async function reopenRecent(saved, explicit = false) {
@@ -1371,6 +1387,7 @@
     fitFrame = null;
     fitTimelineLabels();
     const face = $("timer-face");
+    if (face.classList.contains("connection-pending")) return;
     const width = face.clientWidth;
     const height = face.clientHeight;
     if (!width || !height) return;
@@ -1404,6 +1421,12 @@
 
   function text(element, value) {
     if (element.textContent !== value) element.textContent = value;
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimeout);
+    $("toast").hidden = true;
+    text($("toast"), "");
   }
 
   function notify(message) {
@@ -1729,11 +1752,12 @@
     // updates. The much larger timer text only needs changing once per second.
     paintTimeline(state, shared);
     const paintSignature = JSON.stringify([state.phase, state.displaySeconds, runState, blocked,
-      recovering, recoveryBusy, syncOperation, shared?.state?.invitation, preferences.autoBells, preferences.volume, shared?.pending, shared?.connectionStatus, Boolean(shared?.state), isViewer()]);
+      recovering, recoveryBusy, bootstrapping, $("sync-dialog").open, syncOperation, shared?.state?.invitation, Boolean(shared?.state?.recoveredClock),
+      preferences.autoBells, preferences.volume, shared?.pending, shared?.connectionStatus, Boolean(shared?.state), isViewer()]);
     if (paintSignature === lastPaintSignature) return;
     lastPaintSignature = paintSignature;
     // Leave connection recovery accessible until the shared clock can accept commands.
-    renderRecovery(state, recovering && (!shared || shared.connected) && !syncOperation, blocked);
+    renderRecovery(state, recovering && !bootstrapping && !$("sync-dialog").open && (!shared || shared.connected) && !syncOperation, blocked);
     document.body.dataset.phase = state.phase;
     document.body.dataset.state = runState;
     text($("time-digits"), formatTime(state.displaySeconds));
@@ -2143,7 +2167,7 @@
   });
   window.addEventListener("online", () => syncClient?.refresh().catch(() => {}));
   document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
+    if (bootstrapping || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
     if (document.querySelector("dialog[open]")) return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.matches("input, textarea, select") || target.isContentEditable)) return;
@@ -2184,8 +2208,20 @@
   paint(currentState());
   setInterval(() => paint(currentState()), 100);
   setInterval(advanceHandover, 500);
-  window.inviteStartup?.connecting();
-  bootstrapSession().then(() => window.inviteStartup?.ready(), error => {
+  function finishStartup() {
+    bootstrapping = false;
+    if (startupDialogRequested) {
+      startupDialogRequested = false;
+      openSyncDialog();
+    }
+    paint(currentState());
+    // Resolve the final role, clock and CSS dimensions before revealing the UI.
+    fitDisplay();
+  }
+  bootstrapSession().then(() => {
+    if (window.inviteStartup) window.inviteStartup.ready(finishStartup);
+    else finishStartup();
+  }, error => {
     window.inviteStartup?.failed();
     console.error("Could not open the timer session.", error);
   });

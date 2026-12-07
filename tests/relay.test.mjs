@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createRelayHandler, MemoryStore, D1Store } from '../server/relay.mjs';
+import Sync from '../dist/session-sync.js';
 
 const PRESET = { id: 'standard', name: 'Standard talk', warning: 780, talkEnd: 900, sessionEnd: 1200 };
 const START_TIME = 1800000000000;
@@ -342,6 +343,26 @@ test('an invalid preset leaves the running relay timer untouched', async () => {
   const before = await env.store.get(room.state.code);
   assert.equal((await env.action(room, 'set-preset', { preset: { ...PRESET, warning: 950 } })).response.status, 400);
   assert.deepEqual(await env.store.get(room.state.code), before);
+});
+
+test('relay preset names use the same 40-character limit as connected displays', async () => {
+  const env = setup();
+  const room = await env.create({ ...PRESET, name: 'A'.repeat(40) });
+  assert.equal(Sync.validateState(room.state).valid, true);
+  await env.action(room, 'start');
+  const before = await env.store.get(room.state.code);
+
+  for (const length of [41, 48]) {
+    const preset = { ...PRESET, name: 'A'.repeat(length) };
+    for (const path of ['/api/sessions', '/api/invitations']) {
+      const created = await env.request(path, { method: 'POST', body: { preset } });
+      assert.equal(created.response.status, 400, `${path}: a relay must not create unreadable timer state`);
+      assert.match(created.data.message, /1 to 40/);
+    }
+    const edited = await env.action(room, 'set-preset', { preset });
+    assert.equal(edited.response.status, 400);
+    assert.deepEqual(await env.store.get(room.state.code), before, 'an invalid name must not reset the running timer');
+  }
 });
 
 test('sessions expire exactly at 24 hours and cannot be read or changed', async () => {

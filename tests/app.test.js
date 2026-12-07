@@ -309,6 +309,78 @@ test("a slow invitation keeps progress and a reload action until the timer and s
   }
 });
 
+test("an invitation does not expose a saved local recovery dialog while choosing its connection", async () => {
+  let resolveHealth;
+  const health = new Promise(resolve => { resolveHealth = resolve; });
+  const savedRun = { preset: LOCAL.presets[0], elapsedMs: 3200, running: false, savedAt: Date.now() };
+  const url = "https://timer.example/?room=012345&session=" + SESSION_ID;
+  const app = await appFixture({ url, savedRun, transport: "relay", deferJoin: true, fetchImpl: () => health });
+  assert.equal(app.clients.length, 0, "the service check has not selected a session client yet");
+  assert.equal(app.element("recovery-dialog").open, false, "a previous local timer must not open a native dialog over the invitation");
+  assert.equal(app.document.body.classList.contains("recovery-open"), false);
+  assert.equal(app.savedLocalRun().elapsedMs, 3200, "waiting for a connection must retain the local fallback");
+  resolveHealth(Response.json({ ok: true, serverSentAt: Date.now() }));
+  await flush();
+  assert.equal(app.element("recovery-dialog").open, false);
+  app.clients[0].completeJoin();
+  await flush();
+  assert.equal(app.document.documentElement.classList.contains("invite-opening"), false);
+  assert.equal(app.element("recovery-dialog").open, false);
+  assert.equal(app.element("time-digits").textContent, "10:00");
+});
+
+test("ordinary startup waits for styles and ignores timer shortcuts until the screen is ready", async () => {
+  const app = await appFixture({ pendingStyles: true });
+  const classes = app.document.documentElement.classList;
+  assert.ok(classes.contains("invite-opening"));
+  await app.document.emit("keydown", { key: " ", target: app.document.body });
+  await flush();
+  assert.equal(app.document.body.dataset.state, "ready");
+  assert.equal(app.savedLocalRun(), null, "a hidden timer cannot start behind the opening screen");
+  await app.element("timer-styles").emit("load");
+  assert.equal(classes.contains("invite-opening"), false);
+  assert.equal(app.element("time-digits").textContent, "02:00", "the saved preset is rendered before reveal");
+  await app.document.emit("keydown", { key: " ", target: app.document.body });
+  await flush();
+  assert.equal(app.document.body.dataset.state, "running");
+});
+
+test("handover state changes remove obsolete reconnect controls without a timer change", async () => {
+  const app = await appFixture({ transport: "relay" });
+  await app.join();
+  const client = app.clients[0];
+  client.publish({ timekeeperOnline: false });
+  const button = app.element("exit-speaker-button");
+  assert.equal(button.classList.contains("reconnect-action"), true);
+  const state = client.getView().state;
+  client.publish({ state: { ...state, handoverTo: { code: "654321", sessionId: "cd".repeat(16) } } });
+  assert.equal(button.classList.contains("reconnect-action"), false);
+  assert.equal(app.element("exit-speaker-label").textContent, "Connection");
+  client.publish({ state });
+  assert.equal(button.classList.contains("reconnect-action"), true, "cancelling transfer restores the appropriate recovery action");
+});
+
+test("a failed invitation restores its saved local timer after connection setup closes", async () => {
+  let rejectHealth;
+  const health = new Promise((_, reject) => { rejectHealth = reject; });
+  const savedRun = { preset: LOCAL.presets[0], elapsedMs: 3200, running: false, savedAt: Date.now() };
+  const url = "https://timer.example/?room=012345&session=" + SESSION_ID;
+  const app = await appFixture({ url, savedRun, transport: "relay", fetchImpl: () => health });
+  assert.equal(app.element("recovery-dialog").open, false);
+  rejectHealth(new Error("Offline"));
+  await flush();
+  assert.equal(app.element("sync-dialog").open, true);
+  assert.match(app.element("sync-error").textContent, /network|connection/i);
+  assert.equal(app.savedLocalRun().elapsedMs, 3200);
+  await app.dispatch("close-sync");
+  await app.tick();
+  checkRecovery(app, true);
+  assert.equal(app.element("time-digits").textContent, "01:57");
+  await app.dispatch("recovery-continue");
+  checkRecovery(app, false);
+  assert.equal(app.document.body.dataset.state, "running");
+});
+
 for (const first of ["Timekeeper", "Presenter"]) {
   test(`a Pages invitation from the ${first} joins a separate relay without the peer library`, async () => {
     const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
@@ -470,6 +542,35 @@ test("muted timekeepers return to the timer as soon as the presenter joins", asy
   await app.create();
   app.clients[0].publish({ viewerCount: 1 });
   assert.equal(app.element("sync-dialog").open, false);
+});
+
+test("successful connection removes temporary invitation messages before returning to the timer", async () => {
+  const app = await appFixture();
+  await app.dispatch("sync-button");
+  await app.create();
+  await app.dispatch("copy-display-link");
+  assert.equal(app.element("toast").hidden, false);
+  assert.equal(app.element("toast").textContent, "Copy the selected link.");
+  app.clients[0].publish({ viewerCount: 1 });
+  assert.equal(app.element("sync-dialog").open, false);
+  assert.equal(app.element("toast").hidden, true, "the closed invitation's instructions must not cover the timer");
+});
+
+test("starting a handover clears messages from the preceding invitation screen", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const relay = createRelayHandler(new MemoryStore());
+  const app = await appFixture({ transport: "relay", relayFetch: (url, init) => relay(new Request(url, init)) });
+  try {
+    await app.dispatch("sync-button");
+    await app.create();
+    await app.dispatch("copy-display-link");
+    assert.equal(app.element("toast").hidden, false);
+    await app.dispatch("handover-open");
+    assert.equal(app.element("handover-panel").dataset.mode, "offering");
+    assert.equal(app.element("toast").hidden, true, "instructions for the old link must not remain over the handover QR");
+  } finally {
+    app.clients.forEach(client => client.leave());
+  }
 });
 
 test("relay Timekeeper waits for Presenter acknowledgement and successful joins show Connected for 500 ms", async () => {
@@ -1021,6 +1122,50 @@ test("a delayed handover invitation survives a second reload of the outgoing tim
   await waitForSessionUpdate(resumed, () => resumed.element("handover-code").textContent.trim());
   assert.equal(resumed.element("handover-code").textContent.replace(/ /g, ""), original.handoverOffer.code);
   resumed.clients.forEach(client => client.leave());
+});
+
+test("a stylesheet arriving after handover completion does not reopen the connection dialog", async t => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const handle = createRelayHandler(new MemoryStore());
+  const relayFetch = (url, options) => handle(new Request(url, options));
+  const outgoing = await appFixture({ transport: "relay", relayFetch });
+  const presenter = await appFixture({ transport: "relay", relayFetch });
+  const devices = [outgoing, presenter];
+  t.after(() => devices.forEach(device => device.clients.forEach(client => client.leave())));
+  async function until(condition) {
+    for (let attempt = 0; attempt < 80; attempt++) {
+      if (condition()) return;
+      for (const device of devices) await device.tick(500);
+      await new Promise(resolve => setTimeout(resolve, 2));
+    }
+    assert.fail("The relay handover did not finish while the stylesheet was pending.");
+  }
+
+  await outgoing.create();
+  presenter.element("join-code-input").value = outgoing.clients[0].code;
+  await presenter.dispatch("join-session-form", "submit");
+  await until(() => outgoing.element("connected-state").textContent === "Presenter connected");
+  await outgoing.dispatch("sync-button");
+  await outgoing.dispatch("handover-open");
+  const incoming = await appFixture({ transport: "relay", relayFetch,
+    url: outgoing.element("handover-link-input").value, pendingStyles: true });
+  devices.push(incoming);
+  await until(() => incoming.element("handover-panel").dataset.mode === "received");
+  assert.equal(incoming.document.documentElement.classList.contains("invite-opening"), true);
+  assert.equal(incoming.element("sync-dialog").open, false);
+
+  // Completion can expire before the CSS arrives. Its deferred open request
+  // must not bring an obsolete invitation back over the usable timer.
+  await incoming.tick(1000);
+  assert.equal(incoming.element("handover-panel").dataset.mode, "");
+  await incoming.element("timer-styles").emit("load");
+  assert.equal(incoming.document.documentElement.classList.contains("invite-opening"), false);
+  assert.equal(incoming.element("sync-dialog").open, false);
+  assert.equal(incoming.element("recovery-dialog").open, false);
+  assert.equal(incoming.element("start-button").disabled, false);
+  assert.equal(incoming.savedSession().sessionId, presenter.savedSession().sessionId);
+  await incoming.tick(1000);
+  assert.equal(incoming.element("sync-dialog").open, false, "later paints must keep the completed handover closed");
 });
 
 for (const first of ["Timekeeper", "Presenter"]) {

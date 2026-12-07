@@ -33,9 +33,9 @@ Choose the preset to edit and open **Settings** (the sliders icon). Enter each b
 
 Each segment of the progress bar shows its duration when the label fits. **▼** marks the current position. Selecting another preset or saving a new name or time resets the clock to the start.
 
-Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of **Ring bell** sounds one strike, even with automatic bells off. Adjust **Bell volume** for both and use **Test bell** to hear the result. If the bell is silent, check Silent mode on iPhone or media volume on Android.
+Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of **Ring bell** sounds one strike, even with automatic bells off. Adjust **Bell volume** for both and use **Test bell** to hear the result. Sound changes take effect and are saved immediately; **Save preset** is not needed. If the bell is silent, check Silent mode on iPhone or media volume on Android.
 
-This browser saves presets and sound settings for the next time you open the page.
+This browser saves presets and sound settings for the next time you open the page. Keep the timer tab visible during the talk.
 
 <a id="connect"></a>
 <a id="connect-presenter-displays"></a>
@@ -89,7 +89,7 @@ On each display you want to connect, scan the **same QR code** from the timekeep
 <details>
 <summary>Use a relay server (optional)</summary>
 
-If the devices can’t connect directly on venue Wi-Fi, you can set up a relay server to sync the timer over that same Wi-Fi. If the organizer gives you a relay URL, enter it under **Connect → Server** on the device sending the invitation before choosing a role.
+If the devices can’t connect directly on venue Wi-Fi, a relay server can sync the timer over that same Wi-Fi, provided both devices can reach it over HTTPS. If the organizer gives you a relay URL, enter it under **Connect → Server** on the device sending the invitation before choosing a role.
 
 The QR code and invitation link include the relay URL. If the timer won’t open in your iPhone’s QR code reader, open the same invitation link in Safari.
 
@@ -110,7 +110,7 @@ If a device stays offline, show the QR code on the other device.
 - **Reconnect the timekeeper.** Select **Reconnect** at the lectern.
 - **Reconnect the lectern display.** Select **Reconnect** on the timekeeper’s device (the **six-digit code** at the top if another display is connected).
 
-On the device you’re reconnecting, scan the QR code, open the link sent via **Copy link**, or select **Connect** and enter the six-digit code shown on the other device. To take over as timekeeper in a different browser, use the QR code or link from the lectern. The new browser picks up the lectern’s timer state and all three presets.
+On the device you’re reconnecting, scan the QR code, open the link sent via **Copy link**, or select **Connect** and enter the six-digit code shown on the other device. To take over as timekeeper in a different browser, use the QR code or link from the lectern. The new browser picks up the lectern’s last known timer state and all three presets.
 
 To reconnect the timekeeper by code, use the original browser with its saved connection details. When reconnecting the lectern display by code, select **Reconnect → Leave** on that display first if its Reconnect button is yellow.
 
@@ -120,6 +120,7 @@ To reconnect the timekeeper by code, use the original browser with its saved con
 <summary>Session lifetime and data use</summary>
 
 - Sessions last 24 hours from creation. Creating or joining one resets the standalone timer on that device.
+- Closing a tab or browser does not end the session. Select **End session** on the timekeeper’s device when sharing is finished.
 - A relay checks for updates about every two seconds. With one timekeeper and one display on a stable connection, relay traffic is about 2.8 MB per device per hour based on local HTTP measurements. With a direct connection, timer messages alone total about 1.5 MB per device per hour. Page loads and reconnections affect actual usage.
 
 </details>
@@ -145,15 +146,15 @@ Automatic pairing on GitHub Pages uses PeerJS public connection services. You do
 
 **One device:** open the downloaded `dist/index.html` in a browser. The timer and bells work without internet.
 
-**Two devices on a local network:** install Node.js 22.13 or later and run this from the project directory:
+**Multiple devices on a local network:** install Node.js 22.13 or later and run this from the project directory:
 
 ```sh
 npm start
 ```
 
-No `npm install` is needed. Open the printed **LAN address**, such as `http://192.168.1.20:8787`, on both devices, then connect as usual. Leave Server URL empty.
+No `npm install` is needed. Open the printed **LAN address**, such as `http://192.168.1.20:8787`, on every device, then connect as usual. Leave Server URL empty.
 
-Both devices must be able to reach the server over Wi-Fi or a wired network. Internet access is not required. Keep the server running; its sessions are lost when it stops. Screen wake lock may be unavailable on an HTTP LAN address, so check the devices' sleep settings.
+Every device must be able to reach the server over Wi-Fi or a wired network. Internet access is not required. Keep the server running; its sessions are lost when it stops. Screen wake lock may be unavailable on an HTTP LAN address, so check the devices' sleep settings.
 
 <a id="cloudflare"></a>
 

@@ -123,6 +123,22 @@ test("a lost verification response retains the already-created room and key", as
   assert.equal(f.client.exportCredentials().hostToken, TOKEN);
 });
 
+test("relay rejections display the readable explanation before a machine error code", async t => {
+  const message = "Preset names must contain 1 to 40 characters.";
+  const f = fixture(t, ({ answer }) => answer({ error: "invalid_preset", message }, 400));
+  await assert.rejects(f.client.create(PRESET), { code: "HTTP_ERROR", message });
+  assert.equal(f.client.getView().error, message);
+});
+
+test("relay error explanations cannot expose HTML or override service-failure guidance", async t => {
+  const unsafe = fixture(t, ({ answer }) => answer({ message: "<script>private</script>" }, 400));
+  await assert.rejects(unsafe.client.create(PRESET), { message: "The session request was rejected." });
+  const unavailable = fixture(t, ({ answer }) => answer({ error: "server_error", message: "private database details" }, 500));
+  await assert.rejects(unavailable.client.create(PRESET), {
+    message: "The session service is temporarily unavailable. The last confirmed timer keeps running.",
+  });
+});
+
 test("Presenter join acknowledgement rides the next normal poll after an accepted state", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const entry of ["code", "link", "restore"]) {

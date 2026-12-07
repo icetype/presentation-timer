@@ -174,7 +174,9 @@
       409: "The session changed on another screen. The latest state has been loaded; try again.",
       429: "Too many requests. Reconnecting shortly.",
     };
-    const supplied = typeof payload?.error === "string" ? payload.error : payload?.error?.message || payload?.message;
+    // The relay's `error` is a machine code; `message` explains the action the
+    // user can take. Older backends may still put readable text in `error`.
+    const supplied = payload?.message || payload?.error?.message || payload?.error;
     const safeMessage = typeof supplied === "string" && !/[<>]/.test(supplied) ? supplied.slice(0, 240) : "";
     const message = messages[status] || (status >= 500 ? "The session service is temporarily unavailable. The last confirmed timer keeps running." : safeMessage || "The session request was rejected.");
     return new SyncError(message, status === 409 ? "CONFLICT" : status === 404 ? "EXPIRED" : status === 401 ? "UNAUTHORIZED" : "HTTP_ERROR", status, payload);
