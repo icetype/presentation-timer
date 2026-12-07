@@ -84,9 +84,11 @@ npx wrangler deploy
 3. **時計係の端末**で演台のQRを読むか、演台の **Copy link** で送った招待リンクを開きます。中継URLはQRと招待リンクに含まれます。
 4. 時計係の端末で **Start → Pause → Resume** を試し、演台の時間表示が追従することを確かめます。確認後は **Reset** を押し、最初の発表に備えます。
 
-6桁コードで参加する場合は、時計係の端末の **Connect → Server** にも同じ中継URLを入力し、**Join with a code** 欄に演台のコードを入力して **Join** を押します。
-
 すでに接続中の場合は、発表の合間にTimekeeperで **End session**、Presenterで **Leave** を押してから設定します。時計係を先に準備する場合は、その端末にWorkerのURLを入力して **Timekeeper** を選び、演台でQRを読みます。
+
+### 6桁コードで接続する場合
+
+初回接続・時計係の交代・再接続とも、コードを入力する端末で **Connect → Server** に同じ中継URLを入力してから、**Join with a code** に6桁コードを入れて **Join** を押します。
 
 ### Cloudflare側のアプリを開く方法
 

@@ -7,7 +7,7 @@
   <meta name="description" content="Presentation Timer help: bell times, the time bar and overtime, six-digit display pairing, and troubleshooting.">
   <title>Help · Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./guide.css?v=0cee305a9855">
+  <link rel="stylesheet" href="./guide.css?v=069a2cc1e499">
   <link rel="alternate" hreflang="ja" href="./guide.ja.html">
   <script defer src="./guide.js?v=b8c6ad30cb6a"></script>
 </head>
@@ -50,18 +50,18 @@
             <li><strong>Choose a preset at the top of the screen</strong>Short talk gives you 12 minutes plus 3 for Q&amp;A, Standard talk 20 + 5, and Long talk 30 + 10. You can <a href="#bell-times">adjust all the preset times</a>.</li>
             <li><strong>Check the display and sound</strong>If you’re using a lectern display, <a href="#two-screens">connect it to the timekeeper</a> before the talk. Press <b>Ring bell</b> on the timekeeper’s device to check the sound.</li>
             <li><strong>Press Start when the talk begins</strong>The timer switches to Q&amp;A and then overtime automatically. Use <b>Pause</b> to stop briefly and <b>Resume</b> to continue.</li>
-            <li>For the next speaker, just press <b>Reset</b>, then press <b>Start</b> when their talk begins.</li>
+            <li><strong>Move on to the next talk</strong>For the next speaker, just press <b>Reset</b>, then press <b>Start</b> when their talk begins.</li>
           </ol>
           <p>On a single device, select <b>Display</b> (the monitor icon) for a larger clock. Select <b>Exit display</b> to return to the controls.</p>
-          <a class="overview" href="./timer-overview-en.svg?v=6b5d51027dba" target="_blank" rel="noopener">
-            <img src="./timer-overview-en.svg?v=6b5d51027dba" width="1200" height="1480" alt="Presets, presenter displays, bell signals, timer colors and timekeeper handover">
+          <a class="overview" href="./timer-overview-en.svg?v=97b32f59f76c" target="_blank" rel="noopener">
+            <img src="./timer-overview-en.svg?v=97b32f59f76c" width="1200" height="1384" alt="Presets, presenter displays, bell signals, timer colors and timekeeper handover">
             <span>Open full-size diagram ↗</span>
           </a>
         </section>
 
         <section id="bell-times" aria-labelledby="bell-times-title">
           <h2 id="bell-times-title">Set the times and bells</h2>
-          <p>Choose the preset to edit and open <b>Settings</b> (the sliders icon). Enter each bell time in minutes and seconds as <strong>elapsed time from the start of the talk</strong>, then select <b>Save preset</b>.</p>
+          <p>Choose the preset to edit and open <b>Settings</b> (the sliders icon). Enter each bell time in minutes and seconds as <strong>elapsed time from the start of the talk</strong>, with each bell later than the previous one. Select <b>Save preset</b>.</p>
           <div class="example">
             <h3>Example: 20-minute talk, five minutes of Q&amp;A, two-minute reminder</h3>
             <dl class="time-example">
@@ -109,7 +109,7 @@
             </article>
           </div>
           <h3>The time bar</h3>
-          <p>White is the time before the reminder, yellow is the rest of the presentation, orange is Q&amp;A, and red is overtime. <strong>The width and label of each white, yellow, or orange segment show its duration.</strong> The <b>▼</b> marks the current position. Vertical lines mark the start, the end of the talk, and the end of Q&amp;A.</p>
+          <p>White is the time before the reminder, yellow is the rest of the presentation, orange is Q&amp;A, and red is overtime. <strong>The white, yellow, and orange segments are sized by duration. Each shows its duration when the label fits.</strong> The <b>▼</b> marks the current position. Vertical lines mark the start, the end of the talk, and the end of Q&amp;A.</p>
           <p>The overtime clock continues counting up after the marker reaches the right edge. The <b>OVERTIME</b> label gently pulses during overtime.</p>
           <h3>Controls and bells</h3>
           <dl class="controls">
@@ -123,26 +123,30 @@
         <section id="two-screens" aria-labelledby="two-screens-title">
           <h2 id="two-screens-title">Connect the lectern display</h2>
           <p><strong>One Timekeeper can control multiple Presenter displays.</strong> For most setups, connect each device to the internet.</p>
+          <p>With one timekeeper device and one lectern display, follow these steps for a quick setup starting at the lectern.</p>
           <ol class="steps">
-            <li><strong>Open the timer at the lectern</strong>Select <b>Connect</b>, then <b>Presenter</b>. A QR code appears on the lectern screen.</li>
+            <li><strong>Open the timer at the lectern</strong>Select <b>Connect</b>, then <b>Presenter</b>. The lectern shows a QR code and a six-digit code.</li>
             <li><strong>Connect the timekeeper’s device</strong>
               <ul>
                 <li><b>QR code</b>. Scan the lectern’s QR code with a phone or tablet camera and open the link.</li>
                 <li><b>Invitation link</b>. Select <b>Copy link</b> at the lectern, send the link to the timekeeper, and open it on their device.</li>
-                <li><b>Six-digit code</b>. Open the timer on the timekeeper’s device and select <b>Connect</b>. Under <b>Join with a code</b>, enter all six digits from the lectern screen, including any leading zero, and select <b>Join</b>.</li>
+                <li><b>Six-digit code</b>. Open <b>Connect</b> in the timer, enter the six digits shown at the lectern under <b>Join with a code</b>, and select <b>Join</b>.</li>
               </ul>
             </li>
-            <li><strong>Check the display</strong>When both screens show the same remaining time, you’re ready to start.</li>
+            <li><strong>Check the display</strong>When the connection dialog closes, choose the preset for the talk on the timekeeper’s device. Check that the lectern shows the same remaining time.</li>
           </ol>
           <details>
-            <summary>Add another display (for example, at the session chair’s table)</summary>
-            <div><p>Once the lectern is connected, select the <b>six-digit code</b> at the top of the timekeeper’s device. Scan the QR code with the device you want to add and open the link. Use the same QR code for each additional display.</p></div>
+            <summary>Show the timer at the chair’s table and elsewhere</summary>
+            <div>
+              <p>If you’re setting up several displays, it’s easier to start with the timekeeper’s device.</p>
+              <ul>
+                <li><b>Before connecting any displays.</b> Select <b>Connect → Timekeeper</b> on the timekeeper’s device.</li>
+                <li><b>After the first display connects.</b> The connection dialog closes. Select the <b>six-digit code</b> at the top of the timekeeper’s screen to show the QR code for additional displays.</li>
+              </ul>
+              <p>On each display you want to connect, scan the <b>same QR code</b> from the timekeeper’s screen and open the link. You can also join with the invitation link or six-digit code.</p>
+            </div>
           </details>
-          <details>
-            <summary>If you set up the timekeeper’s device first</summary>
-            <div><p>If you’re using several displays, such as one at the lectern and another at the session chair’s table, it’s easier to set up the timekeeper’s device first. On that device, select <b>Connect → Timekeeper</b>. Then <b>scan the same QR code once on each display</b> and open the link. Displays without a camera can use the same invitation link or six-digit code.</p></div>
-          </details>
-          <p>If the devices cannot connect on venue Wi-Fi, first switch one device to mobile data and try connecting again. <a href="#relay">Keeping both devices on venue Wi-Fi</a></p>
+          <p>If the devices cannot connect on venue Wi-Fi, first switch one device to mobile data and try connecting again. <a href="#relay">Using a relay server</a></p>
           <h3>Between talks and at the end of the session</h3>
           <ul>
             <li><b>Prepare for the next talk.</b> Select <b>Reset</b> on the timekeeper’s device.</li>
@@ -156,18 +160,13 @@
           <p>If both timekeepers use the same device, the next person can use the controls straight away. To switch devices between talks, use <b>Hand over</b>. If the timekeeper loses connection during a talk, <a href="#connections">reconnect to keep the current time</a>.</p>
           <ol class="steps">
             <li><strong>Start the handover on the outgoing device</strong>Keep the timer visible at the lectern. On the outgoing device, select the six-digit code at the top, then <b>Hand over</b>. If the timer is running or paused, select <b>Reset &amp; hand over</b> to confirm the reset.</li>
-            <li><strong>Connect the new timekeeper’s device</strong>Scan the handover QR code or open the link the outgoing timekeeper sent using <b>Copy link</b>. When a display connects, <b>Handover complete</b> appears and both devices return to the timer automatically.</li>
+            <li><strong>Connect the new timekeeper’s device</strong>Scan the handover QR code, open the link the outgoing timekeeper sent via <b>Copy link</b>, or select <b>Connect</b> and enter the six-digit handover code. When a display connects, <b>Handover complete</b> appears and both devices return to the timer automatically.</li>
           </ol>
           <p>The new device receives the names and times of all three presets, the selected preset, bell volume, and <b>Auto bells</b>. Press <b>Ring bell</b> to check the sound on the new device.</p>
           <details>
-            <summary>Hand over with a six-digit code</summary>
-            <div>
-              <p>On the new device, open <b>Connect</b>, enter the outgoing device’s handover code under <b>Join with a code</b>, and select <b>Join</b>. If you use a relay, enter the same URL under <b>Server</b>. The code is valid for 10 minutes.</p>
-            </div>
-          </details>
-          <details>
             <summary>If the handover is still pending</summary>
             <div>
+              <p>The handover invitation is valid for 10 minutes. If it expires, select <b>Hand over</b> again on the outgoing device.</p>
               <p>Once the incoming timekeeper starts connecting, <strong>open the browser at the lectern and select the timer tab.</strong> Unlock the lectern device first if needed. The handover finishes automatically when one display connects to the new timekeeper’s device.</p>
               <p><b>If another display stays offline:</b> Select the six-digit code at the top of the new timekeeper’s device. Scan the QR code with that display and open the link.</p>
               <p><b>To cancel the handover:</b> Select <b>Cancel handover</b> on the outgoing device while the button is available.</p>
@@ -183,18 +182,9 @@
             <li><b>Reconnect the timekeeper.</b> Select <b>Reconnect</b> at the lectern.</li>
             <li><b>Reconnect the lectern display.</b> Select <b>Reconnect</b> on the timekeeper’s device. If another display is connected, select the <b>six-digit code</b> at the top.</li>
           </ul>
-          <p>Use the device you’re reconnecting to scan the QR code and open the link. If you can’t scan it, select <b>Copy link</b> on the device showing the QR code, send the link, and open it on the device you’re reconnecting.</p>
-          <p>The timekeeper picks up the lectern’s timer state and all three presets, even in a different browser. Reconnect other displays using the new timekeeper’s QR code. A reconnected display shows the timekeeper’s current timer, including changes made while it was offline.</p>
-          <details>
-            <summary>Reconnect with a six-digit code</summary>
-            <div id="recovery-code">
-              <ul>
-                <li><b>Timekeeper.</b> Use the original browser with its saved connection details. If you switch browsers, use the invitation link.</li>
-                <li><b>Lectern display.</b> If it shows a yellow <b>Reconnect</b> button, select <b>Reconnect → Leave</b> there first.</li>
-              </ul>
-              <p>On the device you’re reconnecting, open <b>Connect</b>, enter the other device’s six-digit code under <b>Join with a code</b>, and select <b>Join</b>. If you use a relay, enter the same URL under <b>Server</b>.</p>
-            </div>
-          </details>
+          <p id="recovery-code">On the device you’re reconnecting, scan the QR code, open the link sent via <b>Copy link</b>, or select <b>Connect</b> and enter the six-digit code shown on the other device.</p>
+          <p>To reconnect the timekeeper by code, use the original browser with its saved connection details. When reconnecting the lectern display by code, select <b>Reconnect → Leave</b> on that display first if its Reconnect button is yellow.</p>
+          <p>To take over as timekeeper in a different browser, use the QR code or link from the lectern. The new browser picks up the lectern’s timer state and all three presets. Reconnect other displays using the new timekeeper’s QR code. A reconnected display shows the timekeeper’s current timer, including changes made while it was offline.</p>
           <details>
             <summary>If the session expires or the relay is unavailable</summary>
             <div><p>Sessions expire 24 hours after creation. Start a new session if yours has expired. If the relay disconnects, the timekeeper can select <b>Continue on this device</b> to keep timing locally. Start a new session when you want to share again.</p></div>
@@ -215,10 +205,11 @@
               <p><strong>First, switch one device to mobile data and try connecting again.</strong> Leave the other device on venue Wi-Fi.</p>
               <p>With one timekeeper and one display, a direct connection uses about 1.5 MB of timer data per device per hour.</p>
               <details>
-                <summary>Optional: keep both devices on venue Wi-Fi</summary>
+                <summary>Use a relay server (optional)</summary>
                 <div id="relay">
                   <p>If venue Wi-Fi blocks direct connections between devices, you can use a relay server. If the organizer gives you a relay URL, enter it under <b>Connect → Server</b> on the device sending the invitation before choosing a role.</p>
-                  <p>The QR code and invitation link include the URL. If joining by six-digit code, enter the same URL on the joining device. A relay uses about 2.8 MB per device per hour.</p>
+                  <p>The QR code and invitation link include the relay URL. When using a six-digit code, enter the same relay URL under <b>Connect → Server</b> on the device entering the code. This applies to initial connections, handovers, and reconnections.</p>
+                  <p>A relay uses about 2.8 MB per device per hour.</p>
                   <p>Organizers can <a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.en.md" target="_blank" rel="noopener">set up a Cloudflare relay</a> or, at a venue without internet access, <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#local" target="_blank" rel="noopener">host a relay on the local network</a>.</p>
                 </div>
               </details>

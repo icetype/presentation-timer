@@ -80,6 +80,7 @@ kbd { display: inline-block; min-width: 28px; padding: 0 6px; text-align: center
 pre { padding: 15px 18px; background: #090e15; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
 pre code { white-space: pre; }
 details { border-bottom: 1px solid var(--line); }
+section > details:last-child { border-bottom: 0; }
 summary { display: list-item; padding: 16px 4px; font-weight: 700; cursor: pointer; min-height: 52px; }
 summary::marker { color: var(--muted); font-size: .8em; }
 details > div { padding: 0 4px 18px; }

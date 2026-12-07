@@ -360,6 +360,7 @@
     const presenterOffline = presenceKnown && presenterSeen && !presenterOnline && !handoverMode;
     const timekeeperOffline = reconnect && Boolean(view.state || syncClient.sessionId);
     const message = presenterOffline ? "Presenter offline" : timekeeperOffline ? "Timekeeper offline" : "";
+    $("sync-help").dataset.help = reconnect || presenterOffline || terminal || view?.connectionStatus === "reconnecting" ? "connections" : "two-screens";
     text($("connection-announcement"), message);
     if (timekeeperOffline) $("sync-overlay-status").hidden = true;
     presence.dataset.online = String(presenterOnline);
@@ -1175,33 +1176,34 @@
       }
     } catch (error) {
       localRunSuspended = Boolean(pendingInvitation);
-      if (!restored && !sharedView()?.state && localTimerStarted) {
-        syncClient?.leave();
-        syncClient = null;
-        syncIntent = null;
-        setSpeakerView(false);
-      }
+      const failedView = sharedView();
+      const rejectedJoin = !restored && role === "viewer" && !failedView?.state
+        && TERMINAL_SYNC_STATUSES.has(failedView?.connectionStatus);
+      if (rejectedJoin) clearDisplayAddress();
       // A known room can be temporarily unreachable while both tabs reload.
       // Let the transport retry in place; terminal failures still open the dialog.
       if (restored && sharedView()?.connectionStatus === "reconnecting") return;
       const hint = error.code === "CONNECTION_TIMEOUT" && syncTransport === "peer"
         ? " If the code is correct, try a different network or an HTTPS relay." : "";
       text($("sync-error"), (error.message || "Could not connect. Please try again.") + hint);
-      if ((syncIntent === "viewer" && sharedView()?.state?.invitation) || (syncIntent === "inviter" && !restored && !sharedView()?.state)) {
-        syncClient?.leave();
-        syncClient = null;
-        syncIntent = null;
-        setSpeakerView(false);
-      }
-      if (!syncClient?.code) {
+      if (!syncClient?.code || rejectedJoin || (!restored && !failedView?.state && localTimerStarted)
+          || (syncIntent === "viewer" && failedView?.state?.invitation)
+          || (syncIntent === "inviter" && !restored && !failedView?.state)) {
         restoringHost = false;
         cancelSyncDialogClose(true);
-        syncClient?.leave();
+        if (syncClient) {
+          syncClient.onChange = () => {};
+          syncClient.leave();
+        }
         syncClient = null;
         syncIntent = null;
         setSpeakerView(false);
       }
       openSyncDialog();
+      if (rejectedJoin) {
+        $("join-code-input").focus();
+        $("join-code-input").select();
+      }
     } finally {
       syncOperation = false;
       if (syncIntent === "inviter" && sharedView()?.state) {

@@ -7,7 +7,7 @@
   <meta name="description" content="学会タイマー Presentation Timer のヘルプ。ベル時刻の設定、時間バーと超過時間の見方、演台とのQR接続、時計係の交代、困ったときの対処方法。">
   <title>ヘルプ · Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./guide.css?v=0cee305a9855">
+  <link rel="stylesheet" href="./guide.css?v=069a2cc1e499">
   <link rel="alternate" hreflang="en" href="./guide.html">
   <script defer src="./guide.js?v=b8c6ad30cb6a"></script>
 </head>
@@ -50,18 +50,18 @@
             <li><strong>画面上部で持ち時間を選ぶ</strong>発表と質疑の長さは、Short talk が12分＋3分、Standard talk が20分＋5分、Long talk が30分＋10分です。<a href="#bell-times">時間は自由に変更できます</a>。</li>
             <li><strong>表示と音を確かめる</strong>演台にも映す場合は、開始前に<a href="#two-screens">時計係と演台を接続</a>します。時計係の端末で <b>Ring bell</b> を押し、音が聞こえることを確かめます。</li>
             <li><strong>発表が始まったら Start を押す</strong>発表終了で質疑に、質疑終了で超過時間に切り替わります。途中で止めるときは <b>Pause</b>、再開するときは <b>Resume</b> を押します。</li>
-            <li>次の演者に替わったら <b>Reset</b> を押し、発表が始まったら <b>Start</b> を押すだけです。</li>
+            <li><strong>次の発表に進む</strong>次の演者に替わったら <b>Reset</b> を押し、発表が始まったら <b>Start</b> を押すだけです。</li>
           </ol>
           <p>1台で時計を大きく表示するには <b>Display</b>（モニターのアイコン）、操作に戻るには <b>Exit display</b> を押します。</p>
-          <a class="overview" href="./timer-overview-ja.svg?v=1099faaa4358" target="_blank" rel="noopener">
-            <img src="./timer-overview-ja.svg?v=1099faaa4358" width="1200" height="1480" alt="プリセット選択、演台との接続、ベルと画面色の変化、時計係の交代">
+          <a class="overview" href="./timer-overview-ja.svg?v=41eb93beb32c" target="_blank" rel="noopener">
+            <img src="./timer-overview-ja.svg?v=41eb93beb32c" width="1200" height="1384" alt="プリセット選択、演台との接続、ベルと画面色の変化、時計係の交代">
             <span>模式図を拡大 ↗</span>
           </a>
         </section>
 
         <section id="bell-times" aria-labelledby="bell-times-title">
           <h2 id="bell-times-title">時間とベルを設定する</h2>
-          <p>変更したいプリセットを選び、<b>Settings</b>（スライダーのアイコン）を開きます。分・秒の欄に、各ベルを鳴らす時刻を<strong>発表開始からの経過時間</strong>で入力し、<b>Save preset</b> を押します。</p>
+          <p>変更したいプリセットを選び、<b>Settings</b>（スライダーのアイコン）を開きます。各ベルの時刻を<strong>発表開始からの経過時間</strong>で入力します。予備鈴は発表終了より前、質疑終了は発表終了より後に設定し、<b>Save preset</b> を押します。</p>
           <div class="example">
             <h3>例：発表20分＋質疑5分、終了2分前に予備鈴</h3>
             <dl class="time-example">
@@ -109,7 +109,7 @@
             </article>
           </div>
           <h3>下部の時間バー</h3>
-          <p>白は予備鈴まで、黄は予備鈴から発表終了まで、オレンジは質疑、赤は超過時間です。<strong>白・黄・オレンジの幅と数字は、各区間の長さを示します。</strong><b>▼</b> が現在位置、縦線が開始・発表終了・質疑終了を示します。</p>
+          <p>白は予備鈴まで、黄は予備鈴から発表終了まで、オレンジは質疑、赤は超過時間です。<strong>白・黄・オレンジの幅は各区間の長さに比例し、数字が収まる区間にはその長さを表示します。</strong><b>▼</b> が現在位置、縦線が開始・発表終了・質疑終了を示します。</p>
           <p>▼が右端に着いても、超過時間の数字は増え続けます。超過中は <b>OVERTIME</b> がゆっくり明滅します。</p>
           <h3>操作とベル</h3>
           <dl class="controls">
@@ -123,26 +123,30 @@
         <section id="two-screens" aria-labelledby="two-screens-title">
           <h2 id="two-screens-title">時計係と演台をつなぐ</h2>
           <p><strong>1台の時計係（Timekeeper）に、複数の表示端末（Presenter）を接続できます。</strong> 通常は、各端末をインターネットにつなぎます。</p>
+          <p>時計係と演台に端末を1台ずつ用意するなら、次の手順で演台から始めると簡単です。</p>
           <ol class="steps">
-            <li><strong>演台の端末でタイマーを開く</strong><b>Connect</b> を押し、<b>Presenter</b> を選びます。演台にQRコードが表示されます。</li>
+            <li><strong>演台の端末でタイマーを開く</strong><b>Connect</b> を押し、<b>Presenter</b> を選びます。演台にQRコードと6桁コードが表示されます。</li>
             <li><strong>時計係の端末で接続する</strong>
               <ul>
                 <li><b>QRコード</b>　スマホやタブレットのカメラで演台のQRコードを読み、リンクを開きます。</li>
                 <li><b>招待リンク</b>　演台で <b>Copy link</b> を押し、時計係の端末にリンクを送って開きます。</li>
-                <li><b>6桁コード</b>　時計係の端末でタイマーを開き、<b>Connect</b> を押します。<b>Join with a code</b> 欄に演台の6桁コード（先頭の0も含む）を入力し、<b>Join</b> を押します。</li>
+                <li><b>6桁コード</b>　タイマーの <b>Connect</b> を開き、<b>Join with a code</b> に演台の6桁コードを入力して <b>Join</b> を押します。</li>
               </ul>
             </li>
-            <li><strong>演台の表示を確かめる</strong>両方の画面に同じ残り時間が表示されたら、準備完了です。</li>
+            <li><strong>演台の表示を確かめる</strong>接続画面が自動で閉じたら、時計係の端末で発表に使うプリセットを選び、演台にも同じ残り時間が表示されることを確かめます。</li>
           </ol>
           <details>
             <summary>司会者席などにも時間を表示するには</summary>
-            <div><p>演台がつながったら、時計係の端末で画面上部の<b>6桁コード</b>を押します。追加する端末でそのQRコードを読み、リンクを開きます。複数台を追加するときも同じQRコードを使えます。</p></div>
+            <div>
+              <p>複数の表示端末をつなぐときは、時計係の端末から始めると便利です。</p>
+              <ul>
+                <li><b>これからつなぐ場合</b>　時計係の端末で <b>Connect → Timekeeper</b> を選びます。</li>
+                <li><b>1台目がつながって接続画面が閉じたら</b>　時計係の画面上部の <b>6桁コード</b> を押すと、追加用のQRコードが表示されます。</li>
+              </ul>
+              <p>つなぎたい端末ごとに、時計係の画面に表示された<b>同じQRコード</b>を読み、リンクを開きます。招待リンクや6桁コードでも参加できます。</p>
+            </div>
           </details>
-          <details>
-            <summary>時計係の端末を先に準備する場合</summary>
-            <div><p>演台や司会者席など、複数の表示端末を使うときは、時計係の端末から始めると便利です。その端末で <b>Connect → Timekeeper</b> を選び、表示された<b>同じQRコードを各端末で1回ずつ</b>読み、リンクを開きます。QRを読めない端末は、同じ招待リンクか6桁コードで参加できます。</p></div>
-          </details>
-          <p>会場Wi-Fiで接続できないときは、まずどちらか1台を携帯回線に切り替え、もう一度接続してください。<a href="#relay">両方を会場Wi-Fiで使いたい場合</a></p>
+          <p>会場Wi-Fiで接続できないときは、まずどちらか1台を携帯回線に切り替え、もう一度接続してください。<a href="#relay">中継サーバーを使う場合（オプション）</a></p>
           <h3>次の発表と共有の終了</h3>
           <ul>
             <li><b>次の発表を準備する</b>　時計係で <b>Reset</b> を押します。</li>
@@ -156,18 +160,13 @@
           <p>同じ端末を使うなら、次の時計係がそのまま操作できます。休憩中に時計係の端末も替えるときは <b>Hand over</b> を使います。発表中に接続が切れたときは、<a href="#connections">再接続して計時を引き継ぎます</a>。</p>
           <ol class="steps">
             <li><strong>前任の端末で交代を始める</strong>演台にはタイマーを表示したまま、前任の端末で画面上部の6桁コードを押し、<b>Hand over</b> を選びます。計時中・一時停止中なら、<b>Reset &amp; hand over</b> でリセットを確認します。</li>
-            <li><strong>後任の端末で接続する</strong>交代用QRを読むか、前任が <b>Copy link</b> で送ったリンクを開きます。演台がつながると <b>Handover complete</b> が表示され、自動でタイマーに戻ります。</li>
+            <li><strong>後任の端末で接続する</strong>交代用QRコードを読むか、前任が <b>Copy link</b> で送ったリンクを開くか、<b>Connect</b> で交代用の6桁コードを入力します。演台がつながると <b>Handover complete</b> が表示され、自動でタイマーに戻ります。</li>
           </ol>
           <p>後任には3つのプリセットの名前と時刻、選択中のプリセット、ベルの音量と <b>Auto bells</b> の設定が引き継がれます。後任の端末で <b>Ring bell</b> を押して音を確認してください。</p>
           <details>
-            <summary>6桁コードで交代する</summary>
-            <div>
-              <p>後任の端末で <b>Connect</b> を開き、<b>Join with a code</b> に前任の画面に出た交代用コードを入力して <b>Join</b> を押します。中継サーバーを使う場合は <b>Server</b> に同じURLを入力します。コードは10分間有効です。</p>
-            </div>
-          </details>
-          <details>
             <summary>交代が完了しないとき</summary>
             <div>
+              <p>交代の招待は10分間有効です。期限が切れたら、前任の端末で <b>Hand over</b> からやり直します。</p>
               <p>後任が接続を始めたら、<strong>演台の端末でブラウザーを開き、タイマーのタブを選んでください。</strong>画面がロックされていたら、先にロックを解除します。表示端末が1台でも後任の端末につながると、交代は自動で完了します。</p>
               <p><b>ほかの表示端末がつながらない場合</b>　後任の端末で画面上部の6桁コードを押し、つなぎ直したい端末でそのQRを読んでリンクを開きます。</p>
               <p><b>交代を取り消す場合</b>　前任の端末に <b>Cancel handover</b> が表示されている間に押してください。</p>
@@ -183,18 +182,9 @@
             <li><b>時計係をつなぎ直す</b>　演台で <b>Reconnect</b> を押します。</li>
             <li><b>演台をつなぎ直す</b>　時計係で <b>Reconnect</b> を押します。ほかの表示端末が接続中なら、画面上部の<b>6桁コード</b>を押します。</li>
           </ul>
-          <p>つなぎ直す端末でQRコードを読み、リンクを開きます。QRを読めない場合は、QRを表示した端末で <b>Copy link</b> を押し、招待リンクを送って開きます。</p>
-          <p>時計係は別のブラウザーでも、演台の計時状態と3つのプリセットを引き継げます。ほかの表示端末は新しい時計係のQRコードでつなぎ直します。演台をつなぎ直すと、切断中の操作も反映され、時計係と同じ時間が表示されます。</p>
-          <details>
-            <summary>6桁コードでつなぎ直す</summary>
-            <div id="recovery-code">
-              <ul>
-                <li><b>時計係</b>は、接続情報が残っている元のブラウザーを使います。別のブラウザーでは招待リンクを使います。</li>
-                <li><b>演台</b>に黄色の <b>Reconnect</b> が出ていたら、先に <b>Reconnect → Leave</b> を選びます。</li>
-              </ul>
-              <p>つなぎ直す端末で <b>Connect</b> を開き、<b>Join with a code</b> に相手の6桁コードを入力して <b>Join</b> を押します。中継サーバーを使う場合は <b>Server</b> にも同じURLを入力します。</p>
-            </div>
-          </details>
+          <p id="recovery-code">つなぎ直す端末でQRコードを読むか、もう一方の端末から <b>Copy link</b> で送ったリンクを開くか、<b>Connect</b> で相手の6桁コードを入力します。</p>
+          <p>コードで時計係をつなぎ直すときは、接続情報が残っている元のブラウザーを使います。演台のほうをコードでつなぎ直すときは、その演台に黄色の <b>Reconnect</b> が出ていれば、<b>Reconnect → Leave</b> を選んでからコードを入力します。</p>
+          <p>別のブラウザーで時計係を引き継ぐときは、演台のQRコードかリンクを使います。演台の計時状態と3つのプリセットが引き継がれます。ほかの表示端末は新しい時計係のQRコードでつなぎ直します。演台をつなぎ直すと、切断中の操作も反映され、時計係と同じ時間が表示されます。</p>
           <details>
             <summary>セッションが期限切れ・中継サーバーが使えないとき</summary>
             <div><p>セッションの有効期限は作成から24時間です。期限が切れたら新しいセッションを作ります。中継サーバーとの接続が切れ、時計係だけで計時を続けたい場合は <b>Continue on this device</b> を選びます。再び共有するときは新しいセッションを作ってください。</p></div>
@@ -215,10 +205,11 @@
               <p><strong>まず、どちらか1台を携帯回線に切り替え、もう一度接続してください。</strong> もう1台は会場Wi-Fiのままで使えます。</p>
               <p>時計係と演台を1台ずつつないだとき、直接接続で送受信するタイマーデータは1台あたり約1.5 MB/時です。</p>
               <details>
-                <summary>両方を会場Wi-Fiで使いたい場合（任意）</summary>
+                <summary>中継サーバーを使う場合（オプション）</summary>
                 <div id="relay">
                   <p>会場Wi-Fiで端末同士の直接通信が制限されている場合は、中継サーバーを利用できます。主催者から中継URLを受け取ったら、招待する端末で <b>Connect → Server</b> に入力してから役割を選びます。</p>
-                  <p>QRと招待リンクには中継URLも含まれます。6桁コードで参加する場合は、参加する端末にも同じURLを入力します。中継時の通信量の目安は1台あたり約2.8 MB/時です。</p>
+                  <p>QRコードと招待リンクには中継URLが含まれます。6桁コードを使うときは、コードを入力する端末の <b>Connect → Server</b> にも同じ中継URLを設定します。初回接続・時計係の交代・再接続で共通です。</p>
+                  <p>中継時の通信量の目安は1台あたり約2.8 MB/時です。</p>
                   <p>主催者向け：<a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.ja.md" target="_blank" rel="noopener">Cloudflareで中継サーバーを用意する</a>。インターネットのない会場では、<a href="https://github.com/icetype/presentation-timer/blob/main/README.md#local" target="_blank" rel="noopener">会場内のLANに設置</a>できます。</p>
                 </div>
               </details>

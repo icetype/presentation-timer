@@ -1333,3 +1333,32 @@ test("a fresh timekeeper recovers the clock owner's three presets from the lecte
     for (const device of devices) for (const client of device.clients) client.leave();
   }
 });
+
+test("an incorrect join code can be corrected in the same dialog without interrupting a local talk", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const relay = createRelayHandler(new MemoryStore());
+  const options = { transport: "relay", relayFetch: (url, init) => relay(new Request(url, init)) };
+  const host = await appFixture(options);
+  await host.create();
+  const app = await appFixture(options);
+  try {
+    for (const running of [false, true]) {
+      if (running) await app.dispatch("start-button");
+      await app.dispatch("sync-button");
+      const input = app.element("join-code-input");
+      input.value = host.clients[0].code === "000000" ? "000001" : "000000";
+      await app.dispatch("join-session-form", "submit");
+      assert.equal(app.element("sync-dialog").open, true);
+      assert.equal(app.element("sync-setup").hidden, false);
+      assert.match(app.element("sync-error").textContent, /does not exist|expired/i);
+      assert.equal(app.document.body.dataset.state, running ? "running" : "ready");
+      if (!running) await app.dispatch("close-sync");
+    }
+    app.element("join-code-input").value = host.clients[0].code;
+    await app.dispatch("join-session-form", "submit");
+    assert.equal(app.clients.at(-1).sessionId, host.clients[0].sessionId);
+    assert.equal(app.clients.at(-1).getView().connected, true);
+  } finally {
+    for (const client of [...app.clients, ...host.clients]) client.leave();
+  }
+});
