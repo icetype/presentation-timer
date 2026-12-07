@@ -81,10 +81,12 @@ In a browser, open that URL with **`/api/health`** appended and check that the r
 
 1. **At the lectern**, open the [public Presentation Timer app](https://icetype.github.io/presentation-timer/) or your own GitHub Pages copy.
 2. Enter the Worker’s HTTPS URL under **Connect → Server**, then select **Presenter** to show the QR code. Use the base URL without `/api` or `/api/health`.
-3. **On the timekeeper’s device**, scan the lectern QR code or open the invitation sent from the lectern using **Copy link**. On iPhone, open the link in Safari. The QR code and invitation link include the relay URL.
+3. **On the timekeeper’s device**, scan the lectern QR code or open the invitation sent from the lectern using **Copy link**. The QR code and invitation link include the relay URL.
 4. Try **Start → Pause → Resume** on the timekeeper’s device and check that the lectern display follows. Select **Reset** to prepare for the first talk.
 
 If already connected, wait until between talks, then select **End session** on the timekeeper and **Leave** on the presenter before configuring the relay. If the Timekeeper is ready first, enter the Worker URL there, select **Timekeeper**, and scan its QR code at the lectern.
+
+If the timer won’t open in your iPhone’s QR code reader, open the same invitation link in Safari.
 
 ### Connect with a six-digit code
 

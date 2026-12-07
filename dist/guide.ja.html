@@ -128,7 +128,7 @@
             <li><strong>演台の端末でタイマーを開く</strong><b>Connect</b> を押し、<b>Presenter</b> を選びます。演台にQRコードと6桁コードが表示されます。</li>
             <li><strong>時計係の端末で接続する</strong>
               <ul>
-                <li><b>QRコード</b>　演台のQRコードを読み、リンクを開きます。iPhoneではSafariで開いてください。</li>
+                <li><b>QRコード</b>　演台のQRコードを読み、リンクを開きます。</li>
                 <li><b>招待リンク</b>　演台で <b>Copy link</b> を押し、時計係の端末にリンクを送って開きます。</li>
                 <li><b>6桁コード</b>　タイマーの <b>Connect</b> を開き、<b>Join with a code</b> に演台の6桁コードを入力して <b>Join</b> を押します。</li>
               </ul>
@@ -211,7 +211,8 @@
                 <summary>中継サーバーを使う場合（オプション）</summary>
                 <div id="relay">
                   <p>会場Wi-Fiで端末同士が直接つながらないときも、中継サーバーを用意すれば、そのWi-Fiのままタイマーを同期できます。主催者から中継URLを受け取ったら、招待する端末で <b>Connect → Server</b> に入力してから役割を選びます。</p>
-                  <p>QRコードと招待リンクには中継URLが含まれます。6桁コードを使うときは、コードを入力する端末の <b>Connect → Server</b> にも同じ中継URLを設定します。初回接続・時計係の交代・再接続で共通です。</p>
+                  <p>QRコードと招待リンクには中継URLが含まれます。iPhoneのQRコードリーダーでタイマーが開かないときは、同じ招待リンクをSafariで開いてください。</p>
+                  <p>6桁コードを使うときは、コードを入力する端末の <b>Connect → Server</b> にも同じ中継URLを設定します。初回接続・時計係の交代・再接続で共通です。</p>
                   <p>中継時の通信量の目安は1台あたり約2.8 MB/時です。</p>
                   <p>主催者向け：<a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.ja.md" target="_blank" rel="noopener">Cloudflareで中継サーバーを用意する</a>。インターネットのない会場では、<a href="https://github.com/icetype/presentation-timer/blob/main/README.md#local" target="_blank" rel="noopener">会場内のLANに設置</a>できます。</p>
                 </div>

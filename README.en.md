@@ -50,7 +50,7 @@ With one timekeeper device and one lectern display, follow these steps for a qui
 1. **At the lectern**, open the timer and select **Connect**. Select **Presenter**. The lectern shows a QR code and a six-digit code.
 2. **Connect the timekeeper’s device**
 
-   - **QR code**. Scan the lectern’s QR code and open the link. On iPhone, open it in Safari.
+   - **QR code**. Scan the lectern’s QR code and open the link.
    - **Invitation link**. Select **Copy link** at the lectern, send the link to the timekeeper, and open it on their device.
    - **Six-digit code**. Open **Connect** in the timer, enter the six digits shown at the lectern under **Join with a code**, and select **Join**.
 
@@ -91,7 +91,9 @@ On each display you want to connect, scan the **same QR code** from the timekeep
 
 If the devices can’t connect directly on venue Wi-Fi, you can set up a relay server to sync the timer over that same Wi-Fi. If the organizer gives you a relay URL, enter it under **Connect → Server** on the device sending the invitation before choosing a role.
 
-The QR code and invitation link include the relay URL. When using a six-digit code, enter the same relay URL under **Connect → Server** on the device entering the code. This applies to initial connections, handovers, and reconnections.
+The QR code and invitation link include the relay URL. If the timer won’t open in your iPhone’s QR code reader, open the same invitation link in Safari.
+
+When using a six-digit code, enter the same relay URL under **Connect → Server** on the device entering the code. This applies to initial connections, handovers, and reconnections.
 
 [For organizers: set up a Cloudflare relay](docs/cloudflare.en.md)
 

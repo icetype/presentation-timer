@@ -128,7 +128,7 @@
             <li><strong>Open the timer at the lectern</strong>Select <b>Connect</b>, then <b>Presenter</b>. The lectern shows a QR code and a six-digit code.</li>
             <li><strong>Connect the timekeeper’s device</strong>
               <ul>
-                <li><b>QR code</b>. Scan the lectern’s QR code and open the link. On iPhone, open it in Safari.</li>
+                <li><b>QR code</b>. Scan the lectern’s QR code and open the link.</li>
                 <li><b>Invitation link</b>. Select <b>Copy link</b> at the lectern, send the link to the timekeeper, and open it on their device.</li>
                 <li><b>Six-digit code</b>. Open <b>Connect</b> in the timer, enter the six digits shown at the lectern under <b>Join with a code</b>, and select <b>Join</b>.</li>
               </ul>
@@ -211,7 +211,8 @@
                 <summary>Use a relay server (optional)</summary>
                 <div id="relay">
                   <p>If the devices can’t connect directly on venue Wi-Fi, you can set up a relay server to sync the timer over that same Wi-Fi. If the organizer gives you a relay URL, enter it under <b>Connect → Server</b> on the device sending the invitation before choosing a role.</p>
-                  <p>The QR code and invitation link include the relay URL. When using a six-digit code, enter the same relay URL under <b>Connect → Server</b> on the device entering the code. This applies to initial connections, handovers, and reconnections.</p>
+                  <p>The QR code and invitation link include the relay URL. If the timer won’t open in your iPhone’s QR code reader, open the same invitation link in Safari.</p>
+                  <p>When using a six-digit code, enter the same relay URL under <b>Connect → Server</b> on the device entering the code. This applies to initial connections, handovers, and reconnections.</p>
                   <p>A relay uses about 2.8 MB per device per hour.</p>
                   <p>Organizers can <a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.en.md" target="_blank" rel="noopener">set up a Cloudflare relay</a> or, at a venue without internet access, <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#local" target="_blank" rel="noopener">host a relay on the local network</a>.</p>
                 </div>
