@@ -209,6 +209,9 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         if (sound !== undefined && (!source || path !== "/api/invitations" || !Transfer.validSound(sound))) {
           throw new ClientError("invalid_sound", "Invalid handover sound settings.");
         }
+        if (body.presets !== undefined && (path !== "/api/sessions" || !Transfer.validPresets(body.presets, preset, validatedPreset))) {
+          throw new ClientError("invalid_preset", "Invalid session presets.");
+        }
         const bank = body.handoverPresets;
         if (bank !== undefined && ((!source && !clock) || path !== "/api/invitations"
           || !Transfer.validPresets(bank, preset, validatedPreset))) throw new ClientError("invalid_preset", "Invalid handover presets.");
@@ -230,6 +233,7 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
             preset,
             expiresAt: createdAt + (source && path === "/api/invitations" ? Transfer.inviteTtl : SESSION_TTL_MS),
             ...(sound ? { handoverSound: { volume: sound.volume, autoBells: sound.autoBells } } : {}),
+            ...(body.presets ? { presets: body.presets.map(validatedPreset) } : {}),
             ...(bank ? { handoverPresets: bank.map(validatedPreset) } : {}),
             ...(source ? { handoverFrom: Transfer.ref(source), awaitingHandover: path !== "/api/invitations" } : {}),
             ...(path === '/api/invitations' ? { invitation: true, destination: null } : {}),
@@ -345,6 +349,9 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         throw new ClientError('invalid_request_id', 'A unique requestId of up to 128 characters is required.');
       }
       const preset = type === 'set-preset' ? validatedPreset(body.preset) : null;
+      if (preset && body.presets !== undefined && !Transfer.validPresets(body.presets, preset, validatedPreset)) {
+        throw new ClientError("invalid_preset", "Invalid session presets.");
+      }
       if (record.lastRequestId === requestId) return respond({ state: publicState(record) });
       if (record.revision !== expectedRevision) {
         return respond({ error: 'revision_conflict', state: publicState(record) }, 409);
@@ -391,7 +398,12 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         state.elapsedAtAnchorMs = 0;
         state.anchorServerMs = actionAt;
         state.runId = randomHex(16);
-        if (type === 'set-preset') state.preset = preset;
+        if (type === 'set-preset') {
+          state.preset = preset;
+          const presets = body.presets?.map(validatedPreset) ?? Transfer.withActivePreset(state.presets, preset);
+          if (presets) state.presets = presets;
+          else delete state.presets;
+        }
       }
       state.revision += 1;
       const nextRecord = { ...record, state, revision: state.revision, lastRequestId: requestId };

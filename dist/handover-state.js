@@ -19,6 +19,14 @@
       && ids.every((id, i) => bank[i]?.id === id && check(bank[i]))
       && bank.some(p => ["id", "name", "warning", "talkEnd", "sessionEnd"].every(key => p[key] === active?.[key]));
   }
+  function withActivePreset(bank, preset) {
+    if (!bank?.some(p => p.id === preset.id)) return undefined;
+    return bank.map(p => p.id === preset.id ? preset : p);
+  }
+  function copyBank(bank) {
+    return Object.freeze(bank.map(({ id, name, warning, talkEnd, sessionEnd }) =>
+      Object.freeze({ id, name, warning, talkEnd, sessionEnd })));
+  }
   function validClock(clock) {
     return clock && ["ready", "paused", "running"].includes(clock.status)
       && Number.isFinite(clock.elapsedMs) && clock.elapsedMs >= 0
@@ -30,10 +38,8 @@
   function fields(state) {
     const result = {};
     if (state.recoveredClock === true) result.recoveredClock = true;
-    if (state.invitation && state.handoverPresets) {
-      result.handoverPresets = Object.freeze(state.handoverPresets.map(({ id, name, warning, talkEnd, sessionEnd }) =>
-        Object.freeze({ id, name, warning, talkEnd, sessionEnd })));
-    }
+    if (state.presets) result.presets = copyBank(state.presets);
+    if (state.invitation && state.handoverPresets) result.handoverPresets = copyBank(state.handoverPresets);
     if (state.invitation && state.handoverFrom && validSound(state.handoverSound)) {
       const { volume, autoBells } = state.handoverSound;
       result.handoverSound = Object.freeze({ volume, autoBells });
@@ -76,5 +82,5 @@
     if (actions.includes(type)) throw Error("Handover changed. Check the current connection and try again.");
     if (state.handoverTo) throw Error("Cancel handover before starting or editing this timer.");
   }
-  return Object.freeze({ address, same, ref, fields, validClock, validSound, validPresets, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
+  return Object.freeze({ address, same, ref, fields, withActivePreset, validClock, validSound, validPresets, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
 });

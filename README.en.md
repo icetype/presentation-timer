@@ -12,7 +12,7 @@ A browser timer for conference talks. No installation or account is needed. Swit
 2. Choose a preset and press **Ring bell** to check the sound. To change the times or volume, see [Set the times and bells](#bell-times).
 3. Press **Start** when the talk begins. The clock switches to Q&A and then to overtime automatically. Use **Pause** and **Resume** as needed.
 
-On a single device, select **Display** for a larger clock and **Exit display** to return to the controls.
+On a narrow screen, use the sliders icon for **Settings** and the monitor icon for **Display**. On a single device, select **Display** for a larger clock and **Exit display** to return to the controls.
 
 [![Visual guide to presets, lectern setup, bell signals and timekeeper handover](docs/presentation-timer-guide-en.png)](docs/presentation-timer-guide-en.png)
 
@@ -78,9 +78,9 @@ After sleep or a network interruption, bring the timer to the foreground on both
 | Device to reconnect | Where to show the QR code | Where to scan it |
 | --- | --- | --- |
 | Lectern (Presenter) | Select **Reconnect** on the timekeeper (the **six-digit code** if another presenter is online). | Scan at the lectern and open the link. |
-| Timekeeper | Select **Reconnect** on the reconnecting lectern display. | Scan with the original timekeeper’s phone and open the link in the same browser. |
+| Timekeeper | Select **Reconnect** on the reconnecting lectern display. | Scan and open the link on the device that will control the timer. |
 
-In another browser, open the same QR link to take over the elapsed time, running or paused state, and active preset from that lectern. To use additional displays, reconnect them using the new timekeeper’s QR.
+If the original browser still has its connection details, the lectern’s six-digit code also works there. In a different browser, open the QR link to take over the elapsed time, running or paused state, and all three timekeeper presets from that lectern, including their names, bell times, and the current selection. To use additional displays, reconnect them using the new timekeeper’s QR.
 
 If the lectern has no camera, select **Copy link** on the phone and open the invitation link at the lectern. [Connection and recovery help](https://icetype.github.io/presentation-timer/guide.html#connections)
 
@@ -88,7 +88,7 @@ If the lectern has no camera, select **Copy link** on the phone and open the inv
 <summary>Session lifetime and data use</summary>
 
 - Sessions last 24 hours from creation. Creating or joining one resets the standalone timer on that device.
-- A relay checks for updates about every two seconds. On a stable connection, relay traffic is about 2.2 MB per device per hour based on local HTTP measurements. With a direct connection, timer messages alone total about 1.0 MB per device per hour. Page loads and reconnections affect actual usage.
+- A relay checks for updates about every two seconds. With one timekeeper and one display on a stable connection, relay traffic is about 2.8 MB per device per hour based on local HTTP measurements. With a direct connection, timer messages alone total about 1.5 MB per device per hour. Page loads and reconnections affect actual usage.
 
 </details>
 

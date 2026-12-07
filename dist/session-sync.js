@@ -80,6 +80,7 @@
     if (state.invitation && ((state.status !== "ready" && !state.recoveredClock) || (state.destination != null && !validDestination(state.destination, state.code)))) errors.push("invitation");
     if (state.handoverPresets !== undefined && (!state.invitation || (!state.handoverFrom && !state.recoveredClock)
       || !Transfer.validPresets(state.handoverPresets, state.preset, validPreset))) errors.push("handoverPresets");
+    if (state.presets !== undefined && (state.invitation || !Transfer.validPresets(state.presets, state.preset, validPreset))) errors.push("presets");
     if (!validPreset(state.preset)) errors.push("preset");
     if (!(finite(state.expiresAt) && state.expiresAt > 0)
       && !(typeof state.expiresAt === "string" && state.expiresAt && Number.isFinite(Date.parse(state.expiresAt)))) errors.push("expiresAt");
@@ -467,12 +468,12 @@
       if (this._pollTimer?.unref) this._pollTimer.unref();
     }
 
-    async create(preset, { clock, invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
+    async create(preset, { presets, clock, invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
       if (clock && !Transfer.validClock(clock)) throw new SyncError("Invalid recovery clock.", "INVALID_PRESET");
       if (!validPreset(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._begin();
       try {
-        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, clock, handoverFrom, handoverPresets, handoverSound } });
+        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, presets, clock, handoverFrom, handoverPresets, handoverSound } });
         this._assertCurrent(epoch);
         if (typeof payload.hostToken !== "string" || payload.hostToken.length < 16 || payload.hostToken.length > 512) {
           throw new SyncError("The session server did not return a valid timekeeper key.", "INVALID_RESPONSE");
@@ -601,7 +602,10 @@
       if (type === "set-preset" && !validPreset(extra.preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._epoch;
       const body = { type, expectedRevision: this._state.revision, requestId: requestId() };
-      if (type === "set-preset") body.preset = extra.preset;
+      if (type === "set-preset") {
+        body.preset = extra.preset;
+        body.presets = extra.presets;
+      }
       if (extra.target) body.target = Transfer.ref(extra.target);
       this._pending = true;
       this._emit();

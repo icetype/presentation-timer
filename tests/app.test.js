@@ -409,6 +409,21 @@ test("P2P Create keeps the code visible until a Presenter is ready, then exposes
   assert.equal(app.element("bell-check-hint").hidden, false);
 });
 
+test("the timekeeper gets a sound check only when bell volume is audible", async () => {
+  const app = await appFixture();
+  app.element("volume-input").value = "0";
+  await app.dispatch("volume-input", "input");
+  await app.dispatch("sync-button");
+  await app.create();
+  app.clients[0].publish({ viewerCount: 1 });
+  assert.equal(app.element("bell-check-hint").hidden, true);
+  await app.tick(500);
+  assert.equal(app.element("sync-dialog").open, false);
+  app.element("volume-input").value = "50";
+  await app.dispatch("volume-input", "input");
+  assert.equal(app.element("bell-check-hint").hidden, false);
+});
+
 test("relay Timekeeper waits for Presenter acknowledgement and successful joins show Connected for 500 ms", async () => {
   for (const [transport, role] of [["relay", "host"], ["peer", "viewer"], ["relay", "viewer"]]) {
     const app = await appFixture({ transport, deferJoin: role === "viewer" });
@@ -1282,4 +1297,39 @@ test("a display closed before End session forgets the ended relay on its first r
     clients.push(...next.clients);
     assert.equal(next.clients.length, 0, "no automatic retry of an ended session");
   } finally { for (const client of clients) client?.leave(); }
+});
+
+test("a fresh timekeeper recovers the clock owner's three presets from the lectern", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  let now = Date.now();
+  const relay = createRelayHandler(new MemoryStore(), { now: () => now });
+  const options = { transport: "relay", relayFetch: (url, init) => relay(new Request(url, init)) };
+  const custom = { ...LOCAL, selectedIndex: 2, presets: LOCAL.presets.map((p, i) => ({
+    ...p, name: "Conference " + p.id, warning: 61 + i, talkEnd: 181 + i, sessionEnd: 241 + i,
+  })) };
+  const owner = await appFixture({ ...options, initialSettings: custom });
+  const lectern = await appFixture(options);
+  const devices = [owner, lectern];
+  try {
+    await owner.create();
+    lectern.element("join-code-input").value = owner.clients[0].code;
+    await lectern.dispatch("join-session-form", "submit");
+    await owner.dispatch("start-button");
+    await owner.dispatch("start-button");
+    await lectern.clients[0].refresh();
+    assert.deepEqual(lectern.settings().presets, LOCAL.presets, "viewer keeps standalone settings");
+    now += 20000;
+    await lectern.clients[0].refresh();
+    await lectern.dispatch("exit-speaker-button");
+    await waitForSessionUpdate(lectern, () => lectern.element("display-link-input").value.includes("inviteRoom="));
+    const next = await appFixture({ ...options, url: lectern.element("display-link-input").value });
+    devices.push(next);
+    await waitForSessionUpdate(next, () => next.settings().selectedIndex === 2);
+    assert.deepEqual(next.settings().presets, custom.presets);
+    const recovered = next.clients.find(client => client.role === "host").getView().state;
+    assert.equal(recovered.status, "paused");
+    assert.deepEqual(copy(recovered.presets), custom.presets, "replacement host can support another recovery");
+  } finally {
+    for (const device of devices) for (const client of device.clients) client.leave();
+  }
 });

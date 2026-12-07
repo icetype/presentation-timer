@@ -760,9 +760,10 @@
       this._emit();
     }
 
-    async create(preset, { clock, invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
+    async create(preset, { presets, clock, invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
       if (clock && !Transfer.validClock(clock)) throw new SyncError("Invalid recovery clock.", "INVALID_PRESET");
       if (!this._presetValid(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
+      if (presets !== undefined && (invitation || !Transfer.validPresets(presets, preset, p => this._presetValid(p)))) throw new SyncError("Invalid session presets.", "INVALID_PRESET");
       if (handoverSound !== undefined && (!invitation || !handoverFrom || !Transfer.validSound(handoverSound))) throw new SyncError("Invalid handover sound settings.", "INVALID_PRESET");
       if (handoverPresets !== undefined && (!invitation || (!handoverFrom && !clock)
         || !Transfer.validPresets(handoverPresets, preset, p => this._presetValid(p)))) throw new SyncError("Invalid handover presets.", "INVALID_PRESET");
@@ -780,6 +781,7 @@
         if (!opened) throw new SyncError("Could not reserve a room code. Please try creating the session again.", "CODE_IN_USE");
         const now = this._hostNow();
         this._state = frozenState({ code: this._code, sessionId: this._sessionId, revision: 0, runId: this._randomHex(), status: clock?.status || "ready",
+          ...(presets ? { presets } : {}),
           ...(clock ? { recoveredClock: true } : {}),
           ...(invitation ? { invitation: true, handoverPresets, handoverSound } : {}), ...(handoverFrom ? { handoverFrom, awaitingHandover: !invitation } : {}),
           elapsedAtAnchorMs: (clock?.elapsedMs || 0) + (clock?.status === "running" ? this._now() - started : 0), anchorServerMs: now, preset, expiresAt: now + (invitation && handoverFrom ? Math.min(Transfer.inviteTtl, this._sessionTtlMs) : this._sessionTtlMs) });
@@ -915,6 +917,7 @@
       if (type === "start" && this._state.status === "running") throw new SyncError("The timer is already running.", "INVALID_ACTION");
       if (type === "pause" && this._state.status !== "running") throw new SyncError("Only a running timer can be paused.", "INVALID_ACTION");
       if (type === "set-preset" && !this._presetValid(extra.preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
+      if (type === "set-preset" && extra.presets !== undefined && !Transfer.validPresets(extra.presets, extra.preset, p => this._presetValid(p))) throw new SyncError("Invalid session presets.", "INVALID_PRESET");
       this._pending = true;
       this._emit();
       try {
@@ -926,7 +929,10 @@
         if (type === "reset" || type === "set-preset") {
           // Publish the new preset and its reset together in one revision.
           next.status = "ready"; next.elapsedAtAnchorMs = 0; next.anchorServerMs = now; next.runId = this._randomHex();
-          if (type === "set-preset") next.preset = extra.preset;
+          if (type === "set-preset") {
+            next.preset = extra.preset;
+            next.presets = extra.presets ?? Transfer.withActivePreset(next.presets, next.preset);
+          }
         }
         this._state = frozenState(next);
         this._broadcastState();

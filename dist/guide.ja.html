@@ -51,7 +51,7 @@
             <li><strong>音を確かめる</strong>時計係の端末で <b>Ring bell</b> を押します。ベルはこの端末から鳴ります。</li>
             <li><strong>発表が始まったら Start を押す</strong>質疑と超過時間への切り替えは自動です。<b>Pause</b> で一時停止、<b>Resume</b> で再開、<b>Reset</b> で次の発表の開始前に戻ります。</li>
           </ol>
-          <p>1台で時間を大きく表示したいときは <b>Display</b>、操作画面に戻るときは <b>Exit display</b> を押します。</p>
+          <p>スマホの縦画面では、スライダーのアイコンで<b>Settings</b>を、モニターのアイコンで<b>Display</b>を開きます。1台で時間を大きく表示したいときは <b>Display</b>、操作画面に戻るときは <b>Exit display</b> を押します。</p>
           <a class="overview" href="./timer-overview-ja.svg?v=cc519ead96e1" target="_blank" rel="noopener">
             <img src="./timer-overview-ja.svg?v=cc519ead96e1" width="1200" height="1480" alt="プリセット選択、演台との接続、ベルと画面色の変化、時計係の交代">
             <span>模式図を拡大 ↗</span>
@@ -160,16 +160,16 @@
         <section id="connections" aria-labelledby="connections-title">
           <h2 id="connections-title">切断・再読み込み</h2>
           <dl class="controls">
-            <div><dt>Waiting for timekeeper</dt><dd>演台に表示されます。時計係のスマホで演台のQRを読み、リンクを開きます。</dd></div>
-            <div><dt>Waiting for presenter</dt><dd>時計係が先に招待した場合の表示です。演台の端末で、時計係の招待リンクを開くか6桁コードで参加します。</dd></div>
+            <div><dt>Scan with the timekeeper device</dt><dd>演台に表示されます。時計係のスマホで演台のQRを読み、リンクを開きます。</dd></div>
+            <div><dt>Scan with the presenter device</dt><dd>時計係の端末に表示されます。演台の端末でQRを読みます。カメラがなければ、招待リンクか6桁コードで参加します。</dd></div>
             <div><dt>Presenter online / Presenter connected</dt><dd>時計係の端末に表示されます。少なくとも1台の表示端末がつながっています。</dd></div>
             <div><dt>時計係の黄色い Reconnect</dt><dd>接続していた演台がすべてオフラインです。両端末でタイマーを前面に戻してください。中継方式では通常、最後の通信から約5〜7秒後に表示されます。</dd></div>
             <div><dt>演台の黄色い Reconnect</dt><dd>時計係との接続が切れています。演台は最後に受け取った状態で計時を続けます。元の時計係と再接続すると、切断中の一時停止・再開・リセットも反映されます。</dd></div>
           </dl>
           <h3>端末のタブを閉じたとき</h3>
           <p>閉じた端末の<strong>同じブラウザーでタイマーを開き直します。</strong>セッションが有効でブラウザーに接続情報が残っていれば、時計係は操作画面に、演台は表示画面に戻ります。両方を閉じた場合は、両方で開き直してください。</p>
-          <p>時計係が自動で戻れないときは、演台の <b>Reconnect</b> を開き、元の時計係のスマホで再接続用QRを読みます。接続情報が残っている元のブラウザーでは、<b>Connect → Join with a code</b> に演台の6桁コードを入力しても復帰できます。予定している時計係の交代には <a href="#handover">Hand over</a> を使います。</p>
-          <p>別のブラウザーでは、同じQRのリンクを開くと、演台の経過時間、計時・停止状態、使用中のプリセットを引き継ぎます。他の演台も使う場合は、新しい時計係のQRでつなぎ直してください。</p>
+          <p>時計係が自動で戻れないときは、演台の <b>Reconnect</b> を開き、時計係として使う端末でQRを読み、リンクを開きます。接続情報が残っている元のブラウザーでは、<b>Connect → Join with a code</b> に演台の6桁コードを入力しても復帰できます。予定している時計係の交代には <a href="#handover">Hand over</a> を使います。</p>
+          <p>別のブラウザーでは、同じQRのリンクを開くと、演台の経過時間、計時・停止状態に加え、時計係の3つのプリセット（名前・ベル時刻）と、どれを選んでいたかを引き継ぎます。他の演台も使う場合は、新しい時計係のQRでつなぎ直してください。</p>
           <h3>演台が自動で復帰しないとき</h3>
           <p>時計係で <b>Reconnect</b>（他の演台が接続中なら<b>6桁コード</b>）を押します。演台の端末でそのQRを読み、リンクを開くと、時計係の現在の時間が表示されます。演台でQRを読めないときは、スマホの <b>Copy link</b> でリンクを送り、演台で開きます。</p>
           <p>コードを手入力する場合は、演台がまだ再接続中なら <b>Reconnect → Leave</b> を押してから、<b>Connect</b> を開きます。<b>Join with a code</b> 欄に時計係の6桁コードを入力して <b>Join</b> を押します。中継サーバーを使う場合は <b>Server</b> に同じURLを入力してください。</p>
@@ -190,7 +190,7 @@
             <div id="relay">
               <p>大学や会場のWi-Fiでは、端末間の直接通信が制限されることがあります。両端末を会場Wi-Fiのまま使うには、それぞれが接続できる中継サーバーを使います。</p>
               <p>招待する端末で <b>Connect → Server</b> にサーバーURLを入力してからセッションを作ります。QRと招待リンクにはURLも含まれます。6桁コードで参加する場合は、参加端末の <b>Server</b> にも同じURLを入力します。<a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.ja.md" target="_blank" rel="noopener">Cloudflare中継サーバーの設定手順</a></p>
-              <p>中継サーバーがなければ、どちらか1台を携帯回線に切り替えて接続し直します。安定した回線での通信量の目安は、1台あたり中継方式で約2.2 MB/時、直接接続ではタイマーデータ本体で約1.0 MB/時です。</p>
+              <p>中継サーバーがなければ、どちらか1台を携帯回線に切り替えて接続し直します。時計係と演台を1台ずつ接続したときの目安は、1台あたり中継方式で約2.8 MB/時、直接接続ではタイマーデータ本体で約1.5 MB/時です。</p>
               <p>インターネットのない会場では、両端末から接続できるLAN内にローカル中継サーバーを用意します。<a href="https://github.com/icetype/presentation-timer/blob/main/README.md#local" target="_blank" rel="noopener">ローカルで使う手順</a></p>
             </div>
           </details>

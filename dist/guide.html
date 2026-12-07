@@ -51,7 +51,7 @@
             <li><strong>Check the sound</strong>Press <b>Ring bell</b> on the timekeeper’s device. This is where the bells will sound.</li>
             <li><strong>Press Start when the talk begins</strong>The timer switches to Q&amp;A and then overtime automatically. Use <b>Pause</b> and <b>Resume</b> during a talk. Use <b>Reset</b> to get ready for the next one.</li>
           </ol>
-          <p>On one device, select <b>Display</b> for a larger clock and <b>Exit display</b> to return to the controls.</p>
+          <p>On a narrow screen, use the sliders icon for <b>Settings</b> and the monitor icon for <b>Display</b>. On one device, select <b>Display</b> for a larger clock and <b>Exit display</b> to return to the controls.</p>
           <a class="overview" href="./timer-overview-en.svg?v=584b989116a0" target="_blank" rel="noopener">
             <img src="./timer-overview-en.svg?v=584b989116a0" width="1200" height="1480" alt="Presets, presenter displays, bell signals, timer colors and timekeeper handover">
             <span>Open full-size diagram ↗</span>
@@ -160,16 +160,16 @@
         <section id="connections" aria-labelledby="connections-title">
           <h2 id="connections-title">Reconnect or reload</h2>
           <dl class="controls">
-            <div><dt>Waiting for timekeeper</dt><dd>On the lectern display, this means the invitation is ready. Scan its QR with the timekeeper’s phone and open the link.</dd></div>
-            <div><dt>Waiting for presenter</dt><dd>The timekeeper’s phone sent the invitation. Open its invitation link or enter its six-digit code on the lectern device.</dd></div>
+            <div><dt>Scan with the timekeeper device</dt><dd>On the lectern display, this means the invitation is ready. Scan its QR with the timekeeper’s phone and open the link.</dd></div>
+            <div><dt>Scan with the presenter device</dt><dd>Scan the QR on the timekeeper’s screen with the lectern device. If the lectern has no camera, open the invitation link or enter the six-digit code there.</dd></div>
             <div><dt>Presenter online / Presenter connected</dt><dd>On the timekeeper’s device, either message means at least one display is connected.</dd></div>
             <div><dt>Yellow Reconnect on the timekeeper</dt><dd>All previously connected displays are offline. Bring the timer tab to the foreground on both devices. On a relay, this message normally appears about five to seven seconds after the last contact.</dd></div>
             <div><dt>Yellow Reconnect on the presenter</dt><dd>The lectern has lost contact with the timekeeper and uses the last timing state it received. When the original timekeeper reconnects, the lectern follows its clock, including any pause, resume or reset during the interruption.</dd></div>
           </dl>
           <h3>If you close a tab</h3>
           <p><strong>Reopen the timer in the same browser on that device.</strong> If the session is still active and the browser has its connection details, the timekeeper returns to the controls and the lectern returns to the display. If both tabs were closed, reopen the timer on both devices.</p>
-          <p>If the timekeeper does not return automatically, select <b>Reconnect</b> on the reconnecting lectern display and scan its QR with the original phone. You can also enter the lectern’s six-digit code under <b>Connect → Join with a code</b> on that phone. For a planned change of timekeeper, use <a href="#handover">Hand over</a>.</p>
-          <p>In another browser, open the same QR link to take over the elapsed time, running or paused state, and active preset from that lectern. To use additional displays, reconnect them using the new timekeeper’s QR.</p>
+          <p>If the timekeeper does not return automatically, select <b>Reconnect</b> on the reconnecting lectern display and scan its QR on the device that will control the timer. Open the link. If the original browser still has its connection details, you can also enter the lectern’s six-digit code under <b>Connect → Join with a code</b> in that browser. For a planned change of timekeeper, use <a href="#handover">Hand over</a>.</p>
+          <p>In another browser, open the same QR link to take over the elapsed time, running or paused state, and all three timekeeper presets from that lectern, including their names, bell times, and the current selection. To use additional displays, reconnect them using the new timekeeper’s QR.</p>
           <h3>If the lectern display stays offline</h3>
           <p>On the timekeeper, select <b>Reconnect</b> (the <b>six-digit code</b> if another presenter is online). Scan its QR code on the lectern device and open the link to show the timekeeper’s current clock. If the lectern has no camera, select <b>Copy link</b> on the phone and open that link at the lectern.</p>
           <p>To enter the code manually, select <b>Reconnect → Leave</b> at the lectern if it is still reconnecting. Open <b>Connect</b>, enter the timekeeper’s six-digit code in <b>Join with a code</b>, and select <b>Join</b>. If using a relay, enter the same URL under <b>Server</b>.</p>
@@ -190,7 +190,7 @@
             <div id="relay">
               <p>University and conference Wi-Fi networks sometimes block direct connections between devices. To keep both on venue Wi-Fi, use a relay server both can reach.</p>
               <p>On the device sending the invitation, enter the relay URL under <b>Connect → Server</b> before creating the session. The QR and invitation link include the URL. When joining by six-digit code, enter the same URL under <b>Server</b> on the joining device too. <a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.en.md" target="_blank" rel="noopener">Set up a Cloudflare relay</a></p>
-              <p>If you have no relay, switch either device to mobile data and reconnect. On a stable connection, relay traffic is about 2.2 MB per device per hour. With a direct connection, timer messages alone total about 1.0 MB per device per hour.</p>
+              <p>If you have no relay, switch either device to mobile data and reconnect. With one timekeeper and one display on a stable connection, relay traffic is about 2.8 MB per device per hour. With a direct connection, timer messages alone total about 1.5 MB per device per hour.</p>
               <p>Without internet access, run a local relay on a LAN that both devices can reach. <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#local" target="_blank" rel="noopener">Local hosting instructions</a></p>
             </div>
           </details>

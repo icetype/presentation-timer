@@ -315,9 +315,8 @@
         renderSync();
       }
     };
-    const bank = preferences.presets.map(p => p.id === display.state.preset.id ? display.state.preset : p);
     invite.create(display.state.preset, { invitation: true,
-      handoverPresets: Transfer.validPresets(bank, display.state.preset, p => validatePreset(p).valid) ? bank : undefined,
+      handoverPresets: display.state.presets,
       clock: { status: display.state.status, elapsedMs: display.elapsedMs } })
       .catch(() => {
         if (recoveryInvite === invite) recoveryInvite = null;
@@ -579,7 +578,7 @@
         stopBells();
       }
       if (syncCueRun !== null && syncCueRun !== view.state.runId) stopBells();
-      const signature = JSON.stringify(view.state.preset);
+      const signature = JSON.stringify([view.state.preset, isViewer() ? null : view.state.presets]);
       if (incomingPresets && syncIntent === "host" && (view.state.handoverFrom || view.state.recoveredClock)) {
         if (Transfer.validPresets(incomingPresets, view.state.preset, p => validatePreset(p).valid)) {
           if (Transfer.validSound(incomingSound)) {
@@ -602,6 +601,7 @@
         // A Presenter renders the shared preset directly. Keep its own saved
         // presets and selection intact for when it leaves the session.
         if (!isViewer()) {
+          if (view.state.presets) preferences.presets = view.state.presets.map(p => ({ ...p }));
           const index = preferences.presets.findIndex((preset) => preset.id === view.state.preset.id);
           if (index >= 0) preferences.selectedIndex = index;
           preferences.presets[preferences.selectedIndex] = { ...view.state.preset };
@@ -1056,10 +1056,15 @@
         throw new Error("Select Reconnect on the updated presenter and scan its QR to continue this timer.");
       }
       if (invite.recoveredClock) {
-        await host.create(invite.preset, { clock: { status: invite.status, elapsedMs: snapshot.elapsedMs } });
+        await host.create(invite.preset, {
+          clock: { status: invite.status, elapsedMs: snapshot.elapsedMs },
+          presets: invite.handoverPresets ?? Transfer.withActivePreset(preferences.presets, invite.preset),
+        });
         incomingPresets = invite.handoverPresets || null;
       } else {
-        await host.create(takingOver ? invite.preset : preferences.presets[preferences.selectedIndex], takingOver ? { handoverFrom: invite.handoverFrom } : {});
+        const preset = takingOver ? invite.preset : preferences.presets[preferences.selectedIndex];
+        const options = takingOver ? { handoverFrom: invite.handoverFrom, presets: invite.handoverPresets } : { presets: preferences.presets };
+        await host.create(preset, options);
       }
       if (takingOver && !host.getView().state?.awaitingHandover) throw new Error("Update the relay before handing over.");
       if (takingOver) {
@@ -1151,7 +1156,7 @@
           } finally { invitation.leave(); }
         }
       } else if (role === "host" || role === "inviter") {
-        try { await syncClient.create(preferences.presets[preferences.selectedIndex], { invitation: role === "inviter" }); }
+        try { await syncClient.create(preferences.presets[preferences.selectedIndex], role === "inviter" ? { invitation: true } : { presets: preferences.presets }); }
         catch (error) {
           if (role === "inviter" && transport === "relay" && error.status === 404) {
             throw new Error("Update the relay to create a session from the presenter, or create it from the timekeeper.");
@@ -1496,7 +1501,7 @@
     const changed = Object.keys(fields).some((key) => current[key] !== edited[key]);
     if (changed) {
       if (shared) {
-        try { await withQuietBells(() => syncClient.command("set-preset", { preset: edited })); }
+        try { await withQuietBells(() => syncClient.command("set-preset", { preset: edited, presets: Transfer.withActivePreset(preferences.presets, edited) })); }
         catch (error) { notify(error.message); return false; }
       }
       timer.setPreset(edited);
@@ -1518,7 +1523,7 @@
     if (index === preferences.selectedIndex) return;
     if (isDirty() && !(await applyDraft(false))) return;
     if (state) {
-      try { await withQuietBells(() => syncClient.command("set-preset", { preset: preferences.presets[index] })); }
+      try { await withQuietBells(() => syncClient.command("set-preset", { preset: preferences.presets[index], presets: preferences.presets })); }
       catch (error) { notify(error.message); return; }
     }
     preferences.selectedIndex = index;
@@ -1700,7 +1705,7 @@
     if (!recovering && !restoringHost && state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
     renderSync(shared);
     const showBellCheck = Boolean(syncIntent === "host" && shared?.connected && shared.state?.status === "ready"
-      && !blocked && shared.state.sessionId !== bellTestSessionId);
+      && !blocked && preferences.volume > 0 && shared.state.sessionId !== bellTestSessionId);
     if ($("bell-check-hint").hidden === showBellCheck) $("bell-check-hint").hidden = !showBellCheck;
     updateSyncDialogClose(shared, showBellCheck);
     // The marker follows the timestamp on every paint, including subsecond
@@ -2009,6 +2014,7 @@
     bell.setVolume(preferences.volume);
     text($("volume-output"), `${value}%`);
     savePreferences();
+    paint(currentState());
   });
   $("speaker-button").addEventListener("click", () => setSpeakerView(!document.body.classList.contains("speaker-mode")));
   $("exit-speaker-button").addEventListener("click", () => setSpeakerView(false));
