@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="5d3e0c66e4db">
+  <meta name="presentation-timer-version" content="9a21da9a3604">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./style.css?v=2946357e88d4">
+  <link rel="stylesheet" href="./style.css?v=07157d85894f">
   <script defer src="./timer-core.js?v=254cbecbf6c6"></script>
   <script defer src="./browser-support.js?v=0d97551796a7"></script>
   <script defer src="./bell-sample.js?v=645d71164106"></script>
@@ -19,7 +19,7 @@
   <script defer src="./peerjs.min.js?v=95f57b9e94e1"></script>
   <script defer src="./peer-sync.js?v=53c1b3911ec0"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=c1bfcb890edc"></script>
+  <script defer src="./app.js?v=8795d32f2855"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -48,9 +48,9 @@
         <button class="preset-tab" id="preset-tab-2" role="tab" aria-selected="false" type="button" data-index="2"><span class="preset-tab-name">Long talk</span><span class="preset-tab-duration">30 + 10 min</span></button>
       </div>
       <nav class="header-actions" aria-label="Timer options">
-        <button id="sync-button" class="button quiet" type="button" title="Connect displays"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span id="sync-button-label">Connect</span><span id="presenter-status" class="presenter-status" aria-hidden="true" hidden></span></button>
-        <button id="settings-button" class="button quiet" type="button" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
-        <button id="speaker-button" class="button quiet" type="button" title="Display mode (S)"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Display</span></button>
+        <button id="sync-button" aria-haspopup="dialog" aria-controls="sync-dialog" class="button quiet" type="button" title="Connect displays"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span id="sync-button-label">Connect</span><span id="presenter-status" class="presenter-status" aria-hidden="true" hidden></span></button>
+        <button id="settings-button" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings-dialog" class="button quiet" type="button" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
+        <button id="speaker-button" aria-label="Display mode" class="button quiet" type="button" title="Display mode (S)"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Display</span></button>
         <button id="help-button" class="button quiet" type="button" data-help aria-label="Help" aria-haspopup="dialog" aria-controls="help-dialog" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>
         <button id="fullscreen-button" class="button quiet icon-button" type="button" aria-label="Full screen" title="Full screen (F)"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
       </nav>
@@ -120,7 +120,12 @@
     </form>
     <div class="sound-settings">
       <label class="toggle-row" for="auto-bells"><span>Auto bells</span><span class="toggle"><input id="auto-bells" type="checkbox" checked><span class="toggle-track"></span></span></label>
-      <div class="volume-row"><svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg><label class="sr-only" for="volume-input">Bell volume</label><input id="volume-input" type="range" min="0" max="100" value="100"><output id="volume-output" for="volume-input">100%</output></div>
+      <div class="volume-setting">
+        <label for="volume-input">Bell volume</label>
+        <output id="volume-output" for="volume-input">100%</output>
+        <input id="volume-input" type="range" min="0" max="100" value="100">
+        <button id="test-bell" class="button secondary" type="button">Test bell</button>
+      </div>
     </div>
     <div class="settings-footer"><button class="button quiet help-link" type="button" data-help="bell-times" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
   </dialog>
@@ -130,14 +135,13 @@
     <h2 id="sync-title" aria-live="polite">Connect displays</h2>
     <div id="sync-setup">
       <section class="sync-option">
-        <h3>Create session</h3>
-        <p id="role-question" class="role-question">How will you use this device?</p>
+        <h3 id="role-question">Start a session as…</h3>
         <div class="sync-role-buttons" role="group" aria-labelledby="role-question">
-          <button class="button secondary" id="create-session-button" type="button"><span>Timekeeper</span><small>Control the timer</small></button>
-          <button class="button secondary" id="create-presenter-button" type="button"><span>Presenter</span><small>Display only</small></button>
+          <button class="button secondary" id="create-presenter-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Presenter</span><small>Display the time</small></button>
+          <button class="button secondary" id="create-session-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Timekeeper</span><small>Control the timer</small></button>
         </div>
       </section>
-      <section class="sync-option"><h3>Join session</h3><form id="join-session-form"><label class="sr-only" for="join-code-input">6-digit code</label><input id="join-code-input" placeholder="000000" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="sync-error"><button class="button secondary" id="join-session-button" type="submit">Join</button></form></section>
+      <section class="sync-option"><h3>Join with a code</h3><form id="join-session-form"><label class="sr-only" for="join-code-input">6-digit code</label><input id="join-code-input" placeholder="6-digit code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="sync-error"><button class="button secondary" id="join-session-button" type="submit" disabled>Join</button></form></section>
       <details class="sync-advanced"><summary>Server</summary><label class="sr-only" for="sync-server-input">Server URL</label><input id="sync-server-input" type="url" placeholder="Automatic" autocomplete="off"></details>
     </div>
     <div id="sync-connected" class="invite-layout" hidden>

@@ -30,7 +30,7 @@ Open **Settings**, edit the selected preset’s name or bell times, then select 
 
 The numbers on the progress bar give the length of each planned segment. **▼** marks the current position. Selecting another preset or saving a new name or time resets the clock to the start.
 
-Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of **Ring bell** sounds one strike, even with automatic bells off. The volume slider applies to both. If the bell is silent, check Silent mode on iPhone or media volume on Android.
+Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of **Ring bell** sounds one strike, even with automatic bells off. Adjust **Bell volume** for both and use **Test bell** to hear the result. If the bell is silent, check Silent mode on iPhone or media volume on Android.
 
 This browser saves presets and sound settings for the next time you open the page.
 
@@ -45,7 +45,7 @@ The lectern device is the **Presenter** display. The timekeeper’s phone is the
 2. **On the timekeeper’s phone**, scan that QR code with the camera and open the link.
 3. Choose a preset on the phone. When the lectern shows the same time, you are ready to start.
 
-**If you cannot scan the code**, select **Copy link** at the lectern and open that link on the phone. To use a code instead, select **Connect** on the phone, enter all six digits (including any leading zero) in the **Join session** field, and select **Join**.
+**If you cannot scan the code**, select **Copy link** at the lectern and open that link on the phone. To use a code instead, select **Connect** on the phone, enter all six digits (including any leading zero) in the **Join with a code** field, and select **Join**.
 
 **If you set up the timekeeper’s phone first**, select **Connect → Timekeeper** on the phone. On the lectern device, open the invitation link or join with the code shown on the phone. You can also scan the QR code if the lectern device has a camera.
 

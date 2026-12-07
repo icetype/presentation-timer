@@ -378,7 +378,7 @@
     $("sync-button").setAttribute("aria-label", presenterOffline ? "Presenter offline. Reconnect" : active ? `Connection ${prettyCode(syncClient.code)}${!presence.hidden ? `, ${presence.textContent}` : ""}` : "Connect displays");
     $("create-session-button").disabled = syncOperation;
     $("create-presenter-button").disabled = syncOperation;
-    $("join-session-button").disabled = syncOperation;
+    updateJoinButton();
     if (!active && recoveryOwner) discardRecoveryInvite();
     if (!active) {
       if (!handoverMode) text($("sync-title"), "Connect displays");
@@ -387,7 +387,6 @@
     }
     const status = sessionStatus(view);
     text($("connected-code"), prettyCode(syncClient.code));
-    text($("connected-state"), status);
     text($("sync-overlay-status"), view.timekeeperOnline === false ? "Timekeeper offline · last known timing" : status);
     const inviting = syncIntent === "inviter";
 
@@ -411,6 +410,12 @@
     }
     setInviteLink("display-link-input", "copy-display-link", link);
     renderDisplayQr(link);
+    let instruction = status;
+    if (!$("display-link-qr").hidden) {
+      if (status === "Waiting for timekeeper") instruction = "Scan with the timekeeper device";
+      if (status === "Waiting for presenter") instruction = "Scan with the presenter device";
+    }
+    text($("connected-state"), instruction);
   }
 
   function clearRecentSession() {
@@ -1287,6 +1292,7 @@
         return;
       }
       $("join-code-input").value = code;
+      updateJoinButton();
       const transport = url.searchParams.get("transport");
       const invitation = url.searchParams.has("pair");
       const recoveryLink = !invitation && url.searchParams.get("reconnect") === "1";
@@ -1724,6 +1730,7 @@
     $("start-button").disabled = blocked;
     $("reset-button").disabled = !activeTime || blocked;
     $("bell-button").disabled = isViewer() || Boolean(shared?.state?.awaitingHandover || shared?.state?.handoverCommitted);
+    $("test-bell").disabled = $("bell-button").disabled || preferences.volume === 0;
     if (blocked !== lastEditingBlocked) {
       $("preset-editor").disabled = blocked;
       tabs.forEach((tab) => { tab.disabled = blocked; });
@@ -1904,10 +1911,11 @@
     button.addEventListener("click", () => {
       const frame = $("help-frame");
       const section = button.dataset.help;
-      if (!frame.getAttribute("src")) frame.src = `./guide.html${section ? `#${section}` : ""}`;
+      const guide = /^ja(?:-|$)/i.test(navigator.language) ? "./guide.ja.html" : "./guide.html";
+      if (!frame.getAttribute("src")) frame.src = guide + (section ? `#${section}` : "");
       else if (section) {
         try { frame.contentWindow.location.hash = section; }
-        catch (_) { frame.src = `./guide.html#${section}`; }
+        catch (_) { frame.src = `${guide}#${section}`; }
       }
       $("help-dialog").showModal();
     });
@@ -1984,6 +1992,7 @@
   $("bell-button").addEventListener("click", (event) => {
     if ((!event.pointerType && event.detail === 0) || !window.PointerEvent) soundBells(1);
   });
+  $("test-bell").addEventListener("click", () => soundBells(1));
   $("auto-bells").checked = preferences.autoBells;
   $("auto-bells").addEventListener("change", (event) => {
     preferences.autoBells = event.target.checked;
@@ -2026,8 +2035,12 @@
   });
   $("create-session-button").addEventListener("click", () => connectSession("host"));
   $("create-presenter-button").addEventListener("click", () => connectSession("inviter"));
+  function updateJoinButton() {
+    $("join-session-button").disabled = syncOperation || !/^\d{6}$/.test($("join-code-input").value);
+  }
   $("join-code-input").addEventListener("input", (event) => {
     event.target.value = event.target.value.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0)).replace(/\D/g, "").slice(0, 6);
+    updateJoinButton();
   });
   $("join-session-form").addEventListener("submit", async (event) => {
     event.preventDefault();
