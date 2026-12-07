@@ -146,7 +146,7 @@
               <p>つなぎたい端末ごとに、時計係の画面に表示された<b>同じQRコード</b>を読み、リンクを開きます。招待リンクや6桁コードでも参加できます。</p>
             </div>
           </details>
-          <p>会場Wi-Fiで接続できないときは、まずどちらか1台を携帯回線に切り替え、もう一度接続してください。<a href="#relay">中継サーバーを使う場合（オプション）</a></p>
+          <p><a href="#venue-network">会場Wi-Fiで接続できないとき</a></p>
           <h3>次の発表と共有の終了</h3>
           <ul>
             <li><b>次の発表を準備する</b>　時計係で <b>Reset</b> を押します。</li>
@@ -200,14 +200,17 @@
             <div><p><b>時計係側</b>で <b>Ring bell</b> を押してください。聞こえない場合は、端末と <b>Settings</b> の音量、タブのミュート、音声の出力先を確認します。iPhoneでは消音モードを解除し、Androidではメディア音量を上げてください。手動では鳴るのに自動で鳴らないときは、<b>Settings → Auto bells</b> をオンにします。</p></div>
           </details>
           <details id="connection-help">
-            <summary>同じWi-Fiで接続できない</summary>
+            <summary>会場Wi-Fiで接続できないとき</summary>
             <div>
-              <p><strong>まず、どちらか1台を携帯回線に切り替え、もう一度接続してください。</strong> もう1台は会場Wi-Fiのままで使えます。</p>
+              <ol id="venue-network">
+                <li>片方の端末を携帯回線に切り替え、もう一度接続します。</li>
+                <li>それでもつながらなければ、会場Wi-Fiに残っている端末をスマホのテザリングにつなぎます。</li>
+              </ol>
               <p>時計係と演台を1台ずつつないだとき、直接接続で送受信するタイマーデータは1台あたり約1.5 MB/時です。</p>
               <details>
                 <summary>中継サーバーを使う場合（オプション）</summary>
                 <div id="relay">
-                  <p>会場Wi-Fiで端末同士の直接通信が制限されている場合は、中継サーバーを利用できます。主催者から中継URLを受け取ったら、招待する端末で <b>Connect → Server</b> に入力してから役割を選びます。</p>
+                  <p>会場Wi-Fiで端末同士が直接つながらないときも、中継サーバーを用意すれば、そのWi-Fiのままタイマーを同期できます。主催者から中継URLを受け取ったら、招待する端末で <b>Connect → Server</b> に入力してから役割を選びます。</p>
                   <p>QRコードと招待リンクには中継URLが含まれます。6桁コードを使うときは、コードを入力する端末の <b>Connect → Server</b> にも同じ中継URLを設定します。初回接続・時計係の交代・再接続で共通です。</p>
                   <p>中継時の通信量の目安は1台あたり約2.8 MB/時です。</p>
                   <p>主催者向け：<a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.ja.md" target="_blank" rel="noopener">Cloudflareで中継サーバーを用意する</a>。インターネットのない会場では、<a href="https://github.com/icetype/presentation-timer/blob/main/README.md#local" target="_blank" rel="noopener">会場内のLANに設置</a>できます。</p>

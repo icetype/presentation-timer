@@ -2,7 +2,7 @@
 
 [日本語](cloudflare.ja.md) · English · [README](../README.en.md)
 
-If venue Wi-Fi blocks direct connections between devices, both can still share the timer over that Wi-Fi by connecting to the same relay server.
+If the devices can’t connect directly on venue Wi-Fi, you can set up a relay server to sync the timer over that same Wi-Fi.
 
 **If an organizer has given you a relay URL**, go straight to [connecting the lectern and the timekeeper’s device](#connect). **If you are setting up the relay**, start with step 1. You will create a relay with Cloudflare Workers and D1 and check that the venue network allows HTTPS access to its URL.
 

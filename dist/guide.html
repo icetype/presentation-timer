@@ -146,7 +146,7 @@
               <p>On each display you want to connect, scan the <b>same QR code</b> from the timekeeper’s screen and open the link. You can also join with the invitation link or six-digit code.</p>
             </div>
           </details>
-          <p>If the devices cannot connect on venue Wi-Fi, first switch one device to mobile data and try connecting again. <a href="#relay">Using a relay server</a></p>
+          <p><a href="#venue-network">If the devices cannot connect on venue Wi-Fi</a></p>
           <h3>Between talks and at the end of the session</h3>
           <ul>
             <li><b>Prepare for the next talk.</b> Select <b>Reset</b> on the timekeeper’s device.</li>
@@ -200,14 +200,17 @@
             <div><p>Press <b>Ring bell</b> on the <b>timekeeper</b>. If you hear nothing, check the device volume, the volume slider in <b>Settings</b>, the audio output, and whether the tab is muted. Turn off Silent mode on iPhone or turn up media volume on Android. If the manual bell works but scheduled bells are silent, turn on <b>Settings → Auto bells</b>.</p></div>
           </details>
           <details id="connection-help">
-            <summary>The devices cannot connect on the same Wi-Fi</summary>
+            <summary>If the devices cannot connect on venue Wi-Fi</summary>
             <div>
-              <p><strong>First, switch one device to mobile data and try connecting again.</strong> Leave the other device on venue Wi-Fi.</p>
+              <ol id="venue-network">
+                <li>Switch one device to mobile data and try connecting again.</li>
+                <li>If that fails, switch the device still on venue Wi-Fi to a phone hotspot.</li>
+              </ol>
               <p>With one timekeeper and one display, a direct connection uses about 1.5 MB of timer data per device per hour.</p>
               <details>
                 <summary>Use a relay server (optional)</summary>
                 <div id="relay">
-                  <p>If venue Wi-Fi blocks direct connections between devices, you can use a relay server. If the organizer gives you a relay URL, enter it under <b>Connect → Server</b> on the device sending the invitation before choosing a role.</p>
+                  <p>If the devices can’t connect directly on venue Wi-Fi, you can set up a relay server to sync the timer over that same Wi-Fi. If the organizer gives you a relay URL, enter it under <b>Connect → Server</b> on the device sending the invitation before choosing a role.</p>
                   <p>The QR code and invitation link include the relay URL. When using a six-digit code, enter the same relay URL under <b>Connect → Server</b> on the device entering the code. This applies to initial connections, handovers, and reconnections.</p>
                   <p>A relay uses about 2.8 MB per device per hour.</p>
                   <p>Organizers can <a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.en.md" target="_blank" rel="noopener">set up a Cloudflare relay</a> or, at a venue without internet access, <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#local" target="_blank" rel="noopener">host a relay on the local network</a>.</p>

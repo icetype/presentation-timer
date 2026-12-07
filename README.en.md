@@ -81,14 +81,15 @@ On each display you want to connect, scan the **same QR code** from the timekeep
 
 **Use Hand over between talks.** If the timer is running or paused, the outgoing timekeeper selects **Reset & hand over** to reset it. All three presets, the current selection, and bell settings transfer to the new device. If the timekeeper loses connection during a talk, [reconnect to keep the current time](#reconnect).
 
-### If the devices cannot connect on the same Wi-Fi
+### If the devices cannot connect on venue Wi-Fi
 
-**First, switch one device to mobile data and try connecting again.** Leave the other device on venue Wi-Fi.
+1. Switch one device to mobile data and try connecting again.
+2. If that fails, switch the device still on venue Wi-Fi to a phone hotspot.
 
 <details>
 <summary>Use a relay server (optional)</summary>
 
-If venue Wi-Fi blocks direct connections between devices, you can use a relay server. If the organizer gives you a relay URL, enter it under **Connect → Server** on the device sending the invitation before choosing a role.
+If the devices can’t connect directly on venue Wi-Fi, you can set up a relay server to sync the timer over that same Wi-Fi. If the organizer gives you a relay URL, enter it under **Connect → Server** on the device sending the invitation before choosing a role.
 
 The QR code and invitation link include the relay URL. When using a six-digit code, enter the same relay URL under **Connect → Server** on the device entering the code. This applies to initial connections, handovers, and reconnections.
 
