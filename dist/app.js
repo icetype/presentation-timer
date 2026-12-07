@@ -77,7 +77,6 @@
   let restoringHost = false;
   let localRunSuspended = false;
   let presenterSeen = false;
-  let bellTestSessionId = null;
   let lastQrLink = "";
   let lastPhase = null;
   let lastEditingBlocked = null;
@@ -488,7 +487,7 @@
       && (syncIntent !== "host" || (syncTransport === "peer" ? view.viewerCount > 0 : (view.presenterOnline ?? view.presenterJoined) === true)));
   }
 
-  function updateSyncDialogClose(view, showBellCheck) {
+  function updateSyncDialogClose(view) {
     if (!syncDialogAutoClose || handoverModeFor(view)) return;
     if (TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)) {
       cancelSyncDialogClose(true);
@@ -504,7 +503,7 @@
       cancelSyncDialogClose(true);
       return;
     }
-    if (showBellCheck) {
+    if (syncIntent === "host" && view.state.status === "ready") {
       cancelSyncDialogClose(true);
       closeSyncToTimer();
       return;
@@ -958,6 +957,7 @@
       $("sync-dialog").close();
     }
   }
+  $("sync-dialog").addEventListener("close", scheduleDisplayFit);
   $("sync-dialog").addEventListener("cancel", event => {
     if (handoverModeFor(sharedView())) {
       event.preventDefault();
@@ -1562,7 +1562,6 @@
     if (sharedView()?.state?.awaitingHandover || sharedView()?.state?.handoverCommitted) return;
     if (isViewer()) return;
     const epoch = audioEpoch;
-    const testSessionId = !automatic && !$("bell-check-hint").hidden ? sharedView()?.state?.sessionId : null;
     clearTimeout(bellFlashTimeout);
     $("bell-button").classList.add("ringing");
     bellFlashTimeout = setTimeout(() => $("bell-button").classList.remove("ringing"), 180 + (count - 1) * window.PresentationTimerBell.STRIKE_INTERVAL_SECONDS * 1000);
@@ -1572,7 +1571,6 @@
         showAudioRecovery();
       }
       if (played && epoch === audioEpoch && !automatic) {
-        if (testSessionId && preferences.volume > 0) bellTestSessionId = testSessionId;
         audioNeedsGesture = false;
         showAudioRecovery();
       }
@@ -1726,10 +1724,7 @@
     showAudioRecovery();
     if (!recovering && !restoringHost && state.bell && state.running && preferences.autoBells && !isViewer()) soundBells(state.bell, true);
     renderSync(shared);
-    const showBellCheck = Boolean(syncIntent === "host" && shared?.connected && shared.state?.status === "ready"
-      && !blocked && preferences.volume > 0 && shared.state.sessionId !== bellTestSessionId);
-    if ($("bell-check-hint").hidden === showBellCheck) $("bell-check-hint").hidden = !showBellCheck;
-    updateSyncDialogClose(shared, showBellCheck);
+    updateSyncDialogClose(shared);
     // The marker follows the timestamp on every paint, including subsecond
     // updates. The much larger timer text only needs changing once per second.
     paintTimeline(state, shared);

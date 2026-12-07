@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="8f10b350cb87">
+  <meta name="presentation-timer-version" content="7cfdb49dce5f">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
@@ -28,8 +28,8 @@
     #invite-reload { font: inherit; color: inherit; background: #202630; border: 1px solid #647184; border-radius: .5rem; padding: .6rem 1rem; }
     html:not(.invite-slow) #invite-reload { display: none; }
   </style>
-  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=6b1214010352">
-  <noscript><link rel="stylesheet" href="./style.css?v=6b1214010352"></noscript>
+  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=a43dbb2b6a11">
+  <noscript><link rel="stylesheet" href="./style.css?v=a43dbb2b6a11"></noscript>
   <script id="invite-bootstrap">
     (() => {
       const styles = document.getElementById("timer-styles");
@@ -69,7 +69,7 @@
   <meta id="peer-library" data-src="./peerjs.min.js?v=95f57b9e94e1">
   <script defer src="./peer-sync.js?v=35bf5e720d2e"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=9b12acaac99c"></script>
+  <script defer src="./app.js?v=5d267744d99f"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <div id="invite-opening">
@@ -135,7 +135,7 @@
     <div id="timer-controls" class="timer-controls" role="group" aria-label="Timer controls">
       <button id="reset-button" class="button control reset-control" type="button" title="Reset (R)" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
       <button id="start-button" class="button control start-control" type="button"><svg class="icon" id="start-icon" aria-hidden="true"><use href="#i-play"/></svg><span id="start-label">Start</span></button>
-      <button id="bell-button" class="button control bell-control" type="button" title="Ring once (B)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span><small id="bell-check-hint" hidden>Sound check</small>Ring bell</span></button>
+      <button id="bell-button" class="button control bell-control" type="button" title="Ring once (B)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Ring bell</span></button>
     </div>
   </main>
 
@@ -160,8 +160,10 @@
   </dialog>
 
   <dialog id="settings-dialog" class="app-dialog" aria-labelledby="settings-title">
-    <button class="button quiet icon-button dialog-close" id="close-settings" type="button" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-    <h2 id="settings-title">Settings</h2>
+    <header class="dialog-heading">
+      <button class="button quiet icon-button dialog-close" id="close-settings" type="button" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <h2 id="settings-title">Settings</h2>
+    </header>
     <form id="preset-form" novalidate>
       <fieldset id="preset-editor">
         <div class="name-field"><label for="preset-name">Preset name</label><input id="preset-name" name="name" maxlength="40" autocomplete="off" value="Standard talk" aria-describedby="name-error"><span class="field-error" id="name-error"></span></div>
@@ -185,8 +187,10 @@
   </dialog>
 
   <dialog id="sync-dialog" class="app-dialog sync-dialog" aria-labelledby="sync-title">
-    <button class="button quiet icon-button dialog-close" id="close-sync" type="button" aria-label="Close connection dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-    <h2 id="sync-title" aria-live="polite">Connect displays</h2>
+    <header class="dialog-heading">
+      <button class="button quiet icon-button dialog-close" id="close-sync" type="button" aria-label="Close connection dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <h2 id="sync-title" aria-live="polite">Connect displays</h2>
+    </header>
     <div id="sync-setup">
       <section class="sync-option">
         <h3 id="role-question">Start a session as…</h3>

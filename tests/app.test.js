@@ -435,7 +435,7 @@ test("Timekeeper connection status updates without a new timer revision for peer
   assert.equal(relay.clients[0].view.state.revision, 0);
 });
 
-test("P2P Create keeps the code visible until a Presenter is ready, then exposes Sound check immediately", async () => {
+test("P2P Create keeps the code visible until a Presenter is ready, then returns to the timer immediately", async () => {
   const app = await appFixture();
   const dialog = app.element("sync-dialog");
   assert(!dialog.querySelectorAll("button").some((button) => button.id === "sync-fullscreen-button"));
@@ -450,7 +450,6 @@ test("P2P Create keeps the code visible until a Presenter is ready, then exposes
   const client = app.clients[0];
   assert.equal(app.element("connected-state").textContent, "Waiting for presenter");
   assert.equal(app.element("connected-state").classList.contains("wait-indicator"), true);
-  assert.equal(app.element("bell-check-hint").hidden, false, "sound can be checked locally before the Presenter joins");
   await app.tick(3000);
   assert.equal(dialog.open, true, "creating a P2P code alone is not a Presenter connection");
   client.publish({ viewerCount: 1, pending: true });
@@ -461,22 +460,16 @@ test("P2P Create keeps the code visible until a Presenter is ready, then exposes
   assert.equal(app.element("connected-state").textContent, "Presenter connected");
   assert.equal(app.element("connected-state").classList.contains("wait-indicator"), false);
   assert.equal(dialog.open, false);
-  assert.equal(app.element("bell-check-hint").hidden, false);
 });
 
-test("the timekeeper gets a sound check only when bell volume is audible", async () => {
+test("muted timekeepers return to the timer as soon as the presenter joins", async () => {
   const app = await appFixture();
   app.element("volume-input").value = "0";
   await app.dispatch("volume-input", "input");
   await app.dispatch("sync-button");
   await app.create();
   app.clients[0].publish({ viewerCount: 1 });
-  assert.equal(app.element("bell-check-hint").hidden, true);
-  await app.tick(500);
   assert.equal(app.element("sync-dialog").open, false);
-  app.element("volume-input").value = "50";
-  await app.dispatch("volume-input", "input");
-  assert.equal(app.element("bell-check-hint").hidden, false);
 });
 
 test("relay Timekeeper waits for Presenter acknowledgement and successful joins show Connected for 500 ms", async () => {
@@ -508,7 +501,6 @@ test("relay Timekeeper waits for Presenter acknowledgement and successful joins 
     assert.equal(app.element("connected-state").textContent, "Connected");
     if (role === "host") {
       assert.equal(dialog.open, false);
-      assert.equal(app.element("bell-check-hint").hidden, false);
       continue;
     }
     assert.equal(dialog.open, true, `${transport} ${role}: success must be visible`);
@@ -590,7 +582,7 @@ test("dialogs reopened after connection success remain open through later update
   }
 });
 
-test("Create closes as soon as Sound check is ready even when its waiting dialog was reopened during detection", async () => {
+test("Create closes as soon as the Presenter joins even when its waiting dialog was reopened during detection", async () => {
   for (const manuallyReopened of [false, true]) {
     let finishDetection;
     const app = await appFixture({ url: "https://timer.example/", fetchImpl: (url) => {
@@ -665,7 +657,7 @@ test("leaving and creating a new session prevents the earlier success timer from
   await app.tick(400);
   assert.equal(dialog.open, true, "the new P2P host is still waiting for its Presenter");
   app.clients[1].publish({ viewerCount: 1 });
-  assert.equal(dialog.open, false, "the new session is ready for Sound check");
+  assert.equal(dialog.open, false, "the new session is ready");
 });
 
 test("a restored host keeps the dialog closed until opened, then dismisses it when a Presenter joins", async () => {
@@ -1059,11 +1051,9 @@ for (const first of ["Timekeeper", "Presenter"]) {
     await creator.dispatch("sync-button");
     await creator.dispatch(first === "Timekeeper" ? "create-session-button" : "create-presenter-button");
     await join(first === "Timekeeper" ? display : old, code(creator));
-    await until(() => old.element("connected-state").textContent === "Presenter connected" && !old.element("bell-check-hint").hidden);
-    assert.equal(display.element("bell-check-hint").hidden, true);
+    await until(() => old.element("connected-state").textContent === "Presenter connected");
     assert.deepEqual(old.audio.strikes, []);
     await old.dispatch("bell-button");
-    await until(() => old.element("bell-check-hint").hidden);
     assert.deepEqual(old.audio.strikes, [1]);
     assert.deepEqual(display.audio.strikes, []);
     await join(secondDisplay, code(old));
@@ -1115,12 +1105,8 @@ for (const first of ["Timekeeper", "Presenter"]) {
     assert.equal(incoming.element("auto-bells").checked, old.settings().autoBells);
     assert.equal(incoming.element("time-digits").textContent, "08:00");
     assert.equal(old.element("sync-button-label").textContent, "Connect");
-    await until(() => !incoming.element("bell-check-hint").hidden);
-    assert.equal(old.element("bell-check-hint").hidden, true);
-    assert.equal(display.element("bell-check-hint").hidden, true);
     assert.deepEqual(incoming.audio.strikes, []);
     await incoming.dispatch("bell-button");
-    await until(() => incoming.element("bell-check-hint").hidden);
     assert.deepEqual(incoming.audio.strikes, [1]);
     assert.deepEqual(display.audio.strikes, []);
     await incoming.dispatch("start-button");
