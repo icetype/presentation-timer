@@ -375,20 +375,6 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
 
 #sync-error:empty, .handover-actions:has(> :only-child[hidden]) { display: none; }
 
-/* Equal space on each side keeps the label centered when an icon changes. */
-.timer-controls .control, .recovery-actions .button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  column-gap: 0;
-}
-.timer-controls .control > span, .recovery-actions .button > span { grid-area: 1 / 2; justify-self: center; }
-.timer-controls .control > .icon, .recovery-actions .button > .icon,
-.timer-controls .wait-indicator::before {
-  grid-column: 1;
-  grid-row: 1;
-  justify-self: end;
-  margin-inline-end: .25em;
-}
 @media (max-width: 480px) {
   .timer-controls .control, .recovery-actions .button { padding-inline: 4px; }
   .timer-controls .control > .icon, .recovery-actions .button > .icon { display: none; }
