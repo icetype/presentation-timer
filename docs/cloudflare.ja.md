@@ -84,13 +84,13 @@ npx wrangler deploy
 3. **時計係のスマホ**で演台のQRを読み、表示されたリンクを開きます。中継URLはQRと招待リンクに含まれます。
 4. 時計係のスマホで **Start → Pause → Resume** を試し、演台の時間表示が追従することを確かめます。確認後は **Reset** を押し、最初の発表に備えます。
 
-QRを読めないときは演台の **Copy link** でリンクを送り、スマホで開きます。6桁コードで参加する場合は、スマホの **Connect → Server** にも同じ中継URLを入力し、**Join session** 欄に演台のコードを入力して **Join** を押します。
+QRを読めないときは演台の **Copy link** でリンクを送り、スマホで開きます。6桁コードで参加する場合は、スマホの **Connect → Server** にも同じ中継URLを入力し、**Join with a code** 欄に演台のコードを入力して **Join** を押します。
 
 すでに接続中の場合は、発表の合間にTimekeeperで **End session**、Presenterで **Leave** を押してから設定します。時計係を先に準備する場合は、その端末にWorkerのURLを入力して **Timekeeper** を選び、演台でQRを読みます。
 
 ### Cloudflare側のアプリを開く方法
 
-両端末で、発行されたWorkerのHTTPS URL自体を開いて使うこともできます。この場合は **Server欄を空欄**にして、通常どおりCreate session／Joinします。同じ場所にある中継が自動で選ばれます。
+両端末で、発行されたWorkerのHTTPS URL自体を開いて使うこともできます。この場合は **Server欄を空欄**にして、演台で **Connect → Presenter** を選び、時計係の端末でQRを読みます。同じ場所にある中継が自動で選ばれます。
 
 自分のGitHub Pagesを会場用に固定する場合は、`dist/index.html` の `presentation-timer-relay` メタタグの `content` に、そのWorkerのHTTPS URLを設定します。初めて開く両端末で同じ中継先が選ばれます。Timekeeperがブラウザーに保存したサーバー設定は、この既定値より優先されます。
 

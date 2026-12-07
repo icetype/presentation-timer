@@ -84,7 +84,7 @@ In a browser, open that URL with **`/api/health`** appended and check that the r
 3. **On the timekeeper’s phone**, scan the lectern QR code and open the link. The QR code and invitation link include the relay URL.
 4. Try **Start → Pause → Resume** on the phone and check that the lectern display follows. Select **Reset** to prepare for the first talk.
 
-If you cannot scan the QR code, select **Copy link** at the lectern and open the link on the phone. To join by six-digit code, enter the same relay URL under **Connect → Server** on the phone, enter the lectern’s code in the **Join session** field, and select **Join**.
+If you cannot scan the QR code, select **Copy link** at the lectern and open the link on the phone. To join by six-digit code, enter the same relay URL under **Connect → Server** on the phone, enter the lectern’s code in the **Join with a code** field, and select **Join**.
 
 If already connected, wait until between talks, then select **End session** on the timekeeper and **Leave** on the presenter before configuring the relay. If the Timekeeper is ready first, enter the Worker URL there, select **Timekeeper**, and scan its QR code at the lectern.
 

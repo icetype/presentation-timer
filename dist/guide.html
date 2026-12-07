@@ -33,11 +33,12 @@
         <h2>ON THIS PAGE</h2>
         <ul>
           <li><a href="#quick-start">Start a talk</a></li>
-          <li><a href="#bell-times">Set the bell times</a></li>
+          <li><a href="#bell-times">Set the times and bells</a></li>
           <li><a href="#timer-sound">Clock and bell signals</a></li>
           <li><a href="#two-screens">Connect the lectern display</a></li>
           <li><a href="#handover">Change timekeepers</a></li>
-          <li><a href="#connections">Reconnect or reload</a></li>
+          <li><a href="#connections">If the connection drops</a></li>
+          <li><a href="#reload">After reloading a tab</a></li>
           <li><a href="#troubleshooting">Troubleshooting</a></li>
           <li><a href="#shortcuts">Keyboard shortcuts</a></li>
         </ul>
@@ -45,34 +46,31 @@
       <main>
         <section id="quick-start" aria-labelledby="quick-start-title">
           <h2 id="quick-start-title">Start a talk</h2>
-          <p>For one device, start here. If you also use a lectern display, <a href="#two-screens">connect the devices first</a>, then follow these steps on the phone.</p>
           <ol class="steps">
-            <li><strong>Choose a preset</strong>At the top, select <b>Short talk</b> (12 minutes + 3 for Q&amp;A), <b>Standard talk</b> (20 + 5), or <b>Long talk</b> (30 + 10). You can also <a href="#bell-times">set your own times</a>.</li>
-            <li><strong>Check the sound</strong>Press <b>Ring bell</b> on the timekeeper’s device. This is where the bells will sound.</li>
-            <li><strong>Press Start when the talk begins</strong>The timer switches to Q&amp;A and then overtime automatically. Use <b>Pause</b> and <b>Resume</b> during a talk. Use <b>Reset</b> to get ready for the next one.</li>
+            <li><strong>Choose a preset at the top of the screen</strong>Short talk gives you 12 minutes plus 3 for Q&amp;A, Standard talk 20 + 5, and Long talk 30 + 10. You can <a href="#bell-times">adjust all the preset times</a>.</li>
+            <li><strong>Check the display and sound</strong>If you’re using a lectern display, <a href="#two-screens">connect it to the timekeeper</a> before the talk. Press <b>Ring bell</b> on the timekeeper’s device to check the sound.</li>
+            <li><strong>Press Start when the talk begins</strong>The timer switches to Q&amp;A and then overtime automatically. Use <b>Pause</b> to stop briefly and <b>Resume</b> to continue.</li>
+            <li>For the next speaker, just press <b>Reset</b>, then press <b>Start</b> when their talk begins.</li>
           </ol>
-          <p>On a narrow screen, use the sliders icon for <b>Settings</b> and the monitor icon for <b>Display</b>. On one device, select <b>Display</b> for a larger clock and <b>Exit display</b> to return to the controls.</p>
-          <a class="overview" href="./timer-overview-en.svg?v=584b989116a0" target="_blank" rel="noopener">
-            <img src="./timer-overview-en.svg?v=584b989116a0" width="1200" height="1480" alt="Presets, presenter displays, bell signals, timer colors and timekeeper handover">
+          <p>On a single device, select <b>Display</b> (the monitor icon) for a larger clock. Select <b>Exit display</b> to return to the controls.</p>
+          <a class="overview" href="./timer-overview-en.svg?v=08854d6af1c3" target="_blank" rel="noopener">
+            <img src="./timer-overview-en.svg?v=08854d6af1c3" width="1200" height="1480" alt="Presets, presenter displays, bell signals, timer colors and timekeeper handover">
             <span>Open full-size diagram ↗</span>
           </a>
-          <p class="subtle">When you open Help from the timer, close it with × or <kbd>Esc</kbd>. Timing continues while you read.</p>
         </section>
 
         <section id="bell-times" aria-labelledby="bell-times-title">
-          <h2 id="bell-times-title">Set the bell times</h2>
-          <p>On the timekeeper’s device, choose the preset to edit and open <b>Settings</b>. Each bell time is the <strong>elapsed time from the start of the talk</strong>.</p>
+          <h2 id="bell-times-title">Set the times and bells</h2>
+          <p>Choose the preset to edit and open <b>Settings</b> (the sliders icon). Enter each bell time in minutes and seconds as <strong>elapsed time from the start of the talk</strong>, then select <b>Save preset</b>.</p>
           <div class="example">
-            <h3>Example: a 10-minute talk + 5 minutes of Q&amp;A</h3>
+            <h3>Example: 20-minute talk, five minutes of Q&amp;A, two-minute reminder</h3>
             <dl class="time-example">
-              <div><dt>Reminder · 1 bell</dt><dd>08:00</dd></div>
-              <div><dt>Talk ends · 2 bells</dt><dd>10:00</dd></div>
-              <div><dt>Q&amp;A ends · 3 bells</dt><dd>15:00</dd></div>
+              <div><dt>Reminder · 1 bell</dt><dd>18:00</dd></div>
+              <div><dt>Talk ends · 2 bells</dt><dd>20:00</dd></div>
+              <div><dt>Q&amp;A ends · 3 bells</dt><dd>25:00</dd></div>
             </dl>
-            <p>The countdown starts at <b>10:00</b> and turns yellow after eight minutes. At the end of the talk, the orange Q&amp;A countdown starts at <b>05:00</b>.</p>
+            <p>For five minutes of Q&amp;A after a 20-minute talk, enter their total, <b>25:00</b>, for <b>Q&amp;A ends</b>.</p>
           </div>
-          <p>Enter minutes in <b>min</b> and seconds in <b>sec</b>. Seconds must be from 00 to 59, and each bell time must be later than the one before it. Select <b>Save preset</b> to apply the changes.</p>
-          <p><strong>Choosing a different preset or saving a changed name or time resets and stops the timer.</strong> Press <b>Start</b> to begin again.</p>
           <div class="table-scroll">
             <table>
               <caption>Default presets — names and times can be changed</caption>
@@ -84,8 +82,10 @@
               </tbody>
             </table>
           </div>
-          <h3>Saved settings</h3>
-          <p>This browser saves the presets and sound settings for this site. They remain after you close the page and are removed if you clear site data.</p>
+          <p>Switching presets or saving a change to a preset’s name or times resets the clock.</p>
+          <h3>Adjust the bell sound</h3>
+          <p>Use <b>Auto bells</b> to turn scheduled bells on or off. Adjust <b>Bell volume</b> for both automatic and manual bells, then select <b>Test bell</b> to hear the result. You can change the sound settings during a talk.</p>
+          <p>This browser saves your presets and sound settings for the next time you use the timer.</p>
         </section>
 
         <section id="timer-sound" aria-labelledby="timer-sound-title">
@@ -109,74 +109,99 @@
             </article>
           </div>
           <h3>The time bar</h3>
-          <p>White is the time before the reminder, yellow is the rest of the presentation, orange is Q&amp;A, and red is overtime. <strong>The widths of the white, yellow, and orange segments are proportional to their durations.</strong> Numbers in the white, yellow and orange sections show their durations. The <b>▼</b> marks the current position. Vertical lines mark the start, the end of the talk, and the end of Q&amp;A.</p>
+          <p>White is the time before the reminder, yellow is the rest of the presentation, orange is Q&amp;A, and red is overtime. <strong>The width and label of each white, yellow, or orange segment show its duration.</strong> The <b>▼</b> marks the current position. Vertical lines mark the start, the end of the talk, and the end of Q&amp;A.</p>
           <p>The overtime clock continues counting up after the marker reaches the right edge. The <b>OVERTIME</b> label gently pulses during overtime.</p>
           <h3>Controls and bells</h3>
           <dl class="controls">
-            <div><dt>Pause / Resume</dt><dd>Pause and continue from the same point. <b>PAUSED</b> appears while the timer is paused.</dd></div>
-            <div><dt>Reset</dt><dd>Return to the beginning and stop, ready for the next talk. A connected session keeps the same code.</dd></div>
-            <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> Press three times for three strikes. It also works with Auto bells turned off.</dd></div>
-            <div><dt>Auto bells</dt><dd>Turn scheduled bells on or off in Settings. Adjust <b>Bell volume</b> for both automatic and manual bells. Select <b>Test bell</b> to hear the result. Changing sound settings does not reset the timer.</dd></div>
+            <div><dt>Pause / Resume</dt><dd>Pause or resume the timer.</dd></div>
+            <div><dt>Reset</dt><dd>Stop the timer and return to the starting time.</dd></div>
+            <div><dt>Ring bell</dt><dd><strong>One press, one strike.</strong> It also works with Auto bells turned off.</dd></div>
           </dl>
-          <p><strong>During sync, bells play only on the Timekeeper.</strong> Keep the timekeeper tab visible and both devices awake throughout the session. See <a href="#reload">After reloading a tab</a> to enable bells again.</p>
+          <p><strong>When devices are connected, bells sound on the timekeeper’s device.</strong> Keep the timer tab in the foreground during the talk.</p>
         </section>
 
         <section id="two-screens" aria-labelledby="two-screens-title">
           <h2 id="two-screens-title">Connect the lectern display</h2>
-          <p>Connect both devices to the internet when using the public app. One timekeeper’s phone can control several displays.</p>
+          <p><strong>One Timekeeper can control multiple Presenter displays.</strong> For most setups, connect each device to the internet.</p>
           <ol class="steps">
             <li><strong>Open the timer at the lectern</strong>Select <b>Connect</b>, then <b>Presenter</b>. A QR code appears on the lectern screen.</li>
-            <li><strong>Scan with the timekeeper’s phone</strong>Scan the lectern QR code with the phone’s camera and open the link. The phone becomes the <b>Timekeeper</b>, which controls the timer and sounds the bells.</li>
-            <li><strong>Check the display</strong>Choose a preset on the phone. When the lectern shows the same time, press <b>Ring bell</b> on the phone to check the sound before the talk.</li>
+            <li><strong>Connect the timekeeper’s phone</strong>Choose one of these methods.
+              <ul>
+                <li><b>QR code</b>. Scan the lectern’s QR code with the phone’s camera and open the link.</li>
+                <li><b>Invitation link</b>. Select <b>Copy link</b> at the lectern, send the link to the phone, and open it there.</li>
+                <li><b>Six-digit code</b>. Open the timer on the phone and select <b>Connect</b>. Under <b>Join with a code</b>, enter all six digits from the lectern screen, including any leading zero, and select <b>Join</b>.</li>
+              </ul>
+            </li>
+            <li><strong>Check the display</strong>When the phone and the lectern show the same remaining time, you’re ready to start.</li>
           </ol>
           <details>
-            <summary>If you cannot scan the QR code</summary>
-            <div><p>Select <b>Copy link</b> at the lectern and open the link on the phone. To join with a code, select <b>Connect</b> on the phone, enter all six digits from the lectern screen (including any leading zero) in the <b>Join with a code</b> field, and select <b>Join</b>.</p></div>
+            <summary>Add another display (for example, at the session chair’s table)</summary>
+            <div><p>Once the lectern is connected, tap the <b>six-digit code</b> at the top of the timekeeper’s phone. Scan the QR code with the device you want to add and open the link. Use the same QR code for each additional display.</p></div>
           </details>
           <details>
             <summary>If you set up the phone first</summary>
-            <div><p>Select <b>Connect → Timekeeper</b> on the phone. At the lectern, open the invitation link or join using the six-digit code on the phone. You can also scan the QR code if the lectern device has a camera.</p></div>
+            <div><p>If you’re using several displays, such as one at the lectern and another at the session chair’s table, it’s easier to set up the timekeeper’s phone first. On the phone, select <b>Connect → Timekeeper</b>. Then <b>scan the same QR code once on each display</b> and open the link.</p></div>
           </details>
-          <p>Normally, leave <b>Server</b> blank (Automatic). If <a href="#relay">the devices cannot connect on venue Wi-Fi</a>, you can use a relay or mobile data.</p>
-          <p>A connected display shows the timekeeper’s settings. Selecting <b>Leave</b> returns it to its own preset.</p>
+          <p>If the devices cannot connect on venue Wi-Fi, first switch one device (such as the timekeeper’s phone) to mobile data and try the QR code again. <a href="#relay">Keeping both devices on venue Wi-Fi</a></p>
           <h3>Between talks and at the end of the session</h3>
-          <p>For the next talk, select <b>Reset</b> on the phone. The connection and code stay active. To disconnect one display, select <b>Connection → Leave</b> on that display. To end sharing for everyone, select the six-digit code at the top of the phone’s screen, then <b>End session</b>.</p>
+          <ul>
+            <li><b>Prepare for the next talk.</b> Select <b>Reset</b> on the timekeeper’s device.</li>
+            <li><b>Disconnect one display.</b> Select <b>Connection → Leave</b> on that display. It returns to its own preset.</li>
+            <li><b>End sharing for everyone.</b> On the timekeeper’s device, select the <b>six-digit code → End session</b>.</li>
+          </ul>
         </section>
 
         <section id="handover" aria-labelledby="handover-title">
           <h2 id="handover-title">Change timekeepers</h2>
-          <p>If both timekeepers use the same phone, simply pass it on. To switch phones during a break, follow these two steps.</p>
+          <p>If the next timekeeper will use the same phone, just pass it over. To switch devices between talks, use <b>Hand over</b>. If the timekeeper loses connection during a talk, <a href="#connections">reconnect to keep the current time</a>.</p>
           <ol class="steps">
-            <li><strong>Show the handover QR on the outgoing phone</strong>Leave the lectern display open. Select the six-digit code at the top of the outgoing phone’s screen, then <b>Hand over</b>. If the timer is running or paused, select <b>Reset &amp; hand over</b> to confirm the reset.</li>
+            <li><strong>Show the handover QR on the outgoing phone</strong>Keep the timer visible at the lectern. On the outgoing phone, tap the six-digit code at the top, then <b>Hand over</b>. If the timer is running or paused, select <b>Reset &amp; hand over</b> to confirm the reset.</li>
             <li><strong>Scan with the incoming phone</strong>Scan the handover QR with the camera and open the link. Once a display connects to the new phone, <b>Handover complete</b> appears briefly and both phones return to the timer automatically.</li>
           </ol>
           <p>The new phone receives the names and times of all three presets, the selected preset, bell volume, and <b>Auto bells</b>. Press <b>Ring bell</b> to check the sound on the new phone.</p>
           <details>
-            <summary>If you cannot scan the QR code or the transfer is still pending</summary>
-            <div><p>You can use the handover invitation link or six-digit code. With a relay, the QR and link include its URL. When joining by code, enter the same relay URL on the new phone. The handover code lasts 10 minutes. The outgoing timekeeper can select <b>Cancel handover</b> while waiting. At least one display must connect to the new phone. Bring the lectern timer tab to the foreground. If a display stays offline after the transfer, use the new phone’s QR to reconnect it.</p></div>
+            <summary>If the incoming timekeeper cannot scan the QR code</summary>
+            <div>
+              <p><b>Use a link.</b> On the outgoing phone, tap <b>Copy link</b> and send the link to the incoming timekeeper. Open it on the new phone.</p>
+              <p><b>Use a six-digit code.</b> On the new phone, open <b>Connect</b>. If the session uses a relay, enter the same URL under <b>Server</b>. Under <b>Join with a code</b>, enter the handover code from the outgoing phone and tap <b>Join</b>. The code is valid for 10 minutes.</p>
+            </div>
+          </details>
+          <details>
+            <summary>If the handover is still pending</summary>
+            <div>
+              <p>After the incoming timekeeper scans the handover QR code and opens the link, <strong>open the browser at the lectern and select the timer tab.</strong> Unlock the lectern device first if needed. The handover finishes automatically when one display connects to the new timekeeper’s phone.</p>
+              <p><b>If another display stays offline:</b> Tap the six-digit code at the top of the new timekeeper’s phone. Scan the QR code with that display and open the link.</p>
+              <p><b>To cancel the handover:</b> Select <b>Cancel handover</b> on the outgoing phone while the button is available.</p>
+            </div>
           </details>
         </section>
 
         <section id="connections" aria-labelledby="connections-title">
-          <h2 id="connections-title">Reconnect or reload</h2>
-          <dl class="controls">
-            <div><dt>Scan with the timekeeper device</dt><dd>On the lectern display, this means the invitation is ready. Scan its QR with the timekeeper’s phone and open the link.</dd></div>
-            <div><dt>Scan with the presenter device</dt><dd>Scan the QR on the timekeeper’s screen with the lectern device. If the lectern has no camera, open the invitation link or enter the six-digit code there.</dd></div>
-            <div><dt>Presenter online / Presenter connected</dt><dd>On the timekeeper’s device, either message means at least one display is connected.</dd></div>
-            <div><dt>Yellow Reconnect on the timekeeper</dt><dd>All previously connected displays are offline. Bring the timer tab to the foreground on both devices. On a relay, this message normally appears about five to seven seconds after the last contact.</dd></div>
-            <div><dt>Yellow Reconnect on the presenter</dt><dd>The lectern has lost contact with the timekeeper and uses the last timing state it received. When the original timekeeper reconnects, the lectern follows its clock, including any pause, resume or reset during the interruption.</dd></div>
-          </dl>
-          <h3>If you close a tab</h3>
-          <p><strong>Reopen the timer in the same browser on that device.</strong> If the session is still active and the browser has its connection details, the timekeeper returns to the controls and the lectern returns to the display. If both tabs were closed, reopen the timer on both devices.</p>
-          <p>If the timekeeper does not return automatically, select <b>Reconnect</b> on the reconnecting lectern display and scan its QR on the device that will control the timer. Open the link. If the original browser still has its connection details, you can also enter the lectern’s six-digit code under <b>Connect → Join with a code</b> in that browser. For a planned change of timekeeper, use <a href="#handover">Hand over</a>.</p>
-          <p>In another browser, open the same QR link to take over the elapsed time, running or paused state, and all three timekeeper presets from that lectern, including their names, bell times, and the current selection. To use additional displays, reconnect them using the new timekeeper’s QR.</p>
+          <h2 id="connections-title">If the connection drops</h2>
+          <p>On both the timekeeper’s device and the lectern display, open the browser and select the timer tab. Unlock either device first if needed. If you closed the tab, open the timer page again in the same browser. The devices usually reconnect automatically.</p>
+          <h3>If the timekeeper stays offline</h3>
+          <p><strong>Select Reconnect on the lectern display.</strong> On the device you want to use as timekeeper, scan the QR code and open the link.</p>
+          <p>Even in a different browser, you can pick up the elapsed time, running or paused state, and all three presets from the lectern. The same preset stays selected. To reconnect other displays, use the new timekeeper’s QR code.</p>
           <h3>If the lectern display stays offline</h3>
-          <p>On the timekeeper, select <b>Reconnect</b> (the <b>six-digit code</b> if another presenter is online). Scan its QR code on the lectern device and open the link to show the timekeeper’s current clock. If the lectern has no camera, select <b>Copy link</b> on the phone and open that link at the lectern.</p>
-          <p>To enter the code manually, select <b>Reconnect → Leave</b> at the lectern if it is still reconnecting. Open <b>Connect</b>, enter the timekeeper’s six-digit code in <b>Join with a code</b>, and select <b>Join</b>. If using a relay, enter the same URL under <b>Server</b>.</p>
-          <p>If the timekeeper’s device loses its relay connection, select <b>Continue on this device</b> to keep timing on that device alone. Create a new session to share again, or if the session has expired (24 hours after creation).</p>
-          <h3 id="reload">After reloading the same tab</h3>
-          <p>The lectern display reconnects automatically. If you reload both tabs, the display returns when the timekeeper’s tab reconnects.</p>
-          <p>On the timekeeper’s device, a running timer keeps advancing during the reload. Select <b>Continue</b> to enable bells again. A paused timer stays paused until you select <b>Resume</b>.</p>
+          <p><strong>Select Reconnect on the timekeeper’s device.</strong> If another display is connected, select the <b>six-digit code</b> at the top. Scan the QR code at the lectern and open the link. The display shows the timekeeper’s current clock, including any pause, resume, or reset made while disconnected.</p>
+          <details>
+            <summary>If you cannot scan the QR code</summary>
+            <div id="recovery-code">
+              <p>Select <b>Copy link</b> on the device showing the QR code. Open that link on the device you want to reconnect.</p>
+              <p><b>To reconnect with a six-digit code</b></p>
+              <ul>
+                <li><b>Timekeeper:</b> Use the original browser with its saved connection details. If you are switching browsers, open the invitation link from the lectern.</li>
+                <li><b>Lectern display:</b> If the display shows a yellow <b>Reconnect</b> button, select <b>Reconnect → Leave</b> there first.</li>
+              </ul>
+              <p>On the device you’re reconnecting, open <b>Connect</b>. If the session uses a relay, enter the same URL under <b>Server</b>. Enter the other device’s six-digit code under <b>Join with a code</b> and tap <b>Join</b>.</p>
+            </div>
+          </details>
+          <details>
+            <summary>If the session expires or the relay is unavailable</summary>
+            <div><p>Sessions expire 24 hours after creation. Start a new session if yours has expired. If the relay disconnects, the timekeeper can select <b>Continue on this device</b> to keep timing locally. Start a new session when you want to share again.</p></div>
+          </details>
+          <h3 id="reload">After reloading a tab</h3>
+          <p>A running timer keeps advancing. Select <b>Continue</b> on the timekeeper to enable bells again. A paused timer stays paused until you select <b>Resume</b>. The lectern display reconnects to the timekeeper automatically.</p>
         </section>
 
         <section id="troubleshooting" aria-labelledby="troubleshooting-title">
@@ -187,11 +212,17 @@
           </details>
           <details id="connection-help">
             <summary>The devices cannot connect on the same Wi-Fi</summary>
-            <div id="relay">
-              <p>University and conference Wi-Fi networks sometimes block direct connections between devices. To keep both on venue Wi-Fi, use a relay server both can reach.</p>
-              <p>On the device sending the invitation, enter the relay URL under <b>Connect → Server</b> before creating the session. The QR and invitation link include the URL. When joining by six-digit code, enter the same URL under <b>Server</b> on the joining device too. <a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.en.md" target="_blank" rel="noopener">Set up a Cloudflare relay</a></p>
-              <p>If you have no relay, switch either device to mobile data and reconnect. With one timekeeper and one display on a stable connection, relay traffic is about 2.8 MB per device per hour. With a direct connection, timer messages alone total about 1.5 MB per device per hour.</p>
-              <p>Without internet access, run a local relay on a LAN that both devices can reach. <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#local" target="_blank" rel="noopener">Local hosting instructions</a></p>
+            <div>
+              <p><strong>First, switch one device to mobile data and try connecting again with the QR code.</strong> Leave the other device on venue Wi-Fi.</p>
+              <p>With one timekeeper and one display, a direct connection uses about 1.5 MB of timer data per device per hour.</p>
+              <details>
+                <summary>Optional: keep both devices on venue Wi-Fi</summary>
+                <div id="relay">
+                  <p>If venue Wi-Fi blocks direct connections between devices, you can use a relay server. If the organizer gives you a relay URL, enter it under <b>Connect → Server</b> on the device sending the invitation before choosing a role.</p>
+                  <p>The QR code and invitation link include the URL. If joining by six-digit code, enter the same URL on the joining device. A relay uses about 2.8 MB per device per hour.</p>
+                  <p>Organizers can <a href="https://github.com/icetype/presentation-timer/blob/main/docs/cloudflare.en.md" target="_blank" rel="noopener">set up a Cloudflare relay</a> or, at a venue without internet access, <a href="https://github.com/icetype/presentation-timer/blob/main/README.en.md#local" target="_blank" rel="noopener">host a relay on the local network</a>.</p>
+                </div>
+              </details>
             </div>
           </details>
           <details>
@@ -206,7 +237,7 @@
             <summary>Full screen is unavailable, or the device sleeps</summary>
             <div>
               <p><b>Display</b> provides the large clock even when full screen is unavailable. Where supported, the app prevents automatic screen sleep while timing, in Display view, or during a connected session. Display view and connected sessions are also covered before Start and while paused.</p>
-              <p>Keep the timer tab in the foreground. Some devices or browsers cannot keep the screen awake, so increase the screen timeout in the device settings if needed. A sleeping device may miss updates or bells. After reconnection, the display <a href="#connections">shows the timekeeper’s current clock</a>, including a pause or reset made while it was asleep.</p>
+              <p>Keep the timer tab visible during the talk. Some devices or browsers cannot keep the screen awake, so increase the screen timeout in the device settings if needed. A sleeping device may miss updates or bells. After reconnection, the display <a href="#connections">shows the timekeeper’s current clock</a>, including a pause or reset made while it was asleep.</p>
             </div>
           </details>
           <details>
