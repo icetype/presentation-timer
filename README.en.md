@@ -35,6 +35,8 @@ Each segment of the progress bar shows its duration when the label fits. **▼**
 
 Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of **Ring bell** sounds one strike, even with automatic bells off. Adjust **Bell volume** for both and use **Test bell** to hear the result. Sound changes take effect and are saved immediately; **Save preset** is not needed. If the bell is silent, check Silent mode on iPhone or media volume on Android.
 
+If **Resume sound** appears on the timekeeper after waking or unlocking the device, or returning from another tab, press it to enable bells again. This also applies when using just one device.
+
 This browser saves presets and sound settings for the next time you open the page. Keep the timer tab visible during the talk.
 
 <a id="connect"></a>
@@ -104,6 +106,8 @@ When using a six-digit code, enter the same relay URL under **Connect → Server
 ### If the connection drops during a talk
 
 On both the timekeeper’s device and the lectern display, open the browser and select the timer tab. Unlock either device first if needed. If you closed the tab, open the timer page again in the same browser. The devices usually reconnect automatically.
+
+**The clock may be running normally while bell audio is still suspended.** If **Resume sound** appears on the timekeeper, press it to enable bells again. This does not pause or reset the timer.
 
 If a device stays offline, show the QR code on the other device.
 

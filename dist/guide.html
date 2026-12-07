@@ -177,6 +177,8 @@
         <section id="connections" aria-labelledby="connections-title">
           <h2 id="connections-title">If the connection drops</h2>
           <p>On both the timekeeper’s device and the lectern display, open the browser and select the timer tab. Unlock either device first if needed. If you closed the tab, open the timer page again in the same browser. The devices usually reconnect automatically.</p>
+          <h3 id="resume-sound">Bell audio after waking or reconnecting</h3>
+          <p>After waking or unlocking the device, returning from another tab, or reconnecting, press <b>Resume sound</b> on the timekeeper if it appears. The clock may be running normally while bell audio still needs to be enabled again. <b>Resume sound only enables audio; it does not pause or reset the timer.</b> This also applies when using just one device.</p>
           <h3>If a device stays offline</h3>
           <ul>
             <li><b>Reconnect the timekeeper.</b> Select <b>Reconnect</b> at the lectern.</li>
@@ -190,7 +192,7 @@
             <div><p>Sessions expire 24 hours after creation. Start a new session if yours has expired. If the relay disconnects, the timekeeper can select <b>Continue on this device</b> to keep timing locally. Start a new session when you want to share again.</p></div>
           </details>
           <h3 id="reload">After reloading a tab</h3>
-          <p>After reloading the same tab, a running timer keeps advancing. Select <b>Continue</b> on the timekeeper to enable bells again. A paused timer stays paused until you select <b>Resume</b>. Select <b>Reset</b> to return to the starting time. The lectern display reconnects to the timekeeper automatically.</p>
+          <p>After reloading the same tab, a running timer keeps advancing. Select <b>Continue</b> on the timekeeper to enable bells again. A paused timer stays paused; select <b>Resume</b> to enable bells and resume timing. Select <b>Reset</b> to return to the starting time. The lectern display reconnects to the timekeeper automatically.</p>
           <p>When using one device without a shared session, closing the tab and opening a new one may lose the current timing. Keep the tab open during a talk. Your saved presets and sound settings remain.</p>
         </section>
 
@@ -198,7 +200,10 @@
           <h2 id="troubleshooting-title">Troubleshooting</h2>
           <details>
             <summary>The bell is silent</summary>
-            <div><p>Press <b>Ring bell</b> on the <b>timekeeper</b>. If you hear nothing, check the device volume, the volume slider in <b>Settings</b>, the audio output, and whether the tab is muted. Turn off Silent mode on iPhone or turn up media volume on Android. If the manual bell works but scheduled bells are silent, turn on <b>Settings → Auto bells</b>.</p></div>
+            <div>
+              <p>If <b>Resume sound</b> appears after waking or reconnecting, press it on the timekeeper to <a href="#resume-sound">enable bells again</a>.</p>
+              <p>Press <b>Ring bell</b> on the <b>timekeeper</b> to check the sound. If you hear nothing, check the device volume, the volume slider in <b>Settings</b>, the audio output, and whether the tab is muted. Turn off Silent mode on iPhone or turn up media volume on Android. If the manual bell works but scheduled bells are silent, turn on <b>Settings → Auto bells</b>.</p>
+            </div>
           </details>
           <details id="connection-help">
             <summary>If the devices cannot connect on venue Wi-Fi</summary>
@@ -233,6 +238,7 @@
             <div>
               <p><b>Display</b> provides the large clock even when full screen is unavailable. Where supported, the app prevents automatic screen sleep while timing, in Display view, or during a connected session. Display view and connected sessions are also covered before Start and while paused.</p>
               <p>Keep the timer tab visible during the talk. Some devices or browsers cannot keep the screen awake, so increase the screen timeout in the device settings if needed. A sleeping device may miss updates or bells. After reconnection, the display <a href="#connections">shows the timekeeper’s current clock</a>, including a pause or reset made while it was asleep.</p>
+              <p>If <b>Resume sound</b> appears on the timekeeper, press it to <a href="#resume-sound">enable bells again</a>. Restoring the display may not restore audio.</p>
             </div>
           </details>
           <details>
