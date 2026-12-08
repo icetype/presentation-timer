@@ -309,7 +309,7 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
   border-top-color: var(--accent);
   border-radius: 50%;
 }
-.wait-indicator::before {
+.wait-indicator::before, .command-pending::after {
   content: "";
   display: inline-block;
   box-sizing: border-box;
@@ -321,6 +321,9 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
   border-right-color: transparent;
   border-radius: 50%;
 }
+/* Overlay progress without replacing the pressed button's label or icon. */
+.command-pending { position: relative; }
+.command-pending::after { position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; pointer-events: none; }
 /* Reserve matching space after a centered status so its text does not shift. */
 #sync-title.wait-indicator, #connected-state.wait-indicator, #recovery-message.wait-indicator,
 .save-preset.wait-indicator {
@@ -334,7 +337,7 @@ body.recovery-open .timer-face, body.recovery-open .timer-controls { visibility:
 .wait-indicator:not(.button):not(#sync-title, #connected-state, #recovery-message)::before { margin-inline-end: .4em; }
 .button.wait-indicator > .icon { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .wait-indicator::before, .handover-spinner { animation: handover-spin .8s linear infinite; }
+  .wait-indicator::before, .command-pending::after, .handover-spinner { animation: handover-spin .8s linear infinite; }
 }
 @keyframes handover-spin { to { transform: rotate(360deg); } }
 .handover-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }

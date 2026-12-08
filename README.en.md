@@ -114,9 +114,9 @@ If a device stays offline, show the QR code on the other device.
 - **Reconnect the timekeeper.** Select **Reconnect** at the lectern.
 - **Reconnect the lectern display.** Select **Reconnect** on the timekeeper’s device (the **six-digit code** at the top if another display is connected).
 
-On the device you’re reconnecting, scan the QR code, open the link sent via **Copy link**, or select **Connect** and enter the six-digit code shown on the other device. To take over as timekeeper in a different browser, use the QR code or link from the lectern. The new browser picks up the lectern’s last known timer state and all three presets.
+On the device you want to reconnect, scan the QR code on the other device or open the link shared via **Copy link**. If you open it in a different browser as timekeeper, it picks up the lectern’s last known timer state and all three presets.
 
-To reconnect the timekeeper by code, use the original browser with its saved connection details. When reconnecting the lectern display by code, select **Reconnect → Leave** on that display first if its Reconnect button is yellow.
+To use a six-digit code, select **Connect** and enter the code shown on the other device. As timekeeper, use the original browser with its saved connection. If the lectern shows a yellow **Reconnect** button, select **Reconnect → Leave** there before entering the code.
 
 [After reloading a tab](https://icetype.github.io/presentation-timer/guide.html#reload)
 

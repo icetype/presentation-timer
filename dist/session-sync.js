@@ -568,6 +568,7 @@
       clearTimeout(this._pollTimer);
       this._pollTimer = null;
       const epoch = this._epoch;
+      const stateAtRequest = this._state;
       const poll = (async () => {
         try {
           // Acknowledge only a state this Presenter has already accepted. The
@@ -585,7 +586,13 @@
           this._emit();
           return this.getView();
         } catch (error) {
-          if (epoch === this._epoch) { this._handleError(error); this._emit(); }
+          // A newer command can confirm the room while an earlier poll is in flight.
+          const transient = error.code === "NETWORK_ERROR" || error.code === "TIMEOUT" || error.status >= 500;
+          const superseded = this._state !== stateAtRequest && this._status === "connected";
+          if (epoch === this._epoch && !(superseded && transient)) {
+            this._handleError(error);
+            this._emit();
+          }
           throw error;
         } finally {
           if (epoch === this._epoch) { this._pollInFlight = null; this._schedulePoll(); }

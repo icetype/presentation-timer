@@ -772,6 +772,27 @@ for (const terminal of [
   });
 }
 
+test("a failed older poll cannot disconnect a host after a confirmed pause", async (t) => {
+  let rejectPoll;
+  const f = fixture(t, ({ request, answer }) => {
+    if (request.method === "POST") return answer({ state: state({ revision: 2, status: "paused" }) });
+    if (f.client.getView().state) return new Promise((_, reject) => { rejectPoll = reject; });
+    return answer({ state: state({ revision: 1, status: "running" }) });
+  });
+  await f.client.restore({ code: "012345", hostToken: TOKEN, sessionId: SESSION_ID });
+  const older = f.client.refresh();
+  await f.client.command("pause");
+  rejectPoll(new Error("Old request timed out"));
+  await assert.rejects(older, { code: "NETWORK_ERROR" });
+  assert.equal(f.client.getView().connectionStatus, "connected");
+  assert.equal(f.client.getView().state.status, "paused");
+
+  const fresh = f.client.refresh();
+  rejectPoll(new Error("Connection lost"));
+  await assert.rejects(fresh, { code: "NETWORK_ERROR" });
+  assert.equal(f.client.getView().connectionStatus, "reconnecting");
+});
+
 test("conflict responses install the latest state and ask the caller to retry", async (t) => {
   const f = fixture(t, ({ request, answer }) => request.method === "POST"
     ? answer({ state: state({ revision: 3, status: "paused", elapsedAtAnchorMs: 1234 }) }, 409)

@@ -215,7 +215,12 @@
     }
     const bellNumber = passed > syncCueCount && view.running && !isViewer() && !ended && automaticBellHolds === 0 ? passed : null;
     syncCueCount = Math.max(syncCueCount, passed);
-    return { elapsedMs: view.elapsedMs, running: view.running && !ended, ...getPhase(view.elapsedMs, state.preset), bell: bellNumber };
+    // A late HTTP acknowledgement must not let the host countdown overshoot a
+    // pause. A newer revision (including a poll) immediately supplies the clock.
+    const holding = view.connected && view.pending && timerCommand?.client === syncClient
+      && timerCommand.revision === state.revision && timerCommand.holdElapsedMs != null;
+    const elapsedMs = holding ? timerCommand.holdElapsedMs : view.elapsedMs;
+    return { elapsedMs, running: view.running && !ended, ...getPhase(elapsedMs, state.preset), bell: bellNumber };
   }
 
   function controlBlocked(view = sharedView(), pending = view?.pending) {
@@ -1567,7 +1572,7 @@
     const changed = Object.keys(fields).some((key) => current[key] !== edited[key]);
     if (changed) {
       if (shared) {
-        try { await withQuietBells(() => syncClient.command("set-preset", { preset: edited, presets: Transfer.withActivePreset(preferences.presets, edited) })); }
+        try { await withQuietBells(() => sendTimerCommand("set-preset", $("save-preset-button"), { preset: edited, presets: Transfer.withActivePreset(preferences.presets, edited) })); }
         catch (error) { notify(error.message); return false; }
       }
       timer.setPreset(edited);
@@ -1589,7 +1594,7 @@
     if (index === preferences.selectedIndex) return;
     if (isDirty() && !(await applyDraft(false))) return;
     if (state) {
-      try { await withQuietBells(() => syncClient.command("set-preset", { preset: preferences.presets[index], presets: preferences.presets })); }
+      try { await withQuietBells(() => sendTimerCommand("set-preset", tabs[index], { preset: preferences.presets[index], presets: preferences.presets })); }
       catch (error) { notify(error.message); return; }
     }
     preferences.selectedIndex = index;
@@ -1767,7 +1772,7 @@
     const activeTime = shared?.state ? shared.state.status !== "ready"
       : localTimerStarted || state.running || state.elapsedMs > 0;
     const sending = shared?.pending && timerCommand?.client === syncClient && shared.connected;
-    const slowCommand = sending && performance.now() - timerCommand.startedAt >= 250;
+    const slowCommand = sending && shared.state?.revision === timerCommand.revision && performance.now() - timerCommand.startedAt >= 600;
     // Action handlers still reject duplicate commands immediately. Keep the controls
     // visually steady while a connected timekeeper waits for an acknowledgement.
     const blocked = controlBlocked(shared, shared?.pending && !sending);
@@ -1801,9 +1806,9 @@
     $("pause-indicator").hidden = !(activeTime && !state.running);
     const pauseAction = state.running;
     const actionLabel = state.running ? "Pause" : activeTime ? "Resume" : "Start";
-    const startWaiting = sending ? slowCommand && timerCommand.type !== "reset" : Boolean(shared?.pending);
+    const startWaiting = Boolean(shared?.pending && !sending);
+    if (timerCommand) timerCommand.button.classList.toggle("command-pending", Boolean(slowCommand));
     $("start-button").classList.toggle("wait-indicator", startWaiting);
-    $("reset-button").classList.toggle("wait-indicator", Boolean(slowCommand && timerCommand.type === "reset"));
     $("save-preset-button").classList.toggle("wait-indicator", Boolean(shared?.pending && !sending));
     text($("start-label"), startWaiting ? "Syncing…" : actionLabel);
     $("start-icon").querySelector("use").setAttribute("href", pauseAction ? "#i-pause" : "#i-play");
@@ -1812,8 +1817,8 @@
     $("reset-button").disabled = !activeTime || blocked;
     $("bell-button").disabled = isViewer() || Boolean(shared?.state?.awaitingHandover || shared?.state?.handoverCommitted);
     $("test-bell").disabled = $("bell-button").disabled || preferences.volume === 0;
+    $("preset-editor").disabled = blocked || Boolean(sending && timerCommand.type === "set-preset");
     if (blocked !== lastEditingBlocked) {
-      $("preset-editor").disabled = blocked;
       tabs.forEach((tab) => { tab.disabled = blocked; });
       lastEditingBlocked = blocked;
     }
@@ -1879,11 +1884,18 @@
     }
   }
 
-  async function sendTimerCommand(type) {
-    const command = { client: syncClient, type, startedAt: performance.now() };
+  async function sendTimerCommand(type, button, extra) {
+    const view = sharedView();
+    const command = { client: syncClient, type, button, revision: view.state.revision, startedAt: performance.now(),
+      holdElapsedMs: view.running && type !== "start" ? view.elapsedMs : null };
     timerCommand = command;
-    try { await command.client.command(type); }
-    finally { if (timerCommand === command) timerCommand = null; }
+    button.setAttribute("aria-busy", "true");
+    try { await command.client.command(type, extra); }
+    finally {
+      button.setAttribute("aria-busy", "false");
+      button.classList.remove("command-pending");
+      if (timerCommand === command) timerCommand = null;
+    }
   }
 
   async function toggleTimer() {
@@ -1893,8 +1905,8 @@
     if (shared) {
       if (shared.elapsedMs === 0 && !(await applyDraft(false))) return;
       try {
-        if (shared.running) await withQuietBells(() => sendTimerCommand("pause"));
-        else await sendTimerCommand("start");
+        if (shared.running) await withQuietBells(() => sendTimerCommand("pause", $("start-button")));
+        else await sendTimerCommand("start", $("start-button"));
         if (shared.running) stopBells();
         updateWakeLock(true);
       } catch (error) { notify(error.message); }
@@ -1922,15 +1934,20 @@
     const activeTime = view?.state ? view.state.status !== "ready"
       : localTimerStarted || timer.running || timer.getElapsedMs() > 0;
     if (!activeTime) return;
+    const previousFocus = document.activeElement;
     if (view) {
-      try { await withQuietBells(() => sendTimerCommand("reset")); }
+      try {
+        await withQuietBells(() => recoveryPending ? syncClient.command("reset") : sendTimerCommand("reset", $("reset-button")));
+      }
       catch (error) { notify(error.message); return; }
     }
     clearLocalRun();
     stopBells();
     updateWakeLock(true);
     paint(currentState());
-    (document.body.classList.contains("speaker-mode") ? $("timer-panel") : $("start-button")).focus({ preventScroll: true });
+    if (!document.querySelector("dialog[open]") && (document.activeElement === previousFocus || document.activeElement === document.body)) {
+      (document.body.classList.contains("speaker-mode") ? $("timer-panel") : $("start-button")).focus({ preventScroll: true });
+    }
   }
 
   function setSpeakerView(enabled, focusTarget = enabled ? "timer-panel" : "speaker-button") {

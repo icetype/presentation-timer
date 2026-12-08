@@ -942,18 +942,90 @@ test("quick timer commands keep the controls steady; a slow command shows progre
       assert.equal(app.element(id).classList.contains("wait-indicator"), false);
       assert.equal(app.element("preset-editor").disabled, false);
       assert.equal(app.element("sync-button").classList.contains("wait-indicator"), false);
-      if (id === "reset-button") {
-        await app.tick(300);
-        assert.equal(app.element(id).classList.contains("wait-indicator"), true);
-        assert.equal(app.element("start-label").textContent, label);
+      const digits = app.element("time-digits").textContent;
+      client.publish({ elapsedMs: 6000 });
+      await app.tick(800);
+      assert.equal(app.element(id).classList.contains("command-pending"), true);
+      assert.equal(app.element(id).classList.contains("wait-indicator"), false);
+      assert.equal(app.element("start-label").textContent, label);
+      if (id === "start-button") {
+        assert.equal(app.element("time-digits").textContent, digits, "an older poll cannot advance the displayed pause");
+        client.publish({ state: { ...client.view.state, status: "paused", revision: client.view.state.revision + 1 } });
+        assert.notEqual(app.element("time-digits").textContent, digits, "a confirmed pause from polling wins immediately");
+        assert.equal(app.element(id).classList.contains("command-pending"), false);
       }
       finish();
       await click;
       assert.equal(app.element("start-label").textContent, next);
+      assert.equal(app.element(id).classList.contains("command-pending"), false);
       assert.equal(app.element(id).classList.contains("wait-indicator"), false);
     }
     assert.deepEqual(commands, ["pause", "reset"]);
   }
+});
+
+function delayTimerCommand(client) {
+  const command = client.command.bind(client);
+  let finish;
+  client.command = async (type, extra) => {
+    client.publish({ pending: true });
+    await new Promise(resolve => { finish = resolve; });
+    try { return await command(type, extra); }
+    finally { client.publish({ pending: false }); }
+  };
+  return () => finish();
+}
+
+test("a slow recovery reset locks the choices in the visible dialog", async () => {
+  const state = sessionState(LOCAL.presets[0], { status: "running", elapsedAtAnchorMs: 5000 });
+  const app = await appFixture({ transport: "relay", activeSession: {
+    code: state.code, baseUrl: "", transport: "relay", hostToken: "host-token", state,
+  } });
+  checkRecovery(app, true);
+  const finish = delayTimerCommand(app.clients[0]);
+  const reset = app.dispatch("recovery-reset");
+  await flush();
+  for (const id of ["recovery-reset", "recovery-continue", "recovery-silent"]) {
+    assert.equal(app.element(id).disabled, true, id);
+  }
+  assert.ok(app.element("recovery-message").classList.contains("wait-indicator"));
+  finish();
+  await reset;
+  checkRecovery(app, false);
+  assert.equal(app.document.body.dataset.state, "ready");
+});
+
+test("a late reset acknowledgement preserves focus in settings", async () => {
+  const app = await appFixture({ transport: "relay" });
+  await app.create();
+  await app.dispatch("start-button");
+  const finish = delayTimerCommand(app.clients[0]);
+  let focusedStart = false;
+  app.element("start-button").focus = () => { focusedStart = true; };
+  const reset = app.dispatch("reset-button");
+  await flush();
+  await app.dispatch("settings-button");
+  finish();
+  await reset;
+  assert.equal(app.element("settings-dialog").open, true);
+  assert.equal(focusedStart, false);
+});
+
+test("a slow preset save locks the submitted fields until acknowledgement", async () => {
+  const app = await appFixture({ transport: "relay" });
+  await app.create();
+  await app.dispatch("settings-button");
+  app.element("preset-name").value = "New name";
+  await app.dispatch("preset-name", "input");
+  const finish = delayTimerCommand(app.clients[0]);
+  const save = app.dispatch("preset-form", "submit");
+  await flush();
+  assert.equal(app.element("preset-editor").disabled, true);
+  finish();
+  await save;
+  assert.equal(app.element("preset-editor").disabled, false);
+  assert.equal(app.element("settings-dialog").open, false);
+  assert.equal(app.clients[0].getView().state.preset.name, "New name");
 });
 
 test("a disconnected relay Timekeeper can continue locally from the current time", async () => {
