@@ -91,7 +91,7 @@ On each display you want to connect, scan the **same QR code** from the timekeep
 <details>
 <summary>Use a relay server (optional)</summary>
 
-A relay server can sync the timer when venue Wi-Fi blocks direct connections between devices. The venue firewall may also block access to the relay, even if you run it yourself. If that happens, **switch to mobile data.**
+A relay server can sync the timer when venue Wi-Fi blocks direct connections between devices.
 
 If the organizer gives you a relay URL, enter it under **Connect → Server** on the device sending the invitation before choosing a role.
 
@@ -100,6 +100,8 @@ The QR code and invitation link include the relay URL. If the timer won’t open
 When using a six-digit code, enter the same relay URL under **Connect → Server** on the device entering the code. This applies to initial connections, handovers, and reconnections.
 
 [For organizers: set up a Cloudflare relay](docs/cloudflare.en.md)
+
+The venue firewall may also block access to the relay, even if you run it yourself. If that happens, **try connecting over mobile data.**
 
 </details>
 

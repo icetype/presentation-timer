@@ -2,7 +2,7 @@
 
 [日本語](cloudflare.ja.md) · English · [README](../README.en.md)
 
-A relay server can sync the timer when venue Wi-Fi blocks direct connections between devices. The venue firewall may also block access to the relay, even if you run it yourself. If that happens, **switch to mobile data.**
+A relay server can sync the timer when venue Wi-Fi blocks direct connections between devices.
 
 **If an organizer has given you a relay URL**, go straight to [connecting the lectern and the timekeeper’s device](#connect). **If you are setting up the relay**, start with step 1. You will create a relay with Cloudflare Workers and D1 and check that the venue network allows HTTPS access to its URL.
 
@@ -144,6 +144,7 @@ If you maintain your own GitHub Pages copy, publish the updated `dist` files the
 | An update does not appear | Rebuild and redeploy the Worker, update your own GitHub Pages copy if you maintain one, and reload both devices. |
 | The session limit is reached | Up to 1,000 sessions can be stored. End unused sessions from their original timekeeper, or wait for expired records to be removed automatically. |
 | Error 1027 or the free allowance is exhausted | Check account-wide usage in Cloudflare. Relay synchronization remains unavailable until the allowance resets. |
+| The relay is unreachable on venue Wi-Fi | The venue firewall may also block access to the relay, even if you run it yourself. If that happens, **try connecting over mobile data.** |
 
 ## Official references
 
