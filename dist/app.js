@@ -1514,7 +1514,7 @@
     text($("preset-summary-duration"), valid
       ? `${durationLabel(preset.talkEnd)} talk + ${durationLabel(preset.sessionEnd - preset.talkEnd)} Q&A` : "");
     text($("preset-summary-reminder"), valid
-      ? `Reminder ${durationLabel(preset.talkEnd - preset.warning)} before end` : "");
+      ? `Reminder: ${durationLabel(preset.talkEnd - preset.warning)} before talk ends` : "");
   }
 
   function renderPresets() {

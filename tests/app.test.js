@@ -1013,7 +1013,7 @@ test("audio startup does not flash Resume sound, and failed resuming leaves it a
 test("the settings summary previews timings without saving or resetting and clears invalid values", async () => {
   const app = await appFixture();
   assert.equal(app.element("preset-summary-duration").textContent, "2 min talk + 1 min Q&A");
-  assert.equal(app.element("preset-summary-reminder").textContent, "Reminder 0m 30s before end");
+  assert.equal(app.element("preset-summary-reminder").textContent, "Reminder: 0m 30s before talk ends");
   await app.dispatch("start-button");
   await app.tick(1500);
   const time = app.element("time-digits").textContent;
@@ -1038,7 +1038,7 @@ test("the settings summary previews timings without saving or resetting and clea
   assert.equal(app.element("preset-summary-duration").textContent, "2 min talk + 1 min Q&A");
   await app.dispatch("preset-tab-1");
   assert.equal(app.element("preset-summary-duration").textContent, "5 min talk + 2 min Q&A");
-  assert.equal(app.element("preset-summary-reminder").textContent, "Reminder 1 min before end");
+  assert.equal(app.element("preset-summary-reminder").textContent, "Reminder: 1 min before talk ends");
   assert.equal(app.document.body.dataset.state, "ready", "preset selection still resets immediately");
 });
 

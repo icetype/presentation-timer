@@ -129,6 +129,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 input[aria-invalid="true"] { border-color: var(--red) !important; }
 .preset-summary { min-height: 2.8em; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.4; text-align: center; font-variant-numeric: tabular-nums; }
 .preset-summary > span { display: block; }
+.preset-summary > span:first-child { color: var(--text); font-weight: 700; }
 .save-preset { width: 100%; margin-top: 16px; font-size: 18px; }
 .sound-settings { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px; }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-size: 18px; cursor: pointer; }
