@@ -209,14 +209,15 @@
             <summary>If the devices cannot connect on venue Wi-Fi</summary>
             <div>
               <ol id="venue-network">
-                <li>Switch one device to mobile data and try connecting again.</li>
-                <li>If that fails, switch the device still on venue Wi-Fi to a phone hotspot.</li>
+                <li><strong>First, switch the phone to mobile data.</strong> Turn off Wi-Fi on the phone, then try connecting the timer again.</li>
+                <li><strong>If that fails, switch the remaining devices to mobile data too.</strong> For a tablet or laptop, try connecting it to that phone’s hotspot. If it still won’t connect, try another phone’s hotspot.</li>
               </ol>
               <p>With one timekeeper and one display, direct timer messages total about 1.5 MB per device per hour. Page loads, network overhead, and reconnections add to this estimate.</p>
               <details>
                 <summary>Use a relay server (optional)</summary>
                 <div id="relay">
-                  <p>If the devices can’t connect directly on venue Wi-Fi, a relay server can sync the timer over that same Wi-Fi, provided both devices can reach it over HTTPS. If the organizer gives you a relay URL, enter it under <b>Connect → Server</b> on the device sending the invitation before choosing a role.</p>
+                  <p>A relay server can sync the timer when venue Wi-Fi blocks direct connections between devices. The venue firewall may also block access to the relay, even if you run it yourself. If that happens, <strong>switch to mobile data.</strong></p>
+                  <p>If the organizer gives you a relay URL, enter it under <b>Connect → Server</b> on the device sending the invitation before choosing a role.</p>
                   <p>The QR code and invitation link include the relay URL. If the timer won’t open in your iPhone’s QR code reader, open the same invitation link in Safari.</p>
                   <p>When using a six-digit code, enter the same relay URL under <b>Connect → Server</b> on the device entering the code. This applies to initial connections, handovers, and reconnections.</p>
                   <p>With one timekeeper and one display, relay traffic is about 2.8 MB per device per hour based on local HTTP measurements. Device count and connection conditions affect actual usage.</p>

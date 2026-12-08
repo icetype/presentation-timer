@@ -85,13 +85,15 @@ On each display you want to connect, scan the **same QR code** from the timekeep
 
 ### If the devices cannot connect on venue Wi-Fi
 
-1. Switch one device to mobile data and try connecting again.
-2. If that fails, switch the device still on venue Wi-Fi to a phone hotspot.
+1. **First, switch the phone to mobile data.** Turn off Wi-Fi on the phone, then try connecting the timer again.
+2. **If that fails, switch the remaining devices to mobile data too.** For a tablet or laptop, try connecting it to that phone’s hotspot. If it still won’t connect, try another phone’s hotspot.
 
 <details>
 <summary>Use a relay server (optional)</summary>
 
-If the devices can’t connect directly on venue Wi-Fi, a relay server can sync the timer over that same Wi-Fi, provided both devices can reach it over HTTPS. If the organizer gives you a relay URL, enter it under **Connect → Server** on the device sending the invitation before choosing a role.
+A relay server can sync the timer when venue Wi-Fi blocks direct connections between devices. The venue firewall may also block access to the relay, even if you run it yourself. If that happens, **switch to mobile data.**
+
+If the organizer gives you a relay URL, enter it under **Connect → Server** on the device sending the invitation before choosing a role.
 
 The QR code and invitation link include the relay URL. If the timer won’t open in your iPhone’s QR code reader, open the same invitation link in Safari.
 

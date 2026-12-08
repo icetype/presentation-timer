@@ -2,7 +2,7 @@
 
 [日本語](cloudflare.ja.md) · English · [README](../README.en.md)
 
-If the devices can’t connect directly on venue Wi-Fi, a relay server can sync the timer over that same Wi-Fi, provided both devices can reach it over HTTPS.
+A relay server can sync the timer when venue Wi-Fi blocks direct connections between devices. The venue firewall may also block access to the relay, even if you run it yourself. If that happens, **switch to mobile data.**
 
 **If an organizer has given you a relay URL**, go straight to [connecting the lectern and the timekeeper’s device](#connect). **If you are setting up the relay**, start with step 1. You will create a relay with Cloudflare Workers and D1 and check that the venue network allows HTTPS access to its URL.
 
