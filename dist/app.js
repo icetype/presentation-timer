@@ -101,6 +101,7 @@
   const ACTIVE_SESSION_KEY = "presentation-timer.active-session.v1";
   const TERMINAL_SYNC_STATUSES = new Set(["expired", "unauthorized", "unavailable", "replaced"]);
   let syncClient = null;
+  let timerCommand = null;
   let syncIntent = null;
   let pendingInvitation = null;
   const Transfer = window.PresentationTimerHandover;
@@ -217,8 +218,8 @@
     return { elapsedMs: view.elapsedMs, running: view.running && !ended, ...getPhase(view.elapsedMs, state.preset), bell: bellNumber };
   }
 
-  function controlBlocked(view = sharedView()) {
-    return isViewer() || syncOperation || handoverStarting || Boolean(offerClient || view?.state?.awaitingHandover || view?.state?.handoverTo || handoverOfferId) || Boolean(pendingInvitation) || Boolean(view && (view.pending || !view.connected || !view.state));
+  function controlBlocked(view = sharedView(), pending = view?.pending) {
+    return isViewer() || syncOperation || handoverStarting || Boolean(offerClient || view?.state?.awaitingHandover || view?.state?.handoverTo || handoverOfferId) || Boolean(pendingInvitation) || Boolean(view && (pending || !view.connected || !view.state));
   }
 
   function prettyCode(code) { return /^\d{6}$/.test(code || "") ? `${code.slice(0, 3)} ${code.slice(3)}` : code || ""; }
@@ -350,7 +351,8 @@
     lastSyncRender = signature;
     const active = Boolean(view);
     const terminal = TERMINAL_SYNC_STATUSES.has(view?.connectionStatus);
-    const waiting = !terminal && !handoverMode && (syncOperation || (active && !syncConnectionReady(view)));
+    const connectionPending = view?.pending && timerCommand?.client !== syncClient;
+    const waiting = !terminal && !handoverMode && (syncOperation || (active && !syncConnectionReady(view, connectionPending)));
     $("sync-title").classList.toggle("wait-indicator", (waiting && !active) || handoverMode === "offering");
     $("connected-state").classList.toggle("wait-indicator", waiting);
     $("sync-button").classList.toggle("wait-indicator", waiting);
@@ -497,8 +499,8 @@
     if (disarm) syncDialogAutoClose = false;
   }
 
-  function syncConnectionReady(view) {
-    return Boolean(view?.state && !view.state.invitation && view.connected && !view.pending && view.connectionStatus === "connected"
+  function syncConnectionReady(view, pending = view?.pending) {
+    return Boolean(view?.state && !view.state.invitation && view.connected && !pending && view.connectionStatus === "connected"
       && view.timekeeperOnline !== false
       && (syncIntent !== "host" || (syncTransport === "peer" ? view.viewerCount > 0 : (view.presenterOnline ?? view.presenterJoined) === true)));
   }
@@ -1764,7 +1766,11 @@
     // millisecond. Shared sessions already expose this distinction as status.
     const activeTime = shared?.state ? shared.state.status !== "ready"
       : localTimerStarted || state.running || state.elapsedMs > 0;
-    const blocked = controlBlocked(shared);
+    const sending = shared?.pending && timerCommand?.client === syncClient && shared.connected;
+    const slowCommand = sending && performance.now() - timerCommand.startedAt >= 250;
+    // Action handlers still reject duplicate commands immediately. Keep the controls
+    // visually steady while a connected timekeeper waits for an acknowledgement.
+    const blocked = controlBlocked(shared, shared?.pending && !sending);
     const runState = state.running ? "running" : activeTime ? "paused" : "ready";
     const showPhase = activeTime || Boolean(shared && (!shared.state || TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)));
     rememberLocalRun(state);
@@ -1780,7 +1786,7 @@
     paintTimeline(state, shared);
     const paintSignature = JSON.stringify([state.phase, state.displaySeconds, runState, blocked,
       recovering, recoveryBusy, bootstrapping, $("sync-dialog").open, syncOperation, shared?.state?.invitation, Boolean(shared?.state?.recoveredClock),
-      preferences.autoBells, preferences.volume, shared?.pending, shared?.connectionStatus, Boolean(shared?.state), isViewer()]);
+      preferences.autoBells, preferences.volume, shared?.pending, shared?.connectionStatus, Boolean(shared?.state), isViewer(), slowCommand]);
     if (paintSignature === lastPaintSignature) return;
     lastPaintSignature = paintSignature;
     // Leave connection recovery accessible until the shared clock can accept commands.
@@ -1795,9 +1801,11 @@
     $("pause-indicator").hidden = !(activeTime && !state.running);
     const pauseAction = state.running;
     const actionLabel = state.running ? "Pause" : activeTime ? "Resume" : "Start";
-    $("start-button").classList.toggle("wait-indicator", Boolean(shared?.pending));
-    $("save-preset-button").classList.toggle("wait-indicator", Boolean(shared?.pending));
-    text($("start-label"), shared?.pending ? "Syncing…" : actionLabel);
+    const startWaiting = sending ? slowCommand && timerCommand.type !== "reset" : Boolean(shared?.pending);
+    $("start-button").classList.toggle("wait-indicator", startWaiting);
+    $("reset-button").classList.toggle("wait-indicator", Boolean(slowCommand && timerCommand.type === "reset"));
+    $("save-preset-button").classList.toggle("wait-indicator", Boolean(shared?.pending && !sending));
+    text($("start-label"), startWaiting ? "Syncing…" : actionLabel);
     $("start-icon").querySelector("use").setAttribute("href", pauseAction ? "#i-pause" : "#i-play");
     $("start-button").setAttribute("aria-label", actionLabel + " timer");
     $("start-button").disabled = blocked;
@@ -1835,7 +1843,7 @@
       $("pause-indicator").hidden = true;
     }
     $("countdown").setAttribute("aria-hidden", String(Boolean(connecting)));
-    const signature = `${$("phase-heading").textContent}:${formatTime(state.displaySeconds).length}:${runState}:${shared?.connectionStatus || "local"}`;
+    const signature = `${$("phase-heading").textContent}:${formatTime(state.displaySeconds).length}:${Boolean(connecting)}`;
     if (signature !== layoutSignature) {
       layoutSignature = signature;
       scheduleDisplayFit();
@@ -1871,15 +1879,22 @@
     }
   }
 
+  async function sendTimerCommand(type) {
+    const command = { client: syncClient, type, startedAt: performance.now() };
+    timerCommand = command;
+    try { await command.client.command(type); }
+    finally { if (timerCommand === command) timerCommand = null; }
+  }
+
   async function toggleTimer() {
     if (controlBlocked() || recoveryPending) return;
-    enableBellSound();
     const shared = sharedView();
+    if (!(shared ? shared.running : timer.running)) enableBellSound();
     if (shared) {
       if (shared.elapsedMs === 0 && !(await applyDraft(false))) return;
       try {
-        if (shared.running) await withQuietBells(() => syncClient.command("pause"));
-        else await syncClient.command("start");
+        if (shared.running) await withQuietBells(() => sendTimerCommand("pause"));
+        else await sendTimerCommand("start");
         if (shared.running) stopBells();
         updateWakeLock(true);
       } catch (error) { notify(error.message); }
@@ -1908,7 +1923,7 @@
       : localTimerStarted || timer.running || timer.getElapsedMs() > 0;
     if (!activeTime) return;
     if (view) {
-      try { await withQuietBells(() => syncClient.command("reset")); }
+      try { await withQuietBells(() => sendTimerCommand("reset")); }
       catch (error) { notify(error.message); return; }
     }
     clearLocalRun();

@@ -916,6 +916,46 @@ test("a restored standalone pause survives a failed attempt to create a session"
   assert.equal(app.savedLocalRun(), null);
 });
 
+test("quick timer commands keep the controls steady; a slow command shows progress on the pressed button", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const app = await appFixture({ transport });
+    await app.create();
+    const client = app.clients[0];
+    client.publish({ viewerCount: 1, presenterJoined: true, presenterOnline: true, elapsedMs: 3000,
+      state: sessionState(LOCAL.presets[0], { status: "running", elapsedAtAnchorMs: 3000 }) });
+    let finish;
+    const commands = [];
+    client.command = type => {
+      commands.push(type);
+      client.publish({ pending: true });
+      return new Promise(resolve => { finish = () => {
+        const status = type === "pause" ? "paused" : "ready";
+        resolve(client.publish({ pending: false, state: { ...client.view.state, status } }));
+      }; });
+    };
+    for (const [id, label, next] of [["start-button", "Pause", "Resume"], ["reset-button", "Resume", "Start"]]) {
+      const click = app.dispatch(id);
+      await flush();
+      await app.dispatch(id);
+      await app.tick(100);
+      assert.equal(app.element("start-label").textContent, label);
+      assert.equal(app.element(id).classList.contains("wait-indicator"), false);
+      assert.equal(app.element("preset-editor").disabled, false);
+      assert.equal(app.element("sync-button").classList.contains("wait-indicator"), false);
+      if (id === "reset-button") {
+        await app.tick(300);
+        assert.equal(app.element(id).classList.contains("wait-indicator"), true);
+        assert.equal(app.element("start-label").textContent, label);
+      }
+      finish();
+      await click;
+      assert.equal(app.element("start-label").textContent, next);
+      assert.equal(app.element(id).classList.contains("wait-indicator"), false);
+    }
+    assert.deepEqual(commands, ["pause", "reset"]);
+  }
+});
+
 test("a disconnected relay Timekeeper can continue locally from the current time", async () => {
   const app = await appFixture({ transport: "relay" });
   await app.dispatch("sync-button");
