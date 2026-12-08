@@ -179,13 +179,29 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
     if (wake === "defer") return new Promise((resolve) => { request.resolve = () => resolve(lock); });
     return Promise.resolve(lock);
   } } };
-  const audio = { unlocks: 0, strikes: [], available: true };
+  const audio = { unlocks: 0, strikes: [], available: true, deferUnlock: false, pendingUnlocks: [] };
   class Bell {
-    unlock() { audio.unlocks++; return Promise.resolve(audio.available); }
+    constructor() { this.context = null; audio.bell = this; }
+    unlock() {
+      audio.unlocks++;
+      if (!this.context || this.context.state === "closed") audio.setState("suspended");
+      const complete = () => {
+        if (audio.available) audio.setState("running");
+        return audio.available;
+      };
+      return audio.deferUnlock
+        ? new Promise(resolve => audio.pendingUnlocks.push(() => resolve(complete())))
+        : Promise.resolve(complete());
+    }
     ring(count) { audio.strikes.push(count); return Promise.resolve(true); }
     stop() {}
     setVolume() {}
   }
+  audio.setState = (state) => {
+    audio.bell.context ||= {};
+    audio.bell.context.state = state;
+    audio.bell.onStateChange?.(state);
+  };
   Bell.STRIKE_INTERVAL_SECONDS = 0.22;
   context.PresentationTimerBell = Bell;
   for (const name of ["timer-core.js", "browser-support.js", "handover-state.js", "session-sync.js"]) {
@@ -927,6 +943,104 @@ function checkRecovery(app, visible) {
     assert.equal(app.element("resume-sound-button").hidden, true);
   }
 }
+
+test("audio interruption and recovery update Resume sound without changing the running clock", async () => {
+  const app = await appFixture();
+  await app.dispatch("start-button");
+  await app.tick(1500);
+  const time = app.element("time-digits").textContent;
+  app.audio.setState("interrupted");
+  assert.equal(app.element("resume-sound-button").hidden, false, "no visibility change or missed bell is needed");
+  assert.equal(app.document.body.dataset.state, "running");
+  assert.equal(app.element("time-digits").textContent, time);
+  app.audio.setState("running");
+  assert.equal(app.element("resume-sound-button").hidden, true, "automatic audio recovery clears the prompt");
+  app.audio.setState("suspended");
+  await app.dispatch("resume-sound-button");
+  assert.equal(app.element("resume-sound-button").hidden, true);
+  assert.equal(app.element("time-digits").textContent, time);
+  assert.deepEqual(app.audio.strikes, [], "resuming audio does not ring a test bell");
+  await app.tick(1000);
+  assert.equal(app.element("time-digits").textContent, "01:58");
+});
+
+test("audio recovery respects muting, pause, Presenter role and the reload prompt", async () => {
+  for (const setting of [{ autoBells: false }, { volume: 0 }]) {
+    const app = await appFixture({ initialSettings: { ...copy(LOCAL), ...setting } });
+    await app.dispatch("start-button");
+    app.audio.setState("suspended");
+    assert.equal(app.element("resume-sound-button").hidden, true);
+  }
+  const paused = await appFixture();
+  await paused.dispatch("start-button");
+  await paused.dispatch("start-button");
+  paused.audio.setState("suspended");
+  assert.equal(paused.element("resume-sound-button").hidden, true);
+  const presenter = await appFixture();
+  await presenter.join();
+  presenter.clients[0].publish({ state: sessionState(REMOTE, { status: "running" }) });
+  presenter.audio.setState("suspended");
+  assert.equal(presenter.element("resume-sound-button").hidden, true);
+  const reloaded = await appFixture({ savedRun: {
+    preset: LOCAL.presets[0], elapsedMs: 1000, running: true, savedAt: Date.now(),
+  } });
+  reloaded.audio.setState("suspended");
+  checkRecovery(reloaded, true);
+});
+
+test("audio startup does not flash Resume sound, and failed resuming leaves it available", async () => {
+  const app = await appFixture();
+  app.audio.deferUnlock = true;
+  await app.dispatch("start-button");
+  assert.equal(app.audio.pendingUnlocks.length, 1);
+  assert.equal(app.element("resume-sound-button").hidden, true);
+  await app.tick(300);
+  assert.equal(app.element("resume-sound-button").hidden, true);
+  app.audio.pendingUnlocks.shift()();
+  await flush();
+  assert.equal(app.element("resume-sound-button").hidden, true);
+  app.audio.setState("interrupted");
+  app.audio.available = false;
+  const resume = app.dispatch("resume-sound-button");
+  await flush();
+  assert.equal(app.element("resume-sound-button").hidden, true);
+  app.audio.pendingUnlocks.shift()();
+  await resume;
+  assert.equal(app.element("resume-sound-button").hidden, false);
+  assert.equal(app.document.body.dataset.state, "running");
+});
+
+test("the settings summary previews timings without saving or resetting and clears invalid values", async () => {
+  const app = await appFixture();
+  assert.equal(app.element("preset-summary-duration").textContent, "2 min talk + 1 min Q&A");
+  assert.equal(app.element("preset-summary-reminder").textContent, "Reminder 0m 30s before end");
+  await app.dispatch("start-button");
+  await app.tick(1500);
+  const time = app.element("time-digits").textContent;
+  const savedSettings = app.settings();
+  await app.dispatch("settings-button");
+  app.element("qa-input").value = "5";
+  await app.dispatch("qa-input", "input");
+  assert.equal(app.element("preset-summary-duration").textContent, "2 min talk + 3 min Q&A");
+  app.element("preset-name").value = "";
+  await app.dispatch("preset-name", "input");
+  assert.equal(app.element("preset-summary-duration").textContent, "2 min talk + 3 min Q&A");
+  assert.equal(app.document.body.dataset.state, "running");
+  assert.equal(app.element("time-digits").textContent, time);
+  assert.deepEqual(app.settings(), savedSettings);
+  for (const value of ["", "1", "invalid"]) {
+    app.element("qa-input").value = value;
+    await app.dispatch("qa-input", "input");
+    assert.equal(app.element("preset-summary-duration").textContent, "");
+    assert.equal(app.element("preset-summary-reminder").textContent, "");
+  }
+  await app.dispatch("close-settings");
+  assert.equal(app.element("preset-summary-duration").textContent, "2 min talk + 1 min Q&A");
+  await app.dispatch("preset-tab-1");
+  assert.equal(app.element("preset-summary-duration").textContent, "5 min talk + 2 min Q&A");
+  assert.equal(app.element("preset-summary-reminder").textContent, "Reminder 1 min before end");
+  assert.equal(app.document.body.dataset.state, "ready", "preset selection still resets immediately");
+});
 
 for (const running of [true, false]) {
   for (const action of [running ? "Continue" : "Resume", "Reset"]) {

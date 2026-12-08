@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const BellAudio = require("../dist/bell-audio.js");
 
-function audioEnvironment(t, { resume = "immediate" } = {}) {
+function audioEnvironment(t, { resume = "immediate", initializationFailures = 0 } = {}) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "AudioContext");
   const contexts = [];
   const parameter = () => ({
@@ -26,7 +26,22 @@ function audioEnvironment(t, { resume = "immediate" } = {}) {
       this.buffers = [];
       this.pendingResumes = [];
       this.resumeCalls = 0;
+      this.stateListeners = new Set();
       contexts.push(this);
+    }
+    addEventListener(type, listener) {
+      if (type === "statechange") this.stateListeners.add(listener);
+    }
+    emitStateChange() {
+      for (const listener of this.stateListeners) listener({ target: this });
+    }
+    setState(state) {
+      this.state = state;
+      this.emitStateChange();
+    }
+    close() {
+      this.setState("closed");
+      return Promise.resolve();
     }
     node() {
       const node = { disconnected: false, connections: [],
@@ -41,6 +56,10 @@ function audioEnvironment(t, { resume = "immediate" } = {}) {
     }
     createWaveShaper() { return Object.assign(this.node(), { curve: null, oversample: "none" }); }
     createBuffer(channels, length, sampleRate) {
+      if (initializationFailures > 0) {
+        initializationFailures--;
+        throw new Error("Audio initialization unavailable");
+      }
       const data = Array.from({ length: channels }, () => new Float32Array(length));
       const buffer = { duration: length / sampleRate, sampleRate, length, getChannelData: (channel) => data[channel] };
       this.buffers.push(buffer);
@@ -62,11 +81,11 @@ function audioEnvironment(t, { resume = "immediate" } = {}) {
     resume() {
       this.resumeCalls += 1;
       if (resume === "reject") return Promise.reject(new Error("Audio unavailable"));
-      if (resume === "immediate") { this.state = "running"; return Promise.resolve(); }
+      if (resume === "immediate") { this.setState("running"); return Promise.resolve(); }
       return new Promise(resolve => this.pendingResumes.push(resolve));
     }
     allowAudio() {
-      this.state = "running";
+      this.setState("running");
       this.pendingResumes.splice(0).forEach(resolve => resolve());
     }
     advanceTo(at) {
@@ -206,4 +225,60 @@ test("a rejected audio resume returns false without creating bell nodes", async 
   const bell = new BellAudio();
   assert.equal(await bell.ring(), false);
   assert.equal(env.context.sources.length, 0);
+});
+
+test("audio state notifications track interruptions and recovery without replaying missed cues", async (t) => {
+  const env = audioEnvironment(t);
+  const states = [];
+  const bell = new BellAudio({ onStateChange: state => states.push(state) });
+  assert.deepEqual(states, [], "observing audio must not initialize it");
+  assert.equal(await bell.unlock(), true);
+  assert.deepEqual(states, ["suspended", "running"]);
+  env.context.setState("interrupted");
+  assert.equal(await bell.ring(3, { automatic: true }), false);
+  env.context.setState("suspended");
+  env.context.setState("running");
+  assert.deepEqual(states, ["suspended", "running", "interrupted", "suspended", "running"]);
+  assert.equal(env.context.sources.length, 0, "state recovery must not replay an earlier automatic cue");
+  const strike = bell.ring();
+  assert.equal(env.context.sources.length, 1, "state observation must preserve immediate manual strikes");
+  assert.equal(await strike, true);
+  env.context.advanceTo(3);
+  await env.context.close();
+  assert.equal(states.at(-1), "closed");
+});
+
+test("a replacement audio context ignores queued state events from its predecessor", async (t) => {
+  const env = audioEnvironment(t);
+  const states = [];
+  const bell = new BellAudio({ onStateChange: state => states.push(state) });
+  await bell.unlock();
+  const previous = env.context;
+  await previous.close();
+  assert.equal(await bell.unlock(), true);
+  assert.notEqual(bell.context, previous);
+  assert.deepEqual(states, ["suspended", "running", "closed", "suspended", "running"]);
+  previous.emitStateChange();
+  assert.equal(states.length, 5, "a delayed closed event cannot overwrite the new running state");
+  env.context.setState("suspended");
+  assert.equal(states.at(-1), "suspended", "the replacement context must remain observed");
+});
+
+test("failed initialization is not published and observer errors cannot break later audio", async (t) => {
+  const env = audioEnvironment(t, { initializationFailures: 1 });
+  const states = [];
+  const bell = new BellAudio({ onStateChange: state => {
+    states.push(state);
+    throw new Error("UI callback failed");
+  } });
+  assert.equal(await bell.unlock(), false);
+  assert.equal(bell.context, null);
+  assert.equal(env.context.state, "closed", "dispose the incomplete context");
+  assert.deepEqual(states, [], "an incomplete audio graph must not publish a usable state");
+  assert.equal(await bell.unlock(), true);
+  assert.deepEqual(states, ["suspended", "running"]);
+  assert.doesNotThrow(() => env.context.setState("interrupted"));
+  assert.equal(await bell.ring(), true, "callback errors cannot prevent resume or the fresh strike");
+  assert.equal(env.context.sources.length, 1);
+  env.context.advanceTo(3);
 });

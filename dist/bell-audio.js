@@ -41,7 +41,7 @@
   }
 
   class BellAudio {
-    constructor({ volume = 1, resumeTimeoutMs = 1000 } = {}) {
+    constructor({ volume = 1, resumeTimeoutMs = 1000, onStateChange = null } = {}) {
       this.context = null;
       this.master = null;
       this.compressor = null;
@@ -50,6 +50,7 @@
       this.volume = 1;
       this.voices = new Set();
       this.generation = 0;
+      this.onStateChange = typeof onStateChange === 'function' ? onStateChange : null;
       const timeout = Number(resumeTimeoutMs);
       this.resumeTimeoutMs = Number.isFinite(timeout) ? Math.min(5000, Math.max(1, timeout)) : 1000;
       this.setVolume(volume);
@@ -65,6 +66,13 @@
         this.master.gain.setTargetAtTime(this.volume, now, 0.015);
       }
       return this.volume;
+    }
+
+    _notifyState(context) {
+      // A queued event from a replaced context must not change the current UI.
+      if (context !== this.context) return;
+      try { this.onStateChange?.(context.state); }
+      catch (_) { /* UI observers must not interrupt audio playback. */ }
     }
 
     // Call directly from Start, the bell button, or a keyboard event. Creating
@@ -92,7 +100,9 @@
             compressor.connect(peakGuard);
             peakGuard.connect(master);
             master.connect(context.destination);
+            context.addEventListener('statechange', () => this._notifyState(context));
             Object.assign(this, { context, sampleBuffer: buffer, master, compressor, peakGuard });
+            this._notifyState(context);
           } catch (error) {
             try { context.close()?.catch(() => {}); } catch (_) { /* Failed audio initialization. */ }
             throw error;

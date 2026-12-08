@@ -23,7 +23,7 @@ On a single device, select **Display** (the monitor icon) for a larger clock. Se
 
 ## Set the times and bells
 
-Choose the preset to edit and open **Settings** (the sliders icon). Enter each bell time as **elapsed time from the start of the talk**. Each bell must come later than the previous one. For a 20-minute talk followed by five minutes of Q&A, enter **25:00** for **Q&A ends**. Select **Save preset** after editing the name or times.
+Choose the preset to edit and open **Settings** (the sliders icon). Enter each bell time as **elapsed time from the start of the talk**. Each bell must come later than the previous one. For a 20-minute talk followed by five minutes of Q&A, enter **25:00** for **Q&A ends**. The summary below the fields shows the talk and Q&A durations and the time between the reminder and the end of the talk. Select **Save preset** after editing the name or times.
 
 | Bell time | Enter | What happens |
 | --- | --- | --- |

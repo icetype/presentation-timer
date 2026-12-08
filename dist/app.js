@@ -72,6 +72,7 @@
   let localTimerStarted = false;
   let localRunSignature = "";
   let audioNeedsGesture = false;
+  let audioUnlocks = 0;
   let recoveryPending = false;
   let recoveryBusy = false;
   let bootstrapping = true;
@@ -143,6 +144,10 @@
     const view = sharedView();
     return view ? view.running && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus) : timer.running;
   };
+  bell.onStateChange = (state) => {
+    audioNeedsGesture = state !== "running";
+    showAudioRecovery();
+  };
 
   function restoreLocalRun() {
     try {
@@ -178,16 +183,23 @@
   }
 
   function showAudioRecovery() {
-    $("resume-sound-button").hidden = recoveryPending || !audioNeedsGesture || isViewer() || !isRunning()
+    $("resume-sound-button").hidden = recoveryPending || audioUnlocks > 0 || !audioNeedsGesture || isViewer() || !isRunning()
       || !preferences.autoBells || preferences.volume === 0;
   }
 
-  function enableBellSound() {
-    return bell.unlock().then((ready) => {
-      audioNeedsGesture = !ready;
-      showAudioRecovery();
+  async function enableBellSound() {
+    // A new context starts suspended. Do not flash the recovery button while
+    // Start, Resume or a direct bell press is already enabling audio.
+    audioUnlocks++;
+    showAudioRecovery();
+    try {
+      const ready = await bell.unlock();
+      audioNeedsGesture = bell.context ? bell.context.state !== "running" : !ready;
       return ready;
-    });
+    } finally {
+      audioUnlocks--;
+      showAudioRecovery();
+    }
   }
 
   function currentState() {
@@ -1496,6 +1508,13 @@
 
   function updateDraftSummary() {
     $("save-preset-button").disabled = !isDirty();
+    const preset = draft();
+    // The name can be edited independently of otherwise valid timings.
+    const valid = validatePreset({ ...preset, name: "Preview" }).valid;
+    text($("preset-summary-duration"), valid
+      ? `${durationLabel(preset.talkEnd)} talk + ${durationLabel(preset.sessionEnd - preset.talkEnd)} Q&A` : "");
+    text($("preset-summary-reminder"), valid
+      ? `Reminder ${durationLabel(preset.talkEnd - preset.warning)} before end` : "");
   }
 
   function renderPresets() {
@@ -1585,22 +1604,30 @@
     if (sharedView()?.state?.awaitingHandover || sharedView()?.state?.handoverCommitted) return;
     if (isViewer()) return;
     const epoch = audioEpoch;
+    const unlocking = !automatic && bell.context?.state !== "running";
+    if (unlocking) {
+      audioUnlocks++;
+      showAudioRecovery();
+    }
     clearTimeout(bellFlashTimeout);
     $("bell-button").classList.add("ringing");
     bellFlashTimeout = setTimeout(() => $("bell-button").classList.remove("ringing"), 180 + (count - 1) * window.PresentationTimerBell.STRIKE_INTERVAL_SECONDS * 1000);
     bell.ring(count, { automatic }).then((played) => {
       if (!played && epoch === audioEpoch && automatic) {
-        audioNeedsGesture = true;
+        audioNeedsGesture = bell.context?.state !== "running";
         showAudioRecovery();
       }
       if (played && epoch === audioEpoch && !automatic) {
-        audioNeedsGesture = false;
+        audioNeedsGesture = Boolean(bell.context && bell.context.state !== "running");
         showAudioRecovery();
       }
       if (!played && epoch === audioEpoch && !audioWarningShown) {
         audioWarningShown = true;
         notify("Sound is unavailable. Check your browser’s audio settings.");
       }
+    }).finally(() => {
+      if (unlocking) audioUnlocks--;
+      showAudioRecovery();
     });
   }
 
@@ -2016,7 +2043,7 @@
       // Touch/pen may unlock browser audio only on release. Prepare the
       // recording now; subsequent presses use the immediate path below.
       deferredBellPointer = event.pointerId;
-      bell.unlock();
+      enableBellSound();
     } else {
       deferredBellPointer = null;
       soundBells(1);
@@ -2187,8 +2214,8 @@
   document.addEventListener("visibilitychange", () => {
     paint(currentState());
     if (document.visibilityState === "visible" && isRunning()) {
-      if (!isViewer() && preferences.autoBells && preferences.volume > 0 && bell.context?.state !== "running") {
-        audioNeedsGesture = true;
+      if (!isViewer() && preferences.autoBells && preferences.volume > 0) {
+        audioNeedsGesture = bell.context?.state !== "running";
         showAudioRecovery();
       }
     }

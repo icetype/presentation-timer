@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="46d80b29d0fe">
+  <meta name="presentation-timer-version" content="f40a9b42421f">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
@@ -29,8 +29,8 @@
     #invite-reload { font: inherit; color: inherit; background: #202630; border: 1px solid #647184; border-radius: .5rem; padding: .6rem 1rem; }
     html:not(.invite-slow) #invite-reload { display: none; }
   </style>
-  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=9a8703eb21a7">
-  <noscript><link rel="stylesheet" href="./style.css?v=9a8703eb21a7"></noscript>
+  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=93499c014080">
+  <noscript><link rel="stylesheet" href="./style.css?v=93499c014080"></noscript>
   <script id="invite-bootstrap">
     (() => {
       const styles = document.getElementById("timer-styles");
@@ -64,13 +64,13 @@
   <script defer src="./timer-core.js?v=254cbecbf6c6"></script>
   <script defer src="./browser-support.js?v=0d97551796a7"></script>
   <script defer src="./bell-sample.js?v=645d71164106"></script>
-  <script defer src="./bell-audio.js?v=d65e085fae7e"></script>
+  <script defer src="./bell-audio.js?v=9e1467e4c782"></script>
   <script defer src="./handover-state.js?v=52268b6ad8b7"></script>
   <script defer src="./session-sync.js?v=fc083a720913"></script>
   <meta id="peer-library" data-src="./peerjs.min.js?v=95f57b9e94e1">
   <script defer src="./peer-sync.js?v=35bf5e720d2e"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=1b155671680e"></script>
+  <script defer src="./app.js?v=039321cb3e0a"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <div id="invite-opening">
@@ -172,6 +172,7 @@
         <div class="time-setting"><div class="time-setting-label">Reminder<span class="bell-count" aria-label="1 bell"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>1</span></div><div class="time-inputs"><input id="warning-input" name="warningMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="18" autocomplete="off" aria-label="Reminder minutes from start" aria-describedby="warning-error"><span aria-hidden="true">:</span><input id="warning-seconds" name="warningSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Reminder seconds from start" aria-describedby="warning-error"></div><span class="field-error" id="warning-error"></span></div>
         <div class="time-setting"><div class="time-setting-label">Talk ends<span class="bell-count" aria-label="2 bells"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>2</span></div><div class="time-inputs"><input id="talk-input" name="talkEndMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="20" autocomplete="off" aria-label="Talk ends minutes from start" aria-describedby="talkEnd-error"><span aria-hidden="true">:</span><input id="talk-seconds" name="talkEndSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Talk ends seconds from start" aria-describedby="talkEnd-error"></div><span class="field-error" id="talkEnd-error"></span></div>
         <div class="time-setting"><div class="time-setting-label">Q&A ends<span class="bell-count" aria-label="3 bells"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>3</span></div><div class="time-inputs"><input id="qa-input" name="sessionEndMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="25" autocomplete="off" aria-label="Q&A ends minutes from start" aria-describedby="sessionEnd-error"><span aria-hidden="true">:</span><input id="qa-seconds" name="sessionEndSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" autocomplete="off" aria-label="Q&A ends seconds from start" aria-describedby="sessionEnd-error"></div><span class="field-error" id="sessionEnd-error"></span></div>
+        <div class="preset-summary" id="preset-summary" aria-live="polite" aria-atomic="true"><span id="preset-summary-duration"></span><span id="preset-summary-reminder"></span></div>
         <button class="button primary save-preset" id="save-preset-button" type="submit" disabled>Save preset</button>
       </fieldset>
     </form>
