@@ -98,8 +98,10 @@
   const recent = window.PresentationTimerBrowser.recentSession(
     () => localStorage, navigator.locks, new URL(".", window.location.href).pathname);
   let recentRecord = null;
+  let restoringSession = null;
   const ACTIVE_SESSION_KEY = "presentation-timer.active-session.v1";
   const TERMINAL_SYNC_STATUSES = new Set(["expired", "unauthorized", "unavailable", "replaced"]);
+  const ENDED_SYNC_STATUSES = new Set(["expired", "unauthorized", "replaced"]);
   let syncClient = null;
   let timerCommand = null;
   let syncIntent = null;
@@ -348,7 +350,7 @@
   function renderSync(view = sharedView()) {
     const handoverMode = renderHandover(view);
     if (view?.viewerCount > 0 || view?.presenterJoined === true) presenterSeen = true;
-    const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation, Boolean(pendingInvitation), handoverMode, view?.state?.status,
+    const signature = JSON.stringify([syncClient?.code, syncClient?.baseUrl, syncTransport, syncIntent, syncOperation, bootstrapping, Boolean(pendingInvitation), handoverMode, view?.state?.status,
       view?.connected, view?.pending, view?.connectionStatus, view?.state?.sessionId, syncClient?.sessionId, view?.state?.invitation, view?.state?.destination?.code,
       Boolean(view?.state?.handoverTo), Boolean(view?.state?.handoverCommitted), Boolean(view?.state?.awaitingHandover),
       view?.viewerCount, view?.presenterJoined, view?.presenterOnline, view?.timekeeperOnline, isViewer()]);
@@ -358,10 +360,12 @@
     const terminal = TERMINAL_SYNC_STATUSES.has(view?.connectionStatus);
     const connectionPending = view?.pending && timerCommand?.client !== syncClient;
     const waiting = !terminal && !handoverMode && (syncOperation || (active && !syncConnectionReady(view, connectionPending)));
+    const handoverPending = !terminal && !["sent", "received"].includes(handoverMode)
+      && Boolean(handoverMode || view?.state?.handoverTo || view?.state?.handoverCommitted || view?.state?.awaitingHandover);
     $("sync-title").classList.toggle("wait-indicator", (waiting && !active) || handoverMode === "offering");
     $("connected-state").classList.toggle("wait-indicator", waiting);
-    $("sync-button").classList.toggle("wait-indicator", waiting);
-    $("exit-speaker-button").classList.toggle("wait-indicator", waiting && isViewer());
+    $("sync-button").classList.toggle("wait-indicator", waiting || handoverPending);
+    $("exit-speaker-button").classList.toggle("wait-indicator", (waiting || handoverPending) && isViewer());
     $("sync-setup").hidden = active || Boolean(handoverMode);
     $("sync-connected").hidden = !active || Boolean(handoverMode);
     $("handover-open").hidden = !active || syncIntent !== "host" || terminal || Boolean(pendingInvitation) || !view?.connected;
@@ -375,35 +379,42 @@
     const presenterOnline = view?.viewerCount > 0 || view?.presenterOnline === true;
     const presenceKnown = syncIntent === "host" && view?.role === "host" && view.connectionStatus === "connected"
       && (Number.isInteger(view.viewerCount) || typeof view.presenterOnline === "boolean");
-    presence.hidden = !presenceKnown || !presenterOnline;
-    const reconnect = active && syncIntent === "viewer" && !terminal && !handoverMode && !view.state?.invitation
-      && !view.state?.handoverTo && !view.state?.handoverCommitted && !view.state?.awaitingHandover
+    // Both buttons describe the usable session, not an invitation or a
+    // temporary connection to either side of a handover.
+    const normalSession = active && !bootstrapping && !terminal && !handoverMode && !pendingInvitation
+      && !view.state?.invitation && !view.state?.handoverTo && !view.state?.handoverCommitted && !view.state?.awaitingHandover;
+    const sessionConnected = normalSession && !syncOperation && syncConnectionReady(view, connectionPending);
+    const hostConnected = syncIntent === "host" && sessionConnected;
+    const viewerConnected = syncIntent === "viewer" && sessionConnected;
+    const reconnect = normalSession && syncIntent === "viewer"
       && (view.connectionStatus === "reconnecting" || view.timekeeperOnline === false);
-    const presenterOffline = presenceKnown && presenterSeen && !presenterOnline && !handoverMode;
+    const presenterOffline = normalSession && presenceKnown && presenterSeen && !presenterOnline;
+    const hostReconnecting = normalSession && syncIntent === "host" && view.connectionStatus === "reconnecting"
+      && Boolean(view.state || syncClient.sessionId);
+    const hostOffline = presenterOffline || hostReconnecting;
     const timekeeperOffline = reconnect && Boolean(view.state || syncClient.sessionId);
-    const viewerConnected = syncIntent === "viewer" && !syncOperation && !handoverMode
-      && syncConnectionReady(view, connectionPending)
-      && !view.state.handoverTo && !view.state.handoverCommitted && !view.state.awaitingHandover;
-    const message = presenterOffline ? "Presenter offline" : timekeeperOffline ? "Timekeeper offline" : "";
-    $("sync-help").dataset.help = reconnect || presenterOffline || terminal || view?.connectionStatus === "reconnecting" ? "connections" : "two-screens";
+    const message = presenterOffline ? "Presenter offline" : timekeeperOffline ? "Timekeeper offline" : hostReconnecting ? "Connection interrupted" : "";
+    $("sync-help").dataset.help = reconnect || hostOffline || terminal || view?.connectionStatus === "reconnecting" ? "connections" : "two-screens";
     text($("connection-announcement"), message);
     if (timekeeperOffline) $("sync-overlay-status").hidden = true;
-    presence.dataset.online = String(presenterOnline);
-    text(presence, presenterOnline ? "Presenter online" : "Presenter offline");
+    presence.hidden = !hostConnected;
+    presence.dataset.online = String(hostConnected);
+    text(presence, "");
     document.body.classList.toggle("shared-viewer", isViewer());
-    text($("sync-button-label"), presenterOffline ? "Reconnect" : active ? prettyCode(syncClient.code) : "Connect");
-    $("sync-button").classList.toggle("reconnect-action", presenterOffline);
+    text($("sync-button-label"), hostOffline ? "Reconnect" : hostConnected ? "Connected" : active ? "Connection" : "Connect");
+    $("sync-button").classList.toggle("reconnect-action", hostOffline);
     $("exit-speaker-button").classList.toggle("reconnect-action", timekeeperOffline);
     $("display-connection-status").hidden = !viewerConnected;
-    text($("exit-speaker-label"), timekeeperOffline ? "Reconnect" : viewerConnected ? prettyCode(syncClient.code) : isViewer() ? "Connection" : "Exit display");
+    text($("exit-speaker-label"), timekeeperOffline ? "Reconnect" : viewerConnected ? "Connected" : isViewer() ? "Connection" : "Exit display");
     const displayDescription = timekeeperOffline ? "Timekeeper offline. Reconnect"
-      : viewerConnected ? `Connection ${prettyCode(syncClient.code)}, Timekeeper online` : isViewer() ? "Connection" : "Exit display";
+      : viewerConnected ? "Connected to timekeeper" : isViewer() ? "Connection" : "Exit display";
     $("exit-speaker-button").setAttribute("aria-label", displayDescription);
     $("exit-speaker-button").setAttribute("title", displayDescription);
     $("exit-speaker-glyph").setAttribute("href", isViewer() ? "#i-link" : "#i-close");
-    $("sync-button").dataset.connected = String(Boolean(view?.connected));
-    $("sync-button").setAttribute("title", presenterOffline ? "Presenter offline. Reconnect" : active ? "Connection" : "Connect displays");
-    $("sync-button").setAttribute("aria-label", presenterOffline ? "Presenter offline. Reconnect" : active ? `Connection ${prettyCode(syncClient.code)}${!presence.hidden ? `, ${presence.textContent}` : ""}` : "Connect displays");
+    $("sync-button").dataset.connected = String(hostConnected);
+    const hostDescription = hostOffline ? `${message}. Reconnect` : hostConnected ? "Connected to presenter" : active ? "Connection" : "Connect displays";
+    $("sync-button").setAttribute("title", hostDescription);
+    $("sync-button").setAttribute("aria-label", hostDescription);
     $("create-session-button").disabled = syncOperation;
     $("create-presenter-button").disabled = syncOperation;
     updateJoinButton();
@@ -426,7 +437,7 @@
       text($("sync-title"), reconnect ? "Reconnect timekeeper" : presenterOffline ? "Reconnect presenter" : canInvite ? title : isViewer() ? "Presenter connection" : "Timekeeper connection");
     }
     $("display-link-qr").setAttribute("aria-label", reconnect ? "Scan to reconnect as timekeeper" : inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
-    text($("leave-session-button"), inviting ? "Cancel invitation" : pendingInvitation ? "Cancel pairing" : isViewer() ? "Leave" : terminal || (!view.state && !view.pending) ? "Disconnect" : "End session");
+    text($("leave-session-button"), inviting ? "Cancel invitation" : pendingInvitation ? "Cancel pairing" : isViewer() ? "Leave" : terminal || (!view.connected && !view.pending) ? "Disconnect" : "End session");
     $("leave-session-button").disabled = syncOperation || (!isViewer() && view.pending);
     let link = canInvite || reconnect ? displayLink(view, syncClient, reconnect) : "";
     if (reconnect && recoveryInvite && !recoveryInvite.getView().state?.invitation) link = "";
@@ -447,9 +458,19 @@
   }
 
   function clearRecentSession() {
-    if (recentRecord && (!navigator.locks || recent.owns(recentRecord))) recent.forget(recentRecord.sessionId, recentRecord.role);
+    // A restored tab can fail before receiving state and creating recentRecord.
+    const saved = recentRecord || restoringSession;
+    if (saved && (!navigator.locks || recent.owns(saved))) recent.forget(saved.sessionId, saved.role);
     recent.release();
     recentRecord = null;
+    restoringSession = null;
+  }
+
+  function forgetEndedSession() {
+    clearRecentSession();
+    try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
+    lastSessionSnapshot = "";
+    clearDisplayAddress();
   }
 
   function updateRecentSession(credentials, view) {
@@ -479,7 +500,8 @@
   }
 
   function rememberSession(refresh = false) {
-    if (!syncClient?.code) return;
+    const view = sharedView();
+    if (!syncClient?.code || ENDED_SYNC_STATUSES.has(view?.connectionStatus)) return;
     const credentials = syncClient.exportCredentials();
     if ((syncIntent === "host" || syncIntent === "inviter") && !credentials.hostToken) return;
     if (syncIntent === "host" && pendingInvitation) credentials.pendingInvitation = pendingInvitation;
@@ -498,7 +520,6 @@
     if (TERMINAL_SYNC_STATUSES.has(sharedView()?.connectionStatus)) delete credentials.checkpoint;
     const snapshot = JSON.stringify({ ...credentials, role: syncIntent, transport: syncTransport });
     if (!refresh && snapshot === lastSessionSnapshot) return;
-    const view = sharedView();
     if (!TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)) updateRecentSession(credentials, view);
     try { sessionStorage.setItem(ACTIVE_SESSION_KEY, snapshot); lastSessionSnapshot = snapshot; }
     catch (_) { /* Joining remains usable without persistent browser storage. */ }
@@ -556,6 +577,7 @@
   }
 
   function onSessionChange(view) {
+    if (ENDED_SYNC_STATUSES.has(view.connectionStatus)) forgetEndedSession();
     if (view.state?.invitation && !TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
       if (syncIntent === "inviter") {
         if (!view.pending && localRunSuspended) {
@@ -660,7 +682,6 @@
       }
     }
     if (TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
-      if (view.connectionStatus !== "unavailable") clearRecentSession();
       stopBells();
       if (syncTransport === "relay" && syncIntent === "host") rememberSession();
     }
@@ -1175,14 +1196,18 @@
     window.inviteStartup?.connecting();
     renderSync();
     restoringHost = Boolean(restored && role === "host");
+    restoringSession = restored ? { sessionId: restored.sessionId, role } : null;
     syncIntent = role;
     cancelSyncDialogClose(true);
     syncDialogAutoClose = !restored || role === "viewer";
     try {
-      if (restored && role === "host" && navigator.locks
-          && !await recent.claim({ sessionId: restored.sessionId, role })) {
-        recent.release();
-        throw new Error("This timer is open in another tab. Return to that tab to reconnect.");
+      if (restoringSession && navigator.locks) {
+        // Presenter tabs may coexist, but only the bookmark's owner may erase it.
+        const owned = await recent.claim(restoringSession);
+        if (!owned && role === "host") {
+          recent.release();
+          throw new Error("This timer is open in another tab. Return to that tab to reconnect.");
+        }
       }
       const baseUrl = restored?.baseUrl ?? $("sync-server-input").value.trim();
       renderSync();
@@ -1991,7 +2016,8 @@
     const view = sharedView();
     const closing = !event.persisted;
     // During a reconnect, retain the last confirmed snapshot.
-    if (view?.state && !syncOperation && !view.pending && view.connected) rememberSession(true);
+    if (ENDED_SYNC_STATUSES.has(view?.connectionStatus)) forgetEndedSession();
+    else if (view?.state && !syncOperation && !view.pending && view.connected) rememberSession(true);
     else if (!view?.state) rememberLocalRun(currentState(), true);
     if (closing) {
       if (recentRecord && (!navigator.locks || recent.owns(recentRecord))) recent.save(recentRecord);
@@ -2018,22 +2044,35 @@
       }
     });
   });
+  const helpFrame = $("help-frame");
+  const helpOrigin = window.location.protocol === "file:" ? "*" : window.location.origin;
+  let helpRequest = null;
+  let helpRequestId = 0;
+  function revealHelpSection() {
+    // An iframe hidden by a closed dialog cannot reliably scroll. Wait until
+    // the dialog is visible, and keep the request until the guide receives it.
+    requestAnimationFrame(() => {
+      if ($("help-dialog").open && helpRequest) helpFrame.contentWindow?.postMessage(helpRequest, helpOrigin);
+    });
+  }
+  helpFrame.addEventListener("load", revealHelpSection);
   document.querySelectorAll("[data-help]").forEach((button) => {
     button.addEventListener("click", () => {
-      const frame = $("help-frame");
       const section = button.dataset.help;
       const guide = /^ja(?:-|$)/i.test(navigator.language) ? "./guide.ja.html" : "./guide.html";
-      if (!frame.getAttribute("src")) frame.src = guide + (section ? `#${section}` : "");
-      else if (section) {
-        try { frame.contentWindow.location.hash = section; }
-        catch (_) { frame.src = `${guide}#${section}`; }
-      }
+      helpRequest = section ? { type: "presentation-timer:show-help-section", requestId: ++helpRequestId, hash: `#${section}` } : null;
+      if (!helpFrame.getAttribute("src")) helpFrame.src = guide + (section ? `#${section}` : "");
       $("help-dialog").showModal();
+      if (helpRequest) revealHelpSection();
     });
   });
   $("close-help").addEventListener("click", () => $("help-dialog").close());
   window.addEventListener("message", (event) => {
-    if (event.source === $("help-frame").contentWindow && event.data?.type === "presentation-timer:close-help" && $("help-dialog").open) $("help-dialog").close();
+    if (event.source !== helpFrame.contentWindow || event.origin !== window.location.origin) return;
+    if (event.data?.type === "presentation-timer:close-help" && $("help-dialog").open) $("help-dialog").close();
+    // Do not retain a contextual target across the reader's own language or
+    // anchor navigation. A late acknowledgement cannot cancel a newer request.
+    if (event.data?.type === "presentation-timer:help-section-shown" && event.data.requestId === helpRequest?.requestId) helpRequest = null;
   });
   $("preset-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -2128,8 +2167,11 @@
   $("display-fullscreen-button").addEventListener("click", toggleFullscreen);
   document.addEventListener("fullscreenchange", () => {
     const active = Boolean(document.fullscreenElement);
-    $("fullscreen-button").setAttribute("aria-label", active ? "Exit full screen" : "Full screen");
-    $("display-fullscreen-button").setAttribute("aria-label", active ? "Exit full screen" : "Full screen");
+    const label = active ? "Exit full screen" : "Full screen";
+    $("fullscreen-button").setAttribute("aria-label", label);
+    $("fullscreen-button").setAttribute("title", `${label} (F)`);
+    $("display-fullscreen-button").setAttribute("aria-label", label);
+    $("display-fullscreen-button").setAttribute("title", label);
     $("fullscreen-button").setAttribute("aria-pressed", String(active));
     $("display-fullscreen-button").setAttribute("aria-pressed", String(active));
   });
@@ -2205,7 +2247,8 @@
     const view = sharedView();
     const cancelInvitation = syncIntent === "inviter";
     const cancelPairing = Boolean(pendingInvitation);
-    if ((isViewer() && syncIntent !== "inviter") || !view?.state || TERMINAL_SYNC_STATUSES.has(view.connectionStatus)) {
+    const disconnect = syncIntent === "host" && !cancelPairing && !handoverModeFor(view) && !view?.connected && !view?.pending;
+    if ((isViewer() && syncIntent !== "inviter") || !view?.state || TERMINAL_SYNC_STATUSES.has(view.connectionStatus) || disconnect) {
       leaveSession();
       if (cancelInvitation || cancelPairing) openSyncDialog();
       return;

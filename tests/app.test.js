@@ -10,6 +10,7 @@ const DIST = join(__dirname, "../dist");
 const inviteBootstrap = readFileSync(join(DIST, "index.html"), "utf8").match(/<script id="invite-bootstrap">([\s\S]*?)<\/script>/)[1];
 const SETTINGS_KEY = "presentation-timer.settings.v1";
 const SESSION_KEY = "presentation-timer.active-session.v1";
+const RECENT_KEY = "presentation-timer.recent-session.v1:/presentation-timer/";
 const SESSION_ID = "ab".repeat(16);
 const LOCAL = {
   presets: [
@@ -132,7 +133,7 @@ function sessionState(preset, extra = {}) {
     elapsedAtAnchorMs: 0, anchorServerMs: 1700000000000, expiresAt: 1700086400000, preset: copy(preset), ...extra };
 }
 
-async function appFixture({ initialSettings = LOCAL, transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, relayFetch, wake = "resolve",
+async function appFixture({ initialSettings = LOCAL, transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, restoreFailure = null, relayFetch, wake = "resolve",
   url = "https://icetype.github.io/presentation-timer/", fetchImpl, browserStorage, browserLocks, renderQr = false, pendingStyles = false } = {}) {
   const document = documentFromHtml();
   const localStorage = browserStorage || storage({ [SETTINGS_KEY]: initialSettings });
@@ -145,6 +146,7 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
   const wakeRequests = [];
   const intervals = [];
   const timeouts = new Map();
+  const animationFrames = [];
   let now = 0;
   const wallOrigin = Date.now();
   let timerId = 0;
@@ -160,7 +162,7 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
     },
     clearTimeout: (id) => timeouts.delete(id),
     setInterval: (callback) => { intervals.push(callback); return ++timerId; }, clearInterval() {},
-    requestAnimationFrame: () => ++timerId,
+    requestAnimationFrame(callback) { animationFrames.push(callback); return ++timerId; },
     getComputedStyle: () => ({ paddingTop: "0", paddingBottom: "0", marginTop: "0", marginBottom: "0" }),
     fetch: fetchImpl || (async () => { throw new Error("Unexpected network request in app regression test"); }),
   });
@@ -239,7 +241,16 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
       return this.activate("viewer", sessionState(REMOTE, claimedInvite ? { invitation: true, destination: null } : {}));
     }
     async pair() { throw Object.assign(new Error("Invitation already used"), { code: "INVITATION_USED" }); }
-    async restore(saved) { this.restoredFrom = saved; return this.activate(saved.hostToken ? "host" : "viewer", saved.state || sessionState(REMOTE)); }
+    async restore(saved) {
+      this.restoredFrom = saved;
+      if (restoreFailure) {
+        this.code = saved.code;
+        this.role = saved.hostToken ? "host" : "viewer";
+        this.publish({ state: null, pending: false, connectionStatus: restoreFailure });
+        throw new Error("The saved connection could not be reached.");
+      }
+      return this.activate(saved.hostToken ? "host" : "viewer", saved.state || sessionState(REMOTE));
+    }
     exportCredentials() {
       return { code: this.code, sessionId: SESSION_ID, baseUrl: this.baseUrl, transport: kind,
         hostToken: this.role === "host" ? "host-token" : null, ...(this.role === "host" ? { state: this.view.state } : {}) };
@@ -280,6 +291,8 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
     savedSession: () => JSON.parse(sessionStorage.getItem(SESSION_KEY)),
     currentUrl: () => new URL(context.location.href),
     pagehide: (persisted) => windowEvents.emit("pagehide", { persisted }),
+    message: (event) => windowEvents.emit("message", event),
+    animationFrame: async () => { animationFrames.splice(0).forEach(callback => callback(now)); await flush(); },
     savedLocalRun: () => JSON.parse(sessionStorage.getItem("presentation-timer.local-run.v1")),
     join: async () => { element("join-code-input").value = "012345"; await dispatch("join-session-form", "submit"); },
     create: () => dispatch("create-session-button"),
@@ -306,7 +319,7 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
 
 function checkDisplayConnection(app, label, online = false) {
   const button = app.element("exit-speaker-button");
-  const description = online ? `Connection ${label}, Timekeeper online`
+  const description = online ? "Connected to timekeeper"
     : label === "Reconnect" ? "Timekeeper offline. Reconnect" : label;
   assert.equal(app.element("exit-speaker-label").textContent, label);
   assert.equal(app.element("display-connection-status").hidden, !online);
@@ -314,6 +327,103 @@ function checkDisplayConnection(app, label, online = false) {
   assert.equal(button.getAttribute("title"), description);
   assert.equal(button.classList.contains("reconnect-action"), label === "Reconnect");
 }
+
+function checkHostConnection(app, label, online = false, reason = "Presenter offline") {
+  const button = app.element("sync-button");
+  const description = online ? "Connected to presenter"
+    : label === "Reconnect" ? `${reason}. Reconnect` : label === "Connect" ? "Connect displays" : label;
+  assert.equal(app.element("sync-button-label").textContent, label);
+  assert.equal(app.element("presenter-status").hidden, !online);
+  assert.equal(app.element("presenter-status").textContent, "", "the green dot must not repeat the Connected label");
+  assert.equal(button.dataset.connected, String(online));
+  assert.equal(button.getAttribute("aria-label"), description);
+  assert.equal(button.getAttribute("title"), description);
+  assert.equal(button.classList.contains("reconnect-action"), label === "Reconnect");
+}
+
+function helpFrameFixture(app) {
+  const frame = app.element("help-frame");
+  const navigations = [], messages = [];
+  frame.contentWindow = {
+    location: new URL("guide.html", app.currentUrl()),
+    postMessage(data, origin) { messages.push({ data: copy(data), origin, open: app.element("help-dialog").open }); },
+  };
+  Object.defineProperty(frame, "src", {
+    get() { return frame.getAttribute("src") || ""; },
+    set(url) { frame.setAttribute("src", url); navigations.push(url); frame.contentWindow.location = new URL(url, app.currentUrl()); },
+  });
+  return { frame, navigations, messages };
+}
+
+test("contextual help reveals after opening and retries initial loading without reloading a chosen language", async () => {
+  const app = await appFixture();
+  const { frame, navigations, messages } = helpFrameFixture(app);
+  const origin = app.currentUrl().origin;
+  await app.dispatch("sync-button");
+  await app.dispatch("sync-help");
+  assert.equal(app.element("help-dialog").open, true);
+  assert.deepEqual(navigations, ["./guide.html#two-screens"]);
+  assert.equal(messages.length, 0, "do not try to scroll while opening the dialog");
+  await app.animationFrame();
+  const first = messages.at(-1).data;
+  assert.equal(first.type, "presentation-timer:show-help-section");
+  assert.equal(first.hash, "#two-screens");
+  assert.equal(messages.at(-1).open, true);
+  assert.equal(messages.at(-1).origin, origin);
+  await frame.emit("load");
+  await app.animationFrame();
+  assert.equal(messages.length, 2, "a message sent before guide.js loads is retried");
+  assert.deepEqual(messages.at(-1).data, first);
+  const acknowledge = (request, source = frame.contentWindow, from = origin) => app.message({ source, origin: from,
+    data: { type: "presentation-timer:help-section-shown", requestId: request.requestId } });
+  await acknowledge(first);
+
+  await app.dispatch("close-help");
+  await app.dispatch("sync-help");
+  await app.animationFrame();
+  const repeated = messages.at(-1).data;
+  assert.equal(messages.length, 3);
+  assert.equal(repeated.hash, first.hash);
+  assert.notEqual(repeated.requestId, first.requestId, "the current hash still needs an explicit reveal on reopening");
+  await acknowledge(first);
+  await acknowledge(repeated, {});
+  await acknowledge(repeated, frame.contentWindow, "https://other.example");
+  await frame.emit("load");
+  await app.animationFrame();
+  assert.equal(messages.length, 4, "old or unrelated acknowledgements cannot discard the current request");
+  assert.deepEqual(messages.at(-1).data, repeated);
+  await acknowledge(repeated);
+
+  frame.contentWindow.location = new URL("guide.ja.html#shortcuts", app.currentUrl());
+  await frame.emit("load");
+  await app.animationFrame();
+  assert.equal(messages.length, 4, "language navigation must not reapply an already handled contextual target");
+  await app.dispatch("close-help");
+  await app.dispatch("sync-help");
+  await app.animationFrame();
+  assert.equal(messages.length, 5);
+  assert.equal(messages.at(-1).data.hash, "#two-screens");
+  assert.equal(frame.contentWindow.location.pathname.endsWith("/guide.ja.html"), true);
+  assert.equal(navigations.length, 1, "reopening uses the existing guide instead of reloading it");
+});
+
+test("closing help cancels a queued reveal and general Help preserves the reader's location", async () => {
+  const app = await appFixture();
+  const { frame, navigations, messages } = helpFrameFixture(app);
+  await app.dispatch("sync-help");
+  await app.dispatch("close-help");
+  await app.animationFrame();
+  await frame.emit("load");
+  await app.animationFrame();
+  assert.equal(messages.length, 0, "do not scroll a guide hidden by a closed dialog");
+  frame.contentWindow.location = new URL("guide.ja.html#shortcuts", app.currentUrl());
+  await app.dispatch("help-button");
+  await app.animationFrame();
+  assert.equal(app.element("help-dialog").open, true);
+  assert.equal(messages.length, 0, "general Help does not revive an earlier contextual request");
+  assert.equal(frame.contentWindow.location.hash, "#shortcuts");
+  assert.equal(navigations.length, 1);
+});
 
 test("a slow invitation keeps progress and a reload action until the timer and stylesheet are ready", async () => {
   const url = "https://icetype.github.io/presentation-timer/?room=012345&session=" + SESSION_ID + "&transport=relay&server=https://relay.example";
@@ -329,12 +439,13 @@ test("a slow invitation keeps progress and a reload action until the timer and s
     if (stylesFirst) await app.element("timer-styles").emit("load");
     else { app.clients[0].completeJoin(); await flush(); }
     assert.ok(classes.contains("invite-opening"));
+    checkDisplayConnection(app, "Connection");
     if (stylesFirst) { app.clients[0].completeJoin(); await flush(); }
     else await app.element("timer-styles").emit("load");
     assert.equal(classes.contains("invite-opening"), false);
     assert.equal(classes.contains("invite-slow"), false);
     assert.equal(app.element("time-digits").textContent, "10:00");
-    checkDisplayConnection(app, "012 345", true);
+    checkDisplayConnection(app, "Connected", true);
   }
 });
 
@@ -362,6 +473,7 @@ test("ordinary startup waits for styles and ignores timer shortcuts until the sc
   const app = await appFixture({ pendingStyles: true });
   const classes = app.document.documentElement.classList;
   assert.ok(classes.contains("invite-opening"));
+  checkHostConnection(app, "Connect");
   await app.document.emit("keydown", { key: " ", target: app.document.body });
   await flush();
   assert.equal(app.document.body.dataset.state, "ready");
@@ -381,13 +493,15 @@ test("handover state changes remove obsolete reconnect controls without a timer 
     const client = app.clients[0];
     const state = client.getView().state;
     const target = { code: "654321", sessionId: "cd".repeat(16) };
-    checkDisplayConnection(app, "012 345", true);
+    checkDisplayConnection(app, "Connected", true);
     for (const change of [{ handoverTo: target }, { handoverCommitted: true }, { awaitingHandover: true }]) {
       client.publish({ state: { ...state, ...change } });
       assert.equal(client.getView().state.revision, state.revision, "handover display changes must not depend on a timer revision");
       checkDisplayConnection(app, "Connection");
+      assert.equal(app.element("exit-speaker-button").classList.contains("wait-indicator"), true);
       client.publish({ state });
-      checkDisplayConnection(app, "012 345", true);
+      checkDisplayConnection(app, "Connected", true);
+      assert.equal(app.element("exit-speaker-button").classList.contains("wait-indicator"), false);
     }
     client.publish({ timekeeperOnline: false });
     checkDisplayConnection(app, "Reconnect");
@@ -398,7 +512,7 @@ test("handover state changes remove obsolete reconnect controls without a timer 
   }
 });
 
-test("Presenter toolbar shows its room through peer and relay disconnection and recovery", async () => {
+test("Presenter toolbar shows Connected through peer and relay disconnection and recovery", async () => {
   for (const transport of ["peer", "relay"]) {
     const app = await appFixture({ transport });
     await app.join();
@@ -406,20 +520,75 @@ test("Presenter toolbar shows its room through peer and relay disconnection and 
     const revision = client.getView().state.revision;
     if (transport === "relay") client.publish({ timekeeperOnline: true });
     else assert.equal(client.getView().timekeeperOnline, undefined, "peer connectivity does not require relay presence metadata");
-    checkDisplayConnection(app, "012 345", true);
+    checkDisplayConnection(app, "Connected", true);
     client.publish({ pending: true });
     checkDisplayConnection(app, "Connection");
     client.publish({ pending: false });
-    checkDisplayConnection(app, "012 345", true);
+    checkDisplayConnection(app, "Connected", true);
     client.publish(transport === "relay" ? { timekeeperOnline: false } : { connectionStatus: "reconnecting" });
     checkDisplayConnection(app, "Reconnect");
     client.publish(transport === "relay" ? { timekeeperOnline: true } : { connectionStatus: "connected" });
     assert.equal(client.getView().state.revision, revision);
-    checkDisplayConnection(app, "012 345", true);
+    checkDisplayConnection(app, "Connected", true);
     await app.dispatch("exit-speaker-button");
-    assert.equal(app.element("sync-dialog").open, true, "the room code still opens the existing connection controls");
+    assert.equal(app.element("sync-dialog").open, true, "Connected opens the existing connection controls");
+    assert.equal(app.element("connected-code").textContent, "012 345", "the room code stays available inside the dialog");
     await app.dispatch("leave-session-button");
     checkDisplayConnection(app, "Exit display");
+  }
+});
+
+test("Timekeeper Connected clears during pending connections and handover, then follows recovery without a timer change", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const app = await appFixture({ transport });
+    checkHostConnection(app, "Connect");
+    await app.create();
+    checkHostConnection(app, "Connection");
+    const client = app.clients[0];
+    client.publish(transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true, presenterOnline: true, timekeeperOnline: true });
+    checkHostConnection(app, "Connected", true);
+    const state = client.getView().state;
+    client.publish({ pending: true });
+    checkHostConnection(app, "Connection");
+    client.publish({ pending: false });
+    checkHostConnection(app, "Connected", true);
+    const target = { code: "654321", sessionId: "cd".repeat(16) };
+    for (const change of [{ handoverTo: target }, { handoverTo: target, handoverCommitted: true }, { handoverFrom: target, awaitingHandover: true }]) {
+      client.publish({ state: { ...state, ...change } });
+      checkHostConnection(app, "Connection");
+      assert.equal(app.element("sync-button").classList.contains("wait-indicator"), true);
+      client.publish({ state });
+      checkHostConnection(app, "Connected", true);
+      assert.equal(app.element("sync-button").classList.contains("wait-indicator"), false);
+    }
+    client.publish({ state: { ...state, handoverFrom: target } });
+    checkHostConnection(app, "Connected", true);
+    client.publish({ connectionStatus: "reconnecting" });
+    checkHostConnection(app, "Reconnect", false, "Connection interrupted");
+    assert.equal(app.element("connection-announcement").textContent, "Connection interrupted");
+    client.publish({ connectionStatus: "connected" });
+    assert.equal(client.getView().state.revision, state.revision);
+    checkHostConnection(app, "Connected", true);
+    await app.dispatch("sync-button");
+    assert.equal(app.element("connected-code").textContent, "012 345");
+    await app.dispatch("leave-session-button");
+    checkHostConnection(app, "Connect");
+  }
+});
+
+test("terminal Timekeeper connections clear Connected and the online indicator", async () => {
+  for (const transport of ["peer", "relay"]) {
+    for (const connectionStatus of ["expired", "unauthorized", "unavailable", "replaced"]) {
+      const app = await appFixture({ transport });
+      await app.create();
+      const client = app.clients[0];
+      client.publish(transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true, presenterOnline: true });
+      checkHostConnection(app, "Connected", true);
+      client.publish({ connectionStatus });
+      checkHostConnection(app, "Connection");
+      await app.dispatch("leave-session-button");
+      checkHostConnection(app, "Connect");
+    }
   }
 });
 
@@ -438,7 +607,7 @@ test("Presenter connection indicator does not leak from invitations or pending j
     app.clients.at(-1).completeJoin();
     checkDisplayConnection(app, "Connection");
     await flush();
-    checkDisplayConnection(app, "012 345", true);
+    checkDisplayConnection(app, "Connected", true);
     await app.dispatch("leave-session-button");
     checkDisplayConnection(app, "Exit display");
     await app.dispatch("speaker-button");
@@ -446,12 +615,12 @@ test("Presenter connection indicator does not leak from invitations or pending j
   }
 });
 
-test("terminal Presenter connections clear the online indicator and room label", async () => {
+test("terminal Presenter connections clear Connected and the online indicator", async () => {
   for (const transport of ["peer", "relay"]) {
     for (const connectionStatus of ["expired", "unauthorized", "unavailable", "replaced"]) {
       const app = await appFixture({ transport });
       await app.join();
-      checkDisplayConnection(app, "012 345", true);
+      checkDisplayConnection(app, "Connected", true);
       app.clients[0].publish({ connectionStatus });
       checkDisplayConnection(app, "Connection");
       await app.dispatch("leave-session-button");
@@ -591,7 +760,7 @@ test("Timekeeper connection status updates without a new timer revision for peer
     assert.equal(app.element("connection-announcement").textContent, expected === "Presenter offline" ? expected : "");
     if (expected === "Presenter offline") assert.equal(app.element("sync-title").textContent, "Reconnect presenter");
     assert.equal(app.element("sync-button").classList.contains("reconnect-action"), expected === "Presenter offline");
-    assert.equal(app.element("sync-button-label").textContent, expected === "Presenter offline" ? "Reconnect" : "012 345");
+    checkHostConnection(app, expected === "Presenter offline" ? "Reconnect" : viewerCount > 0 ? "Connected" : "Connection", viewerCount > 0);
   }
   client.publish({ connectionStatus: "reconnecting" });
   assert.equal(app.element("sync-overlay-status").hidden, false);
@@ -600,10 +769,14 @@ test("Timekeeper connection status updates without a new timer revision for peer
   assert.equal(app.element("sync-overlay-status").hidden, true);
   const relay = await appFixture({ transport: "relay" });
   await relay.create();
-  relay.clients[0].publish({ viewerCount: 0 });
   assert.equal(relay.element("connected-state").textContent, "Waiting for presenter");
   relay.clients[0].publish({ presenterJoined: true });
   assert.equal(relay.element("connected-state").textContent, "Connected");
+  checkHostConnection(relay, "Connected", true);
+  relay.clients[0].publish({ presenterOnline: false });
+  checkHostConnection(relay, "Reconnect");
+  relay.clients[0].publish({ presenterOnline: true });
+  checkHostConnection(relay, "Connected", true);
   assert.equal(relay.clients[0].view.state.revision, 0);
 });
 
@@ -893,6 +1066,19 @@ test("display-link autojoin does not dismiss an already-connected dialog opened 
   assert.equal(dialog.open, true, "opening an already-connected session does not arm dismissal");
 });
 
+test("fullscreen changes keep both button labels and titles in sync", async () => {
+  const app = await appFixture();
+  for (const [active, label] of [[true, "Exit full screen"], [false, "Full screen"]]) {
+    app.document.fullscreenElement = active ? app.document.documentElement : null;
+    await app.document.emit("fullscreenchange");
+    for (const [id, suffix] of [["fullscreen-button", " (F)"], ["display-fullscreen-button", ""]]) {
+      const button = app.element(id);
+      assert.equal(button.getAttribute("aria-label"), label);
+      assert.equal(button.getAttribute("title"), label + suffix);
+    }
+  }
+});
+
 test("local Display keeps ready and paused screens awake and exiting releases the lock", async () => {
   const app = await appFixture();
   assert.equal(app.wakeRequests.length, 0, "ordinary idle local mode does not hold a screen lock");
@@ -1026,12 +1212,14 @@ test("quick timer commands keep the controls steady; a slow command shows progre
       assert.equal(app.element(id).classList.contains("wait-indicator"), false);
       assert.equal(app.element("preset-editor").disabled, false);
       assert.equal(app.element("sync-button").classList.contains("wait-indicator"), false);
+      checkHostConnection(app, "Connected", true);
       const digits = app.element("time-digits").textContent;
       client.publish({ elapsedMs: 6000 });
       await app.tick(800);
       assert.equal(app.element(id).classList.contains("command-pending"), true);
       assert.equal(app.element(id).classList.contains("wait-indicator"), false);
       assert.equal(app.element("start-label").textContent, label);
+      checkHostConnection(app, "Connected", true);
       if (id === "start-button") {
         assert.equal(app.element("time-digits").textContent, digits, "an older poll cannot advance the displayed pause");
         client.publish({ state: { ...client.view.state, status: "paused", revision: client.view.state.revision + 1 } });
@@ -1529,6 +1717,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
     await old.dispatch("handover-reset-confirm");
     await until(() => display.document.body.dataset.state === "ready" && secondDisplay.document.body.dataset.state === "ready");
     assert.equal(old.element("handover-spinner").hidden, true);
+    checkHostConnection(old, "Connection");
     if (first === "Timekeeper") {
       const url = old.element("handover-link-input").value;
       assert.equal(new URL(url).searchParams.get("pair"), "1");
@@ -1538,6 +1727,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
       await join(incoming, old.element("handover-code").textContent.replace(/ /g, ""));
     }
     assert.equal(incoming.element("handover-spinner").hidden, false);
+    checkHostConnection(incoming, "Connection");
     const completed = new Set();
     await until(() => {
       for (const device of [old, incoming]) {
@@ -1545,6 +1735,8 @@ for (const first of ["Timekeeper", "Presenter"]) {
           assert.equal(device.element("close-sync").hidden, true);
           assert.equal(device.element("handover-spinner").hidden, true);
           assert.equal(device.element("sync-dialog").open, true);
+          checkHostConnection(device, "Connection");
+          assert.equal(device.element("sync-button").classList.contains("wait-indicator"), false, "completed handovers do not keep a waiting spinner");
           completed.add(device);
         }
       }
@@ -1559,10 +1751,13 @@ for (const first of ["Timekeeper", "Presenter"]) {
       const current = device.clients.find(client => client.code === nextCode && client.getView().state?.handoverFrom);
       assert.ok(current, "the completed session retains its handover history");
       assert.equal(current.getView().state.handoverFrom.code, originalCode);
-      checkDisplayConnection(device, displayedCode, true);
+      checkDisplayConnection(device, "Connected", true);
+      assert.equal(device.element("connected-code").textContent, displayedCode, "the new room code remains in the connection dialog");
     }
     checkDisplayConnection(old, "Exit display");
     checkDisplayConnection(incoming, "Exit display");
+    checkHostConnection(old, "Connect");
+    checkHostConnection(incoming, "Connected", true);
     assert.deepEqual(incoming.settings().presets, old.settings().presets);
     assert.equal(incoming.settings().selectedIndex, old.settings().selectedIndex);
     assert.equal(incoming.settings().volume, old.settings().volume);
@@ -1672,6 +1867,155 @@ for (const transport of ["peer", "relay"]) {
     }
   });
 }
+
+test("ended connections forget tab recovery, bookmarks and display URLs without saving them again", async () => {
+  for (const transport of ["peer", "relay"]) {
+    for (const role of ["host", "viewer"]) {
+      for (const connectionStatus of ["expired", "unauthorized", "replaced"]) {
+        const device = { transport, browserStorage: storage(), browserLocks: deviceLocks() };
+        const app = await appFixture(device);
+        await (role === "host" ? app.create() : app.join());
+        const client = app.clients[0];
+        client.publish({ state: { ...client.view.state, expiresAt: Date.now() + 60000 } });
+        await app.pagehide(true);
+        assert(app.savedSession());
+        assert(device.browserStorage.getItem(RECENT_KEY));
+        client.publish({ connectionStatus, ...(connectionStatus === "expired" ? { state: null } : {}) });
+        assert.equal(app.savedSession(), null, `${transport} ${role}: ${connectionStatus} clears tab recovery`);
+        assert.equal(app.currentUrl().searchParams.has("room"), false);
+        await app.tick();
+        await app.pagehide(false);
+        assert.equal(app.savedSession(), null, "later paints and pagehide cannot recreate ended credentials");
+        assert.equal(device.browserStorage.getItem(RECENT_KEY), null);
+        assert.equal(device.browserStorage.getItem(RECENT_KEY + ":host"), null);
+        const reopened = await appFixture({ ...device, activeSession: app.savedSession(), url: app.currentUrl().href });
+        assert.equal(reopened.clients.length, 0, "a fresh or restored page must not rejoin the ended session");
+      }
+    }
+  }
+});
+
+test("leaving an active-tab restore that failed before its first snapshot forgets its bookmark", async () => {
+  for (const transport of ["peer", "relay"]) {
+    for (const role of ["host", "viewer"]) {
+      for (const restoreFailure of ["reconnecting", "unavailable"]) {
+        for (const browserLocks of [undefined, deviceLocks()]) {
+          const state = sessionState(REMOTE, { status: "paused", elapsedAtAnchorMs: 12000, expiresAt: Date.now() + 60000 });
+          const saved = { code: state.code, sessionId: state.sessionId, baseUrl: "", role, transport,
+            hostToken: role === "host" ? "host-token" : null, state, expiresAt: state.expiresAt };
+          const browserStorage = storage({ [RECENT_KEY]: saved, ...(role === "host" ? { [RECENT_KEY + ":host"]: saved } : {}) });
+          const device = { transport, browserStorage, browserLocks };
+          const app = await appFixture({ ...device, activeSession: saved, restoreFailure });
+          assert.equal(app.savedSession().sessionId, saved.sessionId, "temporary failures keep the known session until the user leaves");
+          assert(browserStorage.getItem(RECENT_KEY));
+          await app.dispatch(role === "host" ? "sync-button" : "exit-speaker-button");
+          await app.dispatch("leave-session-button");
+          assert.equal(app.savedSession(), null);
+          assert.equal(browserStorage.getItem(RECENT_KEY), null, `${transport} ${role}: ${restoreFailure} cannot leave a stale bookmark`);
+          assert.equal(browserStorage.getItem(RECENT_KEY + ":host"), null);
+          const reopened = await appFixture(device);
+          assert.equal(reopened.clients.length, 0, "an explicit exit must also apply to the next new page");
+        }
+      }
+    }
+  }
+});
+
+test("leaving a failed restore preserves bookmarks for another session or role", async () => {
+  const state = sessionState(REMOTE, { expiresAt: Date.now() + 60000 });
+  const host = { code: state.code, sessionId: state.sessionId, baseUrl: "", role: "host", transport: "peer",
+    hostToken: "host-token", state, expiresAt: state.expiresAt };
+  const viewer = { ...host, role: "viewer", hostToken: null };
+  for (const role of ["host", "viewer"]) {
+    const other = role === "viewer" ? host : { ...viewer, sessionId: "cd".repeat(16), code: "654321" };
+    const current = role === "host" ? host : viewer;
+    const browserStorage = storage({ [RECENT_KEY]: role === "host" ? other : current,
+      [RECENT_KEY + ":host"]: role === "host" ? current : other });
+    const app = await appFixture({ activeSession: current, restoreFailure: "reconnecting", browserStorage, browserLocks: deviceLocks() });
+    await app.dispatch(role === "host" ? "sync-button" : "exit-speaker-button");
+    await app.dispatch("leave-session-button");
+    const keptKey = role === "host" ? RECENT_KEY : RECENT_KEY + ":host";
+    assert.deepEqual(JSON.parse(browserStorage.getItem(keptKey)), other);
+    assert.equal(browserStorage.getItem(role === "host" ? RECENT_KEY + ":host" : RECENT_KEY), null);
+  }
+});
+
+test("a failed duplicate Presenter restore cannot erase the live tab's bookmark", async () => {
+  const device = { browserStorage: storage(), browserLocks: deviceLocks() };
+  const owner = await appFixture(device);
+  await owner.join();
+  owner.clients[0].publish({ state: { ...owner.clients[0].view.state, expiresAt: Date.now() + 60000 } });
+  await owner.pagehide(true);
+  const bookmark = device.browserStorage.getItem(RECENT_KEY);
+  const duplicate = await appFixture({ ...device, activeSession: owner.savedSession(), restoreFailure: "reconnecting" });
+  await duplicate.dispatch("exit-speaker-button");
+  await duplicate.dispatch("leave-session-button");
+  assert.equal(duplicate.savedSession(), null);
+  assert.equal(device.browserStorage.getItem(RECENT_KEY), bookmark);
+  const third = await appFixture(device);
+  assert.equal(third.clients.length, 0, "leaving the duplicate must not release the original tab's lock");
+  await owner.pagehide(false);
+});
+
+test("known sessions still restore after closing during a temporary connection failure", async () => {
+  for (const transport of ["peer", "relay"]) {
+    for (const role of ["host", "viewer"]) {
+      for (const connectionStatus of ["reconnecting", "unavailable"]) {
+        const device = { transport, browserStorage: storage(), browserLocks: deviceLocks() };
+        const app = await appFixture(device);
+        await (role === "host" ? app.create() : app.join());
+        const client = app.clients[0];
+        client.publish({ state: { ...client.view.state, status: "paused", elapsedAtAnchorMs: 12000, expiresAt: Date.now() + 60000 } });
+        await app.pagehide(true);
+        client.publish({ connectionStatus });
+        assert(app.savedSession());
+        await app.pagehide(false);
+        const reopened = await appFixture(device);
+        assert.equal(reopened.clients[0].restoredFrom.sessionId, SESSION_ID);
+        assert.equal(reopened.clients[0].role, role);
+        if (role === "host") {
+          assert.equal(reopened.clients[0].view.state.status, "paused");
+          assert.equal(reopened.clients[0].view.state.elapsedAtAnchorMs, 12000);
+        }
+        await reopened.dispatch("leave-session-button");
+      }
+    }
+  }
+});
+
+test("an unreachable Timekeeper can Disconnect locally while Continue on this device stays available", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const device = { transport, browserStorage: storage(), browserLocks: deviceLocks() };
+    const app = await appFixture(device);
+    await app.create();
+    const client = app.clients[0];
+    client.publish({ state: { ...client.view.state, status: "paused", elapsedAtAnchorMs: 12000, expiresAt: Date.now() + 60000 } });
+    await app.pagehide(true);
+    client.publish({ connectionStatus: "reconnecting" });
+    let ended = 0;
+    client.end = async () => { ended += 1; throw new Error("Network offline"); };
+    await app.dispatch("sync-button");
+    assert.equal(app.element("leave-session-button").textContent, "Disconnect");
+    assert.equal(app.element("leave-session-button").disabled, false);
+    assert.equal(app.element("continue-local-button").hidden, false);
+    assert.equal(app.element("continue-local-button").disabled, false);
+    await app.dispatch("leave-session-button");
+    assert.equal(ended, 0, "Disconnect cannot depend on an unreachable server");
+    assert.equal(app.savedSession(), null);
+    assert.equal(app.document.body.dataset.state, "ready");
+    assert.equal(app.element("sync-button-label").textContent, "Connect");
+    const reopened = await appFixture(device);
+    assert.equal(reopened.clients.length, 0);
+  }
+  const peer = await appFixture();
+  await peer.create();
+  const client = peer.clients[0];
+  // A peer host can remain usable over its data channels while signaling is down.
+  Object.assign(client.view, { connectionStatus: "reconnecting", connected: true });
+  client.onChange(client.getView());
+  assert.equal(peer.element("leave-session-button").textContent, "End session");
+  assert.equal(peer.element("continue-local-button").hidden, true);
+});
 
 test("the same timekeeper browser can reclaim a relay room by recovery QR or six digits", async () => {
   const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="2be09a6a5c8b">
+  <meta name="presentation-timer-version" content="cd2065a246a7">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
@@ -29,8 +29,8 @@
     #invite-reload { font: inherit; color: inherit; background: #202630; border: 1px solid #647184; border-radius: .5rem; padding: .6rem 1rem; }
     html:not(.invite-slow) #invite-reload { display: none; }
   </style>
-  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=d6c9de259adb">
-  <noscript><link rel="stylesheet" href="./style.css?v=d6c9de259adb"></noscript>
+  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=e5f336e06186">
+  <noscript><link rel="stylesheet" href="./style.css?v=e5f336e06186"></noscript>
   <script id="invite-bootstrap">
     (() => {
       const styles = document.getElementById("timer-styles");
@@ -70,7 +70,7 @@
   <meta id="peer-library" data-src="./peerjs.min.js?v=95f57b9e94e1">
   <script defer src="./peer-sync.js?v=35bf5e720d2e"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=789aedbf1231"></script>
+  <script defer src="./app.js?v=ff1aad984fc7"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <div id="invite-opening">
@@ -195,7 +195,7 @@
     </header>
     <div id="sync-setup">
       <section class="sync-option">
-        <h3 id="role-question">Start a session as…</h3>
+        <h3 id="role-question">Use this device as…</h3>
         <div class="sync-role-buttons" role="group" aria-labelledby="role-question">
           <button class="button secondary" id="create-presenter-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Presenter</span><small>Display the time</small></button>
           <button class="button secondary" id="create-session-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Timekeeper</span><small>Control the timer</small></button>
