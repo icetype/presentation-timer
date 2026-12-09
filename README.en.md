@@ -47,6 +47,8 @@ This browser saves presets and sound settings for the next time you open the pag
 
 **One Timekeeper can control multiple Presenter displays.** The timekeeper’s device controls the timer and sounds the bells. The lectern displays show the time. For most setups, connect each device to the internet.
 
+The default connection method on GitHub Pages relies on **[PeerServer Cloud, an external service provided by PeerJS](https://peerjs.com/server/cloud)**. If the service is down, devices may be unable to connect or reconnect. Timing on one device and syncing through a relay server you specify do not require PeerJS.
+
 With one timekeeper device and one lectern display, follow these steps for a quick setup starting at the lectern.
 
 1. **At the lectern**, open the timer and select **Connect**. Select **Presenter**. The lectern shows a QR code and a six-digit code.
@@ -145,8 +147,6 @@ These steps are optional; they are not needed to use the public app.
 4. After the workflow succeeds, open the deployment URL shown by GitHub.
 
 The workflow runs the tests and publishes the app in `dist/`. If you use another branch name, update both the push trigger and deployment condition in `.github/workflows/pages.yml`.
-
-Automatic pairing on GitHub Pages uses PeerJS public connection services. You do not need to run a server, but service availability or network restrictions may prevent a connection.
 
 <a id="local"></a>
 
