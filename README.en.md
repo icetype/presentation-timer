@@ -58,7 +58,7 @@ With one timekeeper device and one lectern display, follow these steps for a qui
    - **Invitation link**. Select **Copy link** at the lectern, send the link to the timekeeper, and open it on their device.
    - **Six-digit code**. Open **Connect** in the timer, enter the six digits shown at the lectern under **Join with a code**, and select **Join**.
 
-3. When the connection dialog closes, choose the preset for the talk on the timekeeper’s device. Check that the lectern shows the same remaining time.
+3. When the connection dialog closes, choose the preset for the talk on the timekeeper’s device. Check that the lectern shows the same remaining time. When connected, the lectern also shows the timekeeper’s six-digit code and a green dot at the top right.
 
 <details>
 <summary>Show the timer at the chair’s table and elsewhere</summary>
@@ -80,7 +80,7 @@ On each display you want to connect, scan the **same QR code** from the timekeep
 | Start the next talk on the same devices | Select **Reset** on the timekeeper’s device. |
 | Change timekeepers on the same device | The next timekeeper can use the controls straight away. |
 | Switch to the next timekeeper’s device | Keep the timer visible at the lectern. On the outgoing device, select the **six-digit code → Hand over**. On the new device, scan the handover QR code, open the link the outgoing timekeeper sent via **Copy link**, or select **Connect** and enter the six-digit handover code. |
-| Disconnect one display | Select **Connection → Leave** on that display. |
+| Disconnect one display | Select the **six-digit code** at the top right of that display (**Reconnect** if disconnected), then **Leave**. |
 | Stop sharing on all devices | Select the **six-digit code → End session** on the timekeeper’s device. |
 
 **Use Hand over between talks.** If the timer is running or paused, the outgoing timekeeper selects **Reset & hand over** to reset it. All three presets, the current selection, and bell settings transfer to the new device. If the timekeeper loses connection during a talk, [reconnect to keep the current time](#reconnect).

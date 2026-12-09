@@ -381,6 +381,9 @@
       && (view.connectionStatus === "reconnecting" || view.timekeeperOnline === false);
     const presenterOffline = presenceKnown && presenterSeen && !presenterOnline && !handoverMode;
     const timekeeperOffline = reconnect && Boolean(view.state || syncClient.sessionId);
+    const viewerConnected = syncIntent === "viewer" && !syncOperation && !handoverMode
+      && syncConnectionReady(view, connectionPending)
+      && !view.state.handoverTo && !view.state.handoverCommitted && !view.state.awaitingHandover;
     const message = presenterOffline ? "Presenter offline" : timekeeperOffline ? "Timekeeper offline" : "";
     $("sync-help").dataset.help = reconnect || presenterOffline || terminal || view?.connectionStatus === "reconnecting" ? "connections" : "two-screens";
     text($("connection-announcement"), message);
@@ -391,9 +394,12 @@
     text($("sync-button-label"), presenterOffline ? "Reconnect" : active ? prettyCode(syncClient.code) : "Connect");
     $("sync-button").classList.toggle("reconnect-action", presenterOffline);
     $("exit-speaker-button").classList.toggle("reconnect-action", timekeeperOffline);
-    text($("exit-speaker-label"), timekeeperOffline ? "Reconnect" : isViewer() ? "Connection" : "Exit display");
-    $("exit-speaker-button").setAttribute("aria-label", timekeeperOffline ? "Timekeeper offline. Reconnect" : isViewer() ? "Connection" : "Exit display");
-    $("exit-speaker-button").setAttribute("title", timekeeperOffline ? "Timekeeper offline. Reconnect" : isViewer() ? "Connection" : "Exit display");
+    $("display-connection-status").hidden = !viewerConnected;
+    text($("exit-speaker-label"), timekeeperOffline ? "Reconnect" : viewerConnected ? prettyCode(syncClient.code) : isViewer() ? "Connection" : "Exit display");
+    const displayDescription = timekeeperOffline ? "Timekeeper offline. Reconnect"
+      : viewerConnected ? `Connection ${prettyCode(syncClient.code)}, Timekeeper online` : isViewer() ? "Connection" : "Exit display";
+    $("exit-speaker-button").setAttribute("aria-label", displayDescription);
+    $("exit-speaker-button").setAttribute("title", displayDescription);
     $("exit-speaker-glyph").setAttribute("href", isViewer() ? "#i-link" : "#i-close");
     $("sync-button").dataset.connected = String(Boolean(view?.connected));
     $("sync-button").setAttribute("title", presenterOffline ? "Presenter offline. Reconnect" : active ? "Connection" : "Connect displays");

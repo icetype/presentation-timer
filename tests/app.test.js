@@ -304,6 +304,17 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
   };
 }
 
+function checkDisplayConnection(app, label, online = false) {
+  const button = app.element("exit-speaker-button");
+  const description = online ? `Connection ${label}, Timekeeper online`
+    : label === "Reconnect" ? "Timekeeper offline. Reconnect" : label;
+  assert.equal(app.element("exit-speaker-label").textContent, label);
+  assert.equal(app.element("display-connection-status").hidden, !online);
+  assert.equal(button.getAttribute("aria-label"), description);
+  assert.equal(button.getAttribute("title"), description);
+  assert.equal(button.classList.contains("reconnect-action"), label === "Reconnect");
+}
+
 test("a slow invitation keeps progress and a reload action until the timer and stylesheet are ready", async () => {
   const url = "https://icetype.github.io/presentation-timer/?room=012345&session=" + SESSION_ID + "&transport=relay&server=https://relay.example";
   for (const stylesFirst of [true, false]) {
@@ -312,6 +323,7 @@ test("a slow invitation keeps progress and a reload action until the timer and s
     assert.ok(classes.contains("invite-opening"));
     assert.equal(app.element("invite-progress").textContent, "Connecting…");
     assert.equal(classes.contains("invite-slow"), false);
+    checkDisplayConnection(app, "Connection");
     await app.tick(5000);
     assert.ok(classes.contains("invite-slow"));
     if (stylesFirst) await app.element("timer-styles").emit("load");
@@ -322,6 +334,7 @@ test("a slow invitation keeps progress and a reload action until the timer and s
     assert.equal(classes.contains("invite-opening"), false);
     assert.equal(classes.contains("invite-slow"), false);
     assert.equal(app.element("time-digits").textContent, "10:00");
+    checkDisplayConnection(app, "012 345", true);
   }
 });
 
@@ -362,18 +375,89 @@ test("ordinary startup waits for styles and ignores timer shortcuts until the sc
 });
 
 test("handover state changes remove obsolete reconnect controls without a timer change", async () => {
-  const app = await appFixture({ transport: "relay" });
-  await app.join();
-  const client = app.clients[0];
-  client.publish({ timekeeperOnline: false });
-  const button = app.element("exit-speaker-button");
-  assert.equal(button.classList.contains("reconnect-action"), true);
-  const state = client.getView().state;
-  client.publish({ state: { ...state, handoverTo: { code: "654321", sessionId: "cd".repeat(16) } } });
-  assert.equal(button.classList.contains("reconnect-action"), false);
-  assert.equal(app.element("exit-speaker-label").textContent, "Connection");
-  client.publish({ state });
-  assert.equal(button.classList.contains("reconnect-action"), true, "cancelling transfer restores the appropriate recovery action");
+  for (const transport of ["peer", "relay"]) {
+    const app = await appFixture({ transport });
+    await app.join();
+    const client = app.clients[0];
+    const state = client.getView().state;
+    const target = { code: "654321", sessionId: "cd".repeat(16) };
+    checkDisplayConnection(app, "012 345", true);
+    for (const change of [{ handoverTo: target }, { handoverCommitted: true }, { awaitingHandover: true }]) {
+      client.publish({ state: { ...state, ...change } });
+      assert.equal(client.getView().state.revision, state.revision, "handover display changes must not depend on a timer revision");
+      checkDisplayConnection(app, "Connection");
+      client.publish({ state });
+      checkDisplayConnection(app, "012 345", true);
+    }
+    client.publish({ timekeeperOnline: false });
+    checkDisplayConnection(app, "Reconnect");
+    client.publish({ state: { ...state, handoverTo: target } });
+    checkDisplayConnection(app, "Connection");
+    client.publish({ state });
+    checkDisplayConnection(app, "Reconnect");
+  }
+});
+
+test("Presenter toolbar shows its room through peer and relay disconnection and recovery", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const app = await appFixture({ transport });
+    await app.join();
+    const client = app.clients[0];
+    const revision = client.getView().state.revision;
+    if (transport === "relay") client.publish({ timekeeperOnline: true });
+    else assert.equal(client.getView().timekeeperOnline, undefined, "peer connectivity does not require relay presence metadata");
+    checkDisplayConnection(app, "012 345", true);
+    client.publish({ pending: true });
+    checkDisplayConnection(app, "Connection");
+    client.publish({ pending: false });
+    checkDisplayConnection(app, "012 345", true);
+    client.publish(transport === "relay" ? { timekeeperOnline: false } : { connectionStatus: "reconnecting" });
+    checkDisplayConnection(app, "Reconnect");
+    client.publish(transport === "relay" ? { timekeeperOnline: true } : { connectionStatus: "connected" });
+    assert.equal(client.getView().state.revision, revision);
+    checkDisplayConnection(app, "012 345", true);
+    await app.dispatch("exit-speaker-button");
+    assert.equal(app.element("sync-dialog").open, true, "the room code still opens the existing connection controls");
+    await app.dispatch("leave-session-button");
+    checkDisplayConnection(app, "Exit display");
+  }
+});
+
+test("Presenter connection indicator does not leak from invitations or pending joins into local display", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const app = await appFixture({ transport, deferJoin: true });
+    await app.dispatch("speaker-button");
+    checkDisplayConnection(app, "Exit display");
+    await app.dispatch("sync-button");
+    await app.dispatch("create-presenter-button");
+    checkDisplayConnection(app, "Connection");
+    await app.dispatch("leave-session-button");
+    checkDisplayConnection(app, "Exit display");
+    await app.join();
+    checkDisplayConnection(app, "Connection");
+    app.clients.at(-1).completeJoin();
+    checkDisplayConnection(app, "Connection");
+    await flush();
+    checkDisplayConnection(app, "012 345", true);
+    await app.dispatch("leave-session-button");
+    checkDisplayConnection(app, "Exit display");
+    await app.dispatch("speaker-button");
+    checkDisplayConnection(app, "Exit display");
+  }
+});
+
+test("terminal Presenter connections clear the online indicator and room label", async () => {
+  for (const transport of ["peer", "relay"]) {
+    for (const connectionStatus of ["expired", "unauthorized", "unavailable", "replaced"]) {
+      const app = await appFixture({ transport });
+      await app.join();
+      checkDisplayConnection(app, "012 345", true);
+      app.clients[0].publish({ connectionStatus });
+      checkDisplayConnection(app, "Connection");
+      await app.dispatch("leave-session-button");
+      checkDisplayConnection(app, "Exit display");
+    }
+  }
 });
 
 test("a failed invitation restores its saved local timer after connection setup closes", async () => {
@@ -1423,6 +1507,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
     await creator.dispatch(first === "Timekeeper" ? "create-session-button" : "create-presenter-button");
     await join(first === "Timekeeper" ? display : old, code(creator));
     await until(() => old.element("connected-state").textContent === "Presenter connected");
+    const originalCode = code(old);
     assert.deepEqual(old.audio.strikes, []);
     await old.dispatch("bell-button");
     assert.deepEqual(old.audio.strikes, [1]);
@@ -1468,6 +1553,16 @@ for (const first of ["Timekeeper", "Presenter"]) {
     await until(() => !old.element("sync-dialog").open && !incoming.element("sync-dialog").open
       && code(display) === code(incoming) && code(secondDisplay) === code(incoming));
     assert.equal(display.element("sync-dialog").open, false);
+    const nextCode = code(incoming);
+    const displayedCode = nextCode.slice(0, 3) + " " + nextCode.slice(3);
+    for (const device of [display, secondDisplay]) {
+      const current = device.clients.find(client => client.code === nextCode && client.getView().state?.handoverFrom);
+      assert.ok(current, "the completed session retains its handover history");
+      assert.equal(current.getView().state.handoverFrom.code, originalCode);
+      checkDisplayConnection(device, displayedCode, true);
+    }
+    checkDisplayConnection(old, "Exit display");
+    checkDisplayConnection(incoming, "Exit display");
     assert.deepEqual(incoming.settings().presets, old.settings().presets);
     assert.equal(incoming.settings().selectedIndex, old.settings().selectedIndex);
     assert.equal(incoming.settings().volume, old.settings().volume);
