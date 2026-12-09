@@ -68,9 +68,22 @@
       return this.volume;
     }
 
+    _discardVoices() {
+      // A suspended context also stops its clock. Disconnect old voices now
+      // so their remaining strikes and decay cannot play after resuming.
+      const now = this.context?.currentTime ?? 0;
+      for (const voice of this.voices) {
+        voice.sources.forEach(source => {
+          try { source.stop(now); } catch (_) { /* Already ended or closed. */ }
+        });
+        voice.release();
+      }
+    }
+
     _notifyState(context) {
       // A queued event from a replaced context must not change the current UI.
       if (context !== this.context) return;
+      if (context.state !== 'running') this._discardVoices();
       try { this.onStateChange?.(context.state); }
       catch (_) { /* UI observers must not interrupt audio playback. */ }
     }
@@ -82,7 +95,7 @@
         if (!this.context || this.context.state === 'closed') {
           const AudioContext = root.AudioContext || root.webkitAudioContext;
           if (!AudioContext) return false;
-          for (const voice of this.voices) voice.release();
+          this._discardVoices();
           const context = new AudioContext({ latencyHint: 'interactive' });
           try {
             const buffer = sampleBuffer(context);
@@ -110,6 +123,9 @@
         }
         const context = this.context;
         if (context.state === 'running') return true;
+        // The statechange event may still be queued when a fresh press arrives.
+        // Discard only existing voices; keep that new request's generation.
+        this._discardVoices();
         let timeout;
         try {
           // A blocked AudioContext can leave resume() pending until a later

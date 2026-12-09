@@ -460,13 +460,14 @@
   function clearRecentSession() {
     // A restored tab can fail before receiving state and creating recentRecord.
     const saved = recentRecord || restoringSession;
-    if (saved && (!navigator.locks || recent.owns(saved))) recent.forget(saved.sessionId, saved.role);
+    if (saved) recent.forgetIfAvailable(saved);
     recent.release();
     recentRecord = null;
     restoringSession = null;
   }
 
   function forgetEndedSession() {
+    clearHandover();
     clearRecentSession();
     try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
     lastSessionSnapshot = "";
@@ -709,6 +710,7 @@
     restoringOffer = null;
     handoverOfferId = null;
     handoverClaimSeen = false;
+    handoverStarting = false;
     incomingPresets = null;
     incomingSound = null;
     handoverResult = "";
@@ -721,13 +723,15 @@
   }
 
   function restoreHandoverOffer(saved) {
-    if (sharedView()?.state?.handoverCommitted) { restoringOffer = null; return; }
+    const view = sharedView();
+    if (ENDED_SYNC_STATUSES.has(view?.connectionStatus) || view?.state?.handoverCommitted) { restoringOffer = null; return; }
     if (offerClient || !syncClient) return;
     const invitation = offerClient = newSideClient();
     invitation.restore(saved).catch(() => {});
   }
 
   function handoverModeFor(view) {
+    if (ENDED_SYNC_STATUSES.has(view?.connectionStatus)) return "";
     if (handoverResult) return handoverResult;
     if (handoverStarting) return "creating";
     const state = view?.state;
@@ -811,7 +815,12 @@
         invitation.leave();
         text($("sync-error"), error.message);
       }
-    } finally { handoverStarting = false; paint(currentState()); }
+    } finally {
+      // Leaving an ended session can start a new invitation while this
+      // request is still in flight. Only finish this invitation's state.
+      if (syncClient === original && (!offerClient || offerClient === invitation)) handoverStarting = false;
+      paint(currentState());
+    }
   }
 
   function attachProbe(target, observer) {

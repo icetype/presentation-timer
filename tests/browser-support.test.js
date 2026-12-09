@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { readStoredJson, detectTransport } = require("../dist/browser-support.js");
+const { readStoredJson, detectTransport, recentSession } = require("../dist/browser-support.js");
 
 const options = (fetchImpl) => ({
   baseUrl: "", protocol: "https:", hostname: "timer.example",
@@ -90,4 +90,31 @@ test("a presenter tab cannot overwrite or clear a saved timekeeper recovery reco
   assert.deepEqual(recent.readHost(), host);
   recent.forget(host.sessionId, "host");
   assert.equal(recent.readHost(), null);
+});
+
+test("delayed bookmark cleanup cannot replace a newer lock or erase another session", async () => {
+  const browser = storage();
+  const previous = { role: "viewer", code: "123456", sessionId: "ab".repeat(16), hostToken: null,
+    transport: "peer", baseUrl: "", expiresAt: Date.now() + 60000 };
+  const current = { ...previous, role: "host", code: "654321", sessionId: "cd".repeat(16), hostToken: "private" };
+  const active = new Set();
+  let finishCleanup;
+  const locks = { async request(name, options, use) {
+    assert.equal(options.ifAvailable, true);
+    if (name.endsWith(previous.sessionId + ":viewer")) await new Promise(resolve => { finishCleanup = resolve; });
+    if (active.has(name)) return use(null);
+    active.add(name);
+    try { return await use({ name }); } finally { active.delete(name); }
+  } };
+  const recent = recentSession(() => browser, locks, "/timer/");
+  recent.save(previous);
+  const cleanup = recent.forgetIfAvailable(previous);
+  assert.equal(await recent.claim(current), true);
+  recent.save(current);
+  finishCleanup();
+  assert.equal(await cleanup, true);
+  assert.equal(recent.owns(current), true, "cleanup must not release or replace the active session's lock");
+  assert.deepEqual(recent.read(), current);
+  assert.deepEqual(recent.readHost(), current);
+  recent.release();
 });

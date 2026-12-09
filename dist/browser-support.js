@@ -81,7 +81,20 @@
         }
       } catch (_) {}
     }
-    return { read, readHost: () => read(key + ":host"), claim, owns, release, save, forget };
+    async function forgetIfAvailable(saved) {
+      const { sessionId, role } = saved;
+      if (!locks || owns(saved)) { forget(sessionId, role); return true; }
+      try {
+        // A denied claim can outlive the tab that held the lock. Recheck with
+        // a short cleanup lock without changing this manager's current claim.
+        return await locks.request(nameFor(saved), { ifAvailable: true }, lock => {
+          if (!lock) return false;
+          forget(sessionId, role);
+          return true;
+        });
+      } catch (_) { return false; }
+    }
+    return { read, readHost: () => read(key + ":host"), claim, owns, release, save, forget, forgetIfAvailable };
   }
 
   async function detectTransport({ baseUrl = "", requested, protocol, hostname, href, fetchImpl, timeoutMs = 2500 }) {

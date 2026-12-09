@@ -248,6 +248,47 @@ test("audio state notifications track interruptions and recovery without replayi
   assert.equal(states.at(-1), "closed");
 });
 
+test("interrupting an existing bell sequence discards its remaining strikes before audio resumes", async (t) => {
+  const env = audioEnvironment(t);
+  for (const state of ["interrupted", "suspended"]) {
+    const bell = new BellAudio();
+    assert.equal(await bell.ring(), true, "the initial suspended notification must preserve the first manual strike");
+    assert.equal(env.context.sources.length, 1);
+    env.context.advanceTo(3);
+    await bell.ring(3, { automatic: true });
+    const sequence = env.context.sources.slice(1);
+    env.context.advanceTo(3.1);
+    env.context.setState(state);
+    assert.equal(bell.voices.size, 0, `${state} must discard the existing sequence`);
+    assert.ok(sequence.every(source => source.disconnected));
+    assert.ok(sequence.slice(1).every(source => source.stops.at(-1) < source.starts[0]));
+    assert.equal(await bell.unlock(), true);
+    assert.equal(env.context.sources.length, 4, "Resume sound alone must not schedule a replacement bell");
+    assert.equal(bell.voices.size, 0);
+    const fresh = bell.ring();
+    assert.equal(env.context.sources.length, 5, "a fresh manual strike must still start immediately");
+    assert.equal(await fresh, true);
+    env.context.advanceTo(6);
+  }
+});
+
+test("a manual strike clears interrupted voices even before their statechange event arrives", async (t) => {
+  const env = audioEnvironment(t);
+  const bell = new BellAudio();
+  await bell.unlock();
+  await bell.ring(3, { automatic: true });
+  const sequence = [...env.context.sources];
+  env.context.advanceTo(0.1);
+  env.context.state = "interrupted";
+  assert.equal(await bell.ring(), true, "clearing old voices must not cancel the new manual request");
+  assert.ok(sequence.every(source => source.disconnected));
+  assert.ok(sequence.slice(1).every(source => source.stops.at(-1) < source.starts[0]));
+  assert.equal(bell.voices.size, 1);
+  assert.equal(env.context.sources.length, 4);
+  assert.deepEqual(env.context.sources.at(-1).starts, [0.1]);
+  env.context.advanceTo(3);
+});
+
 test("a replacement audio context ignores queued state events from its predecessor", async (t) => {
   const env = audioEnvironment(t);
   const states = [];

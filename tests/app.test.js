@@ -1622,6 +1622,88 @@ test("a delayed handover invitation survives a second reload of the outgoing tim
   resumed.clients.forEach(client => client.leave());
 });
 
+test("an expired timekeeper cannot restore a handover invitation that outlives its session", async t => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  let relayTime = Date.now();
+  const relay = createRelayHandler(new MemoryStore(), { now: () => relayTime });
+  const options = { transport: "relay", relayFetch: (url, init) => relay(new Request(url, init)) };
+  const first = await appFixture(options);
+  const devices = [first];
+  t.after(() => devices.forEach(device => device.clients.forEach(client => client.leave())));
+  await first.create();
+  const expiresAt = first.clients[0].getView().state.expiresAt;
+  relayTime = expiresAt - 5 * 60_000;
+  await first.dispatch("sync-button");
+  await first.dispatch("handover-open");
+  const saved = first.savedSession();
+  assert.ok(saved.handoverOffer);
+  assert.ok(first.clients[1].getView().state.expiresAt > expiresAt, "the invitation remains valid after the source expires");
+  first.clients.forEach(client => client.leave());
+
+  relayTime = expiresAt + 1;
+  const reopened = await appFixture({ ...options, activeSession: saved });
+  devices.push(reopened);
+  await waitForSessionUpdate(reopened, () => reopened.clients[0].getView().connectionStatus === "expired");
+  await reopened.tick(100);
+  assert.equal(reopened.element("handover-panel").hidden, true);
+  assert.equal(reopened.element("sync-title").textContent, "Timekeeper connection");
+  assert.equal(reopened.element("close-sync").hidden, false);
+  assert.equal(reopened.savedSession(), null);
+  assert.equal(reopened.clients.length, 1, "do not reconnect the obsolete side invitation");
+});
+
+test("an expired timekeeper discards a pending handover reply without disturbing a new invitation", async t => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  let relayTime = Date.now();
+  const relay = createRelayHandler(new MemoryStore(), { now: () => relayTime });
+  const replies = [];
+  const relayFetch = async (url, options) => {
+    const response = await relay(new Request(url, options));
+    if (options.method === "POST" && url.endsWith("/api/invitations")) {
+      await new Promise(resolve => replies.push(resolve));
+    }
+    return response;
+  };
+  const app = await appFixture({ transport: "relay", relayFetch });
+  t.after(() => {
+    replies.forEach(resolve => resolve());
+    app.clients.forEach(client => client.leave());
+  });
+  await app.create();
+  const original = app.clients[0];
+  const originalSessionId = original.sessionId;
+  const expiresAt = original.getView().state.expiresAt;
+  relayTime = expiresAt - 5 * 60_000;
+  await app.dispatch("sync-button");
+  const firstCreation = app.dispatch("handover-open");
+  await waitForSessionUpdate(app, () => replies.length === 1);
+  assert.equal(app.element("handover-panel").dataset.mode, "creating");
+
+  relayTime = expiresAt + 1;
+  await original.refresh().catch(() => {});
+  assert.equal(original.getView().connectionStatus, "expired");
+  assert.equal(app.element("handover-panel").hidden, true, "expiration must close the invitation before its reply arrives");
+  assert.equal(app.element("close-sync").hidden, false);
+  assert.equal(app.savedSession(), null);
+  await app.dispatch("leave-session-button");
+  assert.equal(app.element("handover-panel").hidden, true);
+  checkHostConnection(app, "Connect");
+
+  await app.create();
+  await app.dispatch("sync-button");
+  const nextCreation = app.dispatch("handover-open");
+  await waitForSessionUpdate(app, () => replies.length === 2);
+  replies[0]();
+  await firstCreation;
+  assert.equal(app.element("handover-panel").dataset.mode, "creating", "the old reply cannot clear a new invitation's pending state");
+  assert.equal(app.element("handover-share").hidden, true);
+  replies[1]();
+  await nextCreation;
+  assert.equal(app.element("handover-panel").dataset.mode, "offering");
+  assert.equal(app.element("handover-share").hidden, false);
+  assert.notEqual(app.savedSession().sessionId, originalSessionId);
+});
+
 test("a stylesheet arriving after handover completion does not reopen the connection dialog", async t => {
   const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
   const handle = createRelayHandler(new MemoryStore());
@@ -1955,6 +2037,27 @@ test("a failed duplicate Presenter restore cannot erase the live tab's bookmark"
   const third = await appFixture(device);
   assert.equal(third.clients.length, 0, "leaving the duplicate must not release the original tab's lock");
   await owner.pagehide(false);
+});
+
+test("leaving a failed duplicate Presenter restore forgets its bookmark after the owner closes", async () => {
+  for (const transport of ["peer", "relay"]) {
+    for (const restoreFailure of ["reconnecting", "unavailable"]) {
+      const device = { transport, browserStorage: storage(), browserLocks: deviceLocks() };
+      const owner = await appFixture(device);
+      await owner.join();
+      owner.clients[0].publish({ state: { ...owner.clients[0].view.state, expiresAt: Date.now() + 60000 } });
+      await owner.pagehide(true);
+      const duplicate = await appFixture({ ...device, activeSession: owner.savedSession(), restoreFailure });
+      assert(device.browserStorage.getItem(RECENT_KEY));
+      await owner.pagehide(false);
+      await duplicate.dispatch("exit-speaker-button");
+      await duplicate.dispatch("leave-session-button");
+      assert.equal(duplicate.savedSession(), null);
+      assert.equal(device.browserStorage.getItem(RECENT_KEY), null, `${transport}: an earlier denied lock must be checked again on explicit Leave`);
+      const reopened = await appFixture(device);
+      assert.equal(reopened.clients.length, 0, "the explicitly left session must not reopen in a new page");
+    }
+  }
 });
 
 test("known sessions still restore after closing during a temporary connection failure", async () => {
