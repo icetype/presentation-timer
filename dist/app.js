@@ -305,8 +305,13 @@
 
   let recoveryInvite = null;
   let recoveryOwner = null;
+  let recoveryRetryTimer = null;
+  let recoveryRetryDelay = 2000;
 
   function discardRecoveryInvite() {
+    clearTimeout(recoveryRetryTimer);
+    recoveryRetryTimer = null;
+    recoveryRetryDelay = 2000;
     const invite = recoveryInvite;
     recoveryOwner = recoveryInvite = null;
     if (invite) {
@@ -314,6 +319,15 @@
       if (invite.getView().state) invite.end().catch(() => {}).finally(() => invite.leave());
       else invite.leave();
     }
+  }
+
+  function retryRecoveryInvite() {
+    if (recoveryRetryTimer === null) return;
+    clearTimeout(recoveryRetryTimer);
+    recoveryRetryTimer = null;
+    recoveryOwner = null;
+    lastSyncRender = "";
+    renderSync();
   }
 
   function prepareRecoveryInvite() {
@@ -328,6 +342,7 @@
       if (view.state?.destination) {
         const target = view.state.destination;
         recoveryOwner = recoveryInvite = null;
+        recoveryRetryDelay = 2000;
         invite.onChange = () => {};
         invite.leave();
         followTimekeeper(target);
@@ -339,9 +354,22 @@
     invite.create(display.state.preset, { invitation: true,
       handoverPresets: display.state.presets,
       clock: { status: display.state.status, elapsedMs: display.elapsedMs } })
-      .catch(() => {
-        if (recoveryInvite === invite) recoveryInvite = null;
+      .catch(error => {
+        if (owner !== syncClient || invite !== recoveryInvite) return;
+        recoveryInvite = null;
+        invite.onChange = () => {};
         invite.leave();
+        if (!$("sync-dialog").open) {
+          discardRecoveryInvite();
+          return;
+        }
+        const temporary = ["NETWORK_ERROR", "TIMEOUT", "CONNECTION_TIMEOUT", "SIGNALING_UNAVAILABLE", "CODE_IN_USE"].includes(error.code)
+          || error.status === 408 || error.status === 429 || error.status >= 500;
+        if (temporary) {
+          const delay = error.status === 429 ? Math.max(4000, recoveryRetryDelay) : recoveryRetryDelay;
+          recoveryRetryDelay = Math.min(30000, delay * 2);
+          recoveryRetryTimer = setTimeout(retryRecoveryInvite, delay);
+        }
         lastSyncRender = "";
         renderSync();
       });
@@ -439,18 +467,24 @@
     $("display-link-qr").setAttribute("aria-label", reconnect ? "Scan to reconnect as timekeeper" : inviting ? "Scan to join as timekeeper" : "Scan to open the presenter display");
     text($("leave-session-button"), inviting ? "Cancel invitation" : pendingInvitation ? "Cancel pairing" : isViewer() ? "Leave" : terminal || (!view.connected && !view.pending) ? "Disconnect" : "End session");
     $("leave-session-button").disabled = syncOperation || (!isViewer() && view.pending);
-    let link = canInvite || reconnect ? displayLink(view, syncClient, reconnect) : "";
-    if (reconnect && recoveryInvite && !recoveryInvite.getView().state?.invitation) link = "";
-    if (link && reconnect && recoveryInvite?.getView().state?.invitation) {
+    const recoveryState = recoveryInvite?.getView().state;
+    let link = canInvite || (reconnect && recoveryState?.invitation) ? displayLink(view, syncClient, reconnect) : "";
+    if (link && reconnect) {
       const url = new URL(link);
       url.searchParams.set("inviteRoom", recoveryInvite.code);
-      url.searchParams.set("inviteSession", recoveryInvite.getView().state.sessionId);
+      url.searchParams.set("inviteSession", recoveryState.sessionId);
       link = url.href;
     }
     setInviteLink("display-link-input", "copy-display-link", link);
     renderDisplayQr(link);
     let instruction = status;
-    if (!$("display-link-qr").hidden) {
+    if (reconnect) {
+      const preparing = !link && Boolean(recoveryInvite || recoveryRetryTimer !== null);
+      $("connected-state").classList.toggle("wait-indicator", preparing);
+      if (preparing) instruction = "Preparing reconnect QR…";
+      else if (link) instruction = $("display-link-qr").hidden ? "Share the link with the timekeeper." : "Scan to reconnect as timekeeper";
+      else if (timekeeperOffline) instruction = "Enter this code in the original timekeeper browser.";
+    } else if (!$("display-link-qr").hidden) {
       if (status === "Waiting for timekeeper") instruction = "Scan with the timekeeper device";
       if (status === "Waiting for presenter") instruction = "Scan with the presenter device";
     }
@@ -466,12 +500,16 @@
     restoringSession = null;
   }
 
-  function forgetEndedSession() {
-    clearHandover();
-    clearRecentSession();
+  function clearTabSession() {
     try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
     lastSessionSnapshot = "";
     clearDisplayAddress();
+  }
+
+  function forgetEndedSession() {
+    clearHandover();
+    clearRecentSession();
+    clearTabSession();
   }
 
   function updateRecentSession(credentials, view) {
@@ -1337,9 +1375,7 @@
       recoveryPending = needsRecovery;
       notify("Continuing on this device. Reconnect the presenter display before sharing again.");
     }
-    try { sessionStorage.removeItem(ACTIVE_SESSION_KEY); } catch (_) {}
-    lastSessionSnapshot = "";
-    clearDisplayAddress();
+    clearTabSession();
     $("sync-dialog").close();
     text($("sync-error"), "");
     setSpeakerView(false);
@@ -1429,7 +1465,7 @@
     if (saved?.code && typeof saved.baseUrl === "string") {
       $("sync-server-input").value = saved.baseUrl;
       await connectSession(saved.role === "inviter" ? "inviter" : saved.hostToken ? "host" : "viewer", saved.code, saved);
-    } else {
+    } else if (!localTimerStarted) {
       await reopenRecent(recent.read());
     }
   }
@@ -1960,6 +1996,8 @@
       paint(currentState());
     } else {
       if (timer.getElapsedMs() === 0 && !(await applyDraft(false))) return;
+      // Starting a standalone timer supersedes copied room credentials in this tab.
+      clearTabSession();
       timer.start();
       recoveryPending = false;
       localTimerStarted = true;
@@ -2192,7 +2230,7 @@
     // Native close events are queued; an older event must not cancel a dialog
     // that has already been reopened for another connection attempt.
     if (!$("sync-dialog").open) {
-      if (!recoveryInvite) recoveryOwner = null;
+      if (recoveryOwner && !recoveryInvite?.getView().state?.invitation) discardRecoveryInvite();
       cancelSyncDialogClose(true);
     }
   });
@@ -2282,7 +2320,10 @@
     updateWakeLock(true);
     syncClient?.refresh().catch(() => {});
   });
-  window.addEventListener("online", () => syncClient?.refresh().catch(() => {}));
+  window.addEventListener("online", () => {
+    syncClient?.refresh().catch(() => {});
+    retryRecoveryInvite();
+  });
   document.addEventListener("keydown", (event) => {
     if (bootstrapping || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
     if (document.querySelector("dialog[open]")) return;

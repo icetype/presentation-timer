@@ -134,7 +134,7 @@ function sessionState(preset, extra = {}) {
 }
 
 async function appFixture({ initialSettings = LOCAL, transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, restoreFailure = null, relayFetch, wake = "resolve",
-  url = "https://icetype.github.io/presentation-timer/", fetchImpl, browserStorage, browserLocks, renderQr = false, pendingStyles = false } = {}) {
+  url = "https://icetype.github.io/presentation-timer/", fetchImpl, browserStorage, browserLocks, renderQr = false, pendingStyles = false, createInvitation } = {}) {
   const document = documentFromHtml();
   const localStorage = browserStorage || storage({ [SETTINGS_KEY]: initialSettings });
   const sessionStorage = storage({
@@ -229,6 +229,7 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
         presenterJoined: kind === "relay" ? false : null });
     }
     async create(preset, { invitation = false } = {}) {
+      if (invitation && createInvitation) await createInvitation();
       if (failCreate) throw new Error("Relay unreachable");
       return this.activate("host", sessionState(preset, invitation ? { invitation, destination: null } : {}));
     }
@@ -314,6 +315,7 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
     },
     visibility: async (state) => { document.visibilityState = state; await document.emit("visibilitychange"); await flush(); },
     focus: async () => { await windowEvents.emit("focus"); await flush(); },
+    online: async () => { await windowEvents.emit("online"); await flush(); },
   };
 }
 
@@ -1924,6 +1926,83 @@ test("a disconnected lectern shows a scannable recovery QR and the pinned room c
   }
 });
 
+test("a lectern automatically replaces a failed invitation with a QR that a fresh browser can use", async () => {
+  for (const transport of ["peer", "relay"]) {
+    let attempts = 0;
+    const app = await appFixture({ transport, renderQr: true, createInvitation() {
+      if (++attempts <= 2) throw Object.assign(new Error("Temporarily offline"), { code: "NETWORK_ERROR" });
+    } });
+    await app.join();
+    const client = app.clients[0];
+    const offline = transport === "relay" ? { timekeeperOnline: false } : { connectionStatus: "reconnecting" };
+    client.publish(offline);
+    await app.dispatch("exit-speaker-button");
+    for (const delay of [2000, 4000]) {
+      const previous = attempts;
+      assert.equal(app.element("display-link-qr").hidden, true);
+      assert.equal(app.element("display-link-input").value, "");
+      assert.equal(app.element("copy-display-link").hidden, true);
+      assert.equal(app.element("connected-state").classList.contains("wait-indicator"), true);
+      client.publish(offline);
+      await app.tick(delay - 1);
+      assert.equal(attempts, previous);
+      await app.tick(1);
+      assert.equal(attempts, previous + 1);
+    }
+    assert.equal(app.element("display-link-qr").hidden, false);
+    assert.equal(app.element("connected-code").textContent, "012 345");
+    const link = new URL(app.element("display-link-input").value);
+    const fresh = await appFixture({ transport, url: link.href, deferJoin: true });
+    assert.equal(fresh.clients[0].code, link.searchParams.get("inviteRoom"));
+    assert.equal(fresh.currentUrl().searchParams.get("session"), link.searchParams.get("inviteSession"));
+    assert.equal(fresh.currentUrl().searchParams.get("usePresenterClock"), "1");
+  }
+});
+
+test("returning online prepares a recovery QR immediately and cancels the pending retry", async () => {
+  let attempts = 0;
+  const app = await appFixture({ transport: "relay", renderQr: true, createInvitation() {
+    if (++attempts === 1) throw Object.assign(new Error("Temporarily offline"), { code: "NETWORK_ERROR" });
+  } });
+  await app.join();
+  app.clients[0].publish({ timekeeperOnline: false });
+  await app.dispatch("exit-speaker-button");
+  await app.online();
+  assert.equal(app.element("display-link-qr").hidden, false);
+  assert.match(app.element("display-link-input").value, /inviteRoom=/);
+  await app.tick(30000);
+  assert.equal(attempts, 2);
+});
+
+test("recovery retries stop when the dialog closes, the original host returns, or the relay is incompatible", async () => {
+  for (const reason of ["closed", "reconnected", "incompatible"]) {
+    let attempts = 0;
+    const app = await appFixture({ transport: "relay", renderQr: true, createInvitation() {
+      if (++attempts === 1) throw Object.assign(new Error("Invitation failed"), {
+        code: reason === "incompatible" ? "BACKEND_UNAVAILABLE" : "NETWORK_ERROR",
+      });
+    } });
+    await app.join();
+    const client = app.clients[0];
+    client.publish({ timekeeperOnline: false });
+    await app.dispatch("exit-speaker-button");
+    if (reason === "closed") await app.dispatch("close-sync");
+    if (reason === "reconnected") client.publish({ timekeeperOnline: true });
+    await app.tick(60000);
+    assert.equal(attempts, 1);
+    assert.equal(app.element("display-link-input").value, "");
+    if (reason === "incompatible") {
+      assert.match(app.element("connected-state").textContent, /original timekeeper browser/i);
+      await app.dispatch("close-sync");
+    }
+    if (reason !== "reconnected") {
+      await app.dispatch("exit-speaker-button");
+      assert.equal(attempts, 2);
+      assert.equal(app.element("display-link-qr").hidden, false);
+    }
+  }
+});
+
 for (const transport of ["peer", "relay"]) {
   test(transport + " reopens the original role after a full tab close and forgets an explicit exit", async () => {
     for (const role of ["host", "viewer"]) {
@@ -2223,6 +2302,36 @@ test("a duplicate timekeeper tab cannot restore controls while the original hold
   const duplicate = await appFixture({ ...device, activeSession: original.savedSession() });
   assert.equal(duplicate.clients.length, 0);
   assert.match(duplicate.element("sync-error").textContent, /another tab/);
+});
+
+test("an independent timer in a duplicate timekeeper tab survives reload after the original tab closes", async () => {
+  for (const transport of ["relay", "peer"]) {
+    for (const paused of [false, true]) {
+      const device = { transport, browserStorage: storage(), browserLocks: deviceLocks() };
+      const owner = await appFixture(device);
+      await owner.create();
+      const client = owner.clients[0];
+      client.publish({ state: { ...client.view.state, expiresAt: Date.now() + 60000 } });
+      await owner.pagehide(true);
+      const tab = await appFixture({ ...device, activeSession: owner.savedSession() });
+      assert.match(tab.element("sync-error").textContent, /another tab/);
+      await tab.dispatch("close-sync");
+      await tab.dispatch("start-button");
+      await tab.tick(5000);
+      if (paused) await tab.dispatch("start-button");
+      await tab.pagehide(false);
+      assert.equal(tab.savedSession(), null);
+      assert.equal(tab.savedLocalRun().elapsedMs, 5000);
+      await owner.pagehide(false);
+      const reloaded = await appFixture({ ...device, activeSession: tab.savedSession(), savedRun: tab.savedLocalRun() });
+      assert.equal(reloaded.clients.length, 0);
+      assert.equal(reloaded.document.body.dataset.state, paused ? "paused" : "running");
+      assert.equal(reloaded.savedLocalRun().running, !paused);
+      assert.ok(reloaded.savedLocalRun().elapsedMs >= 5000);
+      const reopenedOwner = await appFixture(device);
+      assert.equal(reopenedOwner.clients[0].restoredFrom.sessionId, owner.savedSession().sessionId);
+    }
+  }
 });
 
 test("a display closed before End session forgets the ended relay on its first return", async () => {
