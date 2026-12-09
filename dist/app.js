@@ -23,8 +23,7 @@
 
   function readPreferences() {
     let saved = null;
-    // Preserve existing browser preferences through the product rename.
-    try { saved = readStoredJson(localStorage, STORAGE_KEY, ["stage-timer.settings.v1"]); }
+    try { saved = readStoredJson(localStorage, STORAGE_KEY); }
     catch (_) { storageAvailable = false; }
     const presets = defaults();
     const selectedIndex = Number.isInteger(saved?.selectedIndex) && saved.selectedIndex >= 0 && saved.selectedIndex < 3 ? saved.selectedIndex : 1;
@@ -231,21 +230,26 @@
 
   function prettyCode(code) { return /^\d{6}$/.test(code || "") ? `${code.slice(0, 3)} ${code.slice(3)}` : code || ""; }
 
+  function presenterIsOnline(view) {
+    if (Number.isInteger(view?.viewerCount)) return view.viewerCount > 0;
+    return view?.presenterOnline ?? null;
+  }
+
   function sessionStatus(view) {
     if (view?.pending) return view.connected && view.state && !view.state.invitation ? "Syncing…" : "Connecting…";
-    if (view?.connectionStatus === "connected" && view.state?.invitation) {
-      if (view.state.destination) return "Connecting to timekeeper…";
-      return syncIntent === "inviter" ? "Waiting for timekeeper" : "Pairing…";
-    }
-    if (view?.connectionStatus === "connected" && view.role === "viewer" && view.timekeeperOnline === false) return "Timekeeper offline";
-    if (view?.connectionStatus === "connected" && view.role === "host" && view.presenterOnline === false && view.presenterJoined) return "Presenter offline";
-    if (view?.connectionStatus === "connected" && view.role === "host" && view.presenterOnline === true) return "Presenter connected";
     if (view?.connectionStatus === "connected") {
-      if (syncTransport === "peer" && view.role === "host" && Number.isInteger(view.viewerCount)) {
-        if (view.viewerCount === 0) return presenterSeen ? "Presenter offline" : "Waiting for presenter";
-        return view.viewerCount === 1 ? "Presenter connected" : `${view.viewerCount} presenters connected`;
+      if (view.state?.invitation) {
+        if (view.state.destination) return "Connecting to timekeeper…";
+        return syncIntent === "inviter" ? "Waiting for timekeeper" : "Pairing…";
       }
-      if (view.role === "host" && view.presenterJoined === false) return "Waiting for presenter";
+      if (view.role === "viewer") return view.timekeeperOnline === false ? "Timekeeper offline" : "Connected";
+      const online = presenterIsOnline(view);
+      if (online) {
+        if (view.viewerCount == null) return "Presenter connected";
+        return view.viewerCount === 1 ? "1 presenter connected" : `${view.viewerCount} presenters connected`;
+      }
+      if (online === false && presenterSeen) return "Presenter offline";
+      if (online === false || view.presenterJoined === false) return "Waiting for presenter";
       return "Connected";
     }
     if (view?.connectionStatus === "expired") return "Session ended";
@@ -403,10 +407,6 @@
       || (view.connectionStatus === "connected" && view.timekeeperOnline !== false);
     $("continue-local-button").hidden = !active || Boolean(pendingInvitation) || isViewer() || !view.state || !terminal && view.connected;
     $("continue-local-button").disabled = syncOperation || Boolean(view?.pending);
-    const presence = $("presenter-status");
-    const presenterOnline = view?.viewerCount > 0 || view?.presenterOnline === true;
-    const presenceKnown = syncIntent === "host" && view?.role === "host" && view.connectionStatus === "connected"
-      && (Number.isInteger(view.viewerCount) || typeof view.presenterOnline === "boolean");
     // Both buttons describe the usable session, not an invitation or a
     // temporary connection to either side of a handover.
     const normalSession = active && !bootstrapping && !terminal && !handoverMode && !pendingInvitation
@@ -416,7 +416,8 @@
     const viewerConnected = syncIntent === "viewer" && sessionConnected;
     const reconnect = normalSession && syncIntent === "viewer"
       && (view.connectionStatus === "reconnecting" || view.timekeeperOnline === false);
-    const presenterOffline = normalSession && presenceKnown && presenterSeen && !presenterOnline;
+    const presenterOffline = normalSession && syncIntent === "host" && view.connectionStatus === "connected"
+      && presenterSeen && presenterIsOnline(view) === false;
     const hostReconnecting = normalSession && syncIntent === "host" && view.connectionStatus === "reconnecting"
       && Boolean(view.state || syncClient.sessionId);
     const hostOffline = presenterOffline || hostReconnecting;
@@ -425,14 +426,12 @@
     $("sync-help").dataset.help = reconnect || hostOffline || terminal || view?.connectionStatus === "reconnecting" ? "connections" : "two-screens";
     text($("connection-announcement"), message);
     if (timekeeperOffline) $("sync-overlay-status").hidden = true;
-    presence.hidden = !hostConnected;
-    presence.dataset.online = String(hostConnected);
-    text(presence, "");
     document.body.classList.toggle("shared-viewer", isViewer());
     text($("sync-button-label"), hostOffline ? "Reconnect" : hostConnected ? "Connected" : active ? "Connection" : "Connect");
     $("sync-button").classList.toggle("reconnect-action", hostOffline);
     $("exit-speaker-button").classList.toggle("reconnect-action", timekeeperOffline);
-    $("display-connection-status").hidden = !viewerConnected;
+    $("display-connection-status").hidden = !isViewer();
+    $("exit-speaker-button").dataset.connected = String(viewerConnected);
     text($("exit-speaker-label"), timekeeperOffline ? "Reconnect" : viewerConnected ? "Connected" : isViewer() ? "Connection" : "Exit display");
     const displayDescription = timekeeperOffline ? "Timekeeper offline. Reconnect"
       : viewerConnected ? "Connected to timekeeper" : isViewer() ? "Connection" : "Exit display";
@@ -477,6 +476,7 @@
     }
     setInviteLink("display-link-input", "copy-display-link", link);
     renderDisplayQr(link);
+    $("connection-state-line").dataset.connected = String(hostConnected || viewerConnected);
     let instruction = status;
     if (reconnect) {
       const preparing = !link && Boolean(recoveryInvite || recoveryRetryTimer !== null);
@@ -538,7 +538,7 @@
     }
   }
 
-  function rememberSession(refresh = false) {
+  function rememberSession(refresh = false, closing = false) {
     const view = sharedView();
     if (!syncClient?.code || ENDED_SYNC_STATUSES.has(view?.connectionStatus)) return;
     const credentials = syncClient.exportCredentials();
@@ -557,7 +557,10 @@
     if (incomingPresets && syncIntent === "host") credentials.incomingPresets = incomingPresets;
     if (handoverOfferId && syncIntent === "host") credentials.handoverOfferId = handoverOfferId;
     if (TERMINAL_SYNC_STATUSES.has(sharedView()?.connectionStatus)) delete credentials.checkpoint;
-    const snapshot = JSON.stringify({ ...credentials, role: syncIntent, transport: syncTransport });
+    // Only the closing tab saves its display identity. A live tab can be duplicated
+    // without copying it, and a reload can resume its existing heartbeat.
+    const snapshot = JSON.stringify({ ...credentials, role: syncIntent, transport: syncTransport,
+      ...(closing && syncIntent === "viewer" && syncClient.displayId ? { displayId: syncClient.displayId } : {}) });
     if (!refresh && snapshot === lastSessionSnapshot) return;
     if (!TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)) updateRecentSession(credentials, view);
     try { sessionStorage.setItem(ACTIVE_SESSION_KEY, snapshot); lastSessionSnapshot = snapshot; }
@@ -573,7 +576,7 @@
   function syncConnectionReady(view, pending = view?.pending) {
     return Boolean(view?.state && !view.state.invitation && view.connected && !pending && view.connectionStatus === "connected"
       && view.timekeeperOnline !== false
-      && (syncIntent !== "host" || (syncTransport === "peer" ? view.viewerCount > 0 : (view.presenterOnline ?? view.presenterJoined) === true)));
+      && (syncIntent !== "host" || (presenterIsOnline(view) ?? view.presenterJoined) === true));
   }
 
   function updateSyncDialogClose(view) {
@@ -877,7 +880,7 @@
   }
 
   function presenterReady(view) {
-    return view.connected && !view.pending && (view.viewerCount > 0 || view.presenterOnline === true);
+    return view.connected && !view.pending && presenterIsOnline(view) === true;
   }
 
   async function withdrawHandover() {
@@ -1420,7 +1423,7 @@
     try { savedRelay = readStoredJson(localStorage, RELAY_URL_KEY); } catch (_) {}
     $("sync-server-input").value = typeof savedRelay === "string" ? savedRelay : defaultRelay || $("sync-server-input").value;
     let saved;
-    try { saved = readStoredJson(sessionStorage, ACTIVE_SESSION_KEY, ["stage-timer.active-session.v1"]); } catch (_) {}
+    try { saved = readStoredJson(sessionStorage, ACTIVE_SESSION_KEY); } catch (_) {}
     if (code) {
       $("sync-server-input").value = url.searchParams.get("server") || "";
       const sessionId = url.searchParams.get("session");
@@ -2064,7 +2067,7 @@
     const closing = !event.persisted;
     // During a reconnect, retain the last confirmed snapshot.
     if (ENDED_SYNC_STATUSES.has(view?.connectionStatus)) forgetEndedSession();
-    else if (view?.state && !syncOperation && !view.pending && view.connected) rememberSession(true);
+    else if (view?.state && !syncOperation && !view.pending && view.connected) rememberSession(true, closing);
     else if (!view?.state) rememberLocalRun(currentState(), true);
     if (closing) {
       if (recentRecord && (!navigator.locks || recent.owns(recentRecord))) recent.save(recentRecord);

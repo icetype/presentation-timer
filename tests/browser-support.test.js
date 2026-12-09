@@ -18,25 +18,23 @@ function storage(entries = []) {
   };
 }
 
-test("renaming migrates saved presets once and keeps newer preferences", () => {
-  const oldKey = "stage-timer.settings.v1";
-  const newKey = "presentation-timer.settings.v1";
-  const original = { selectedIndex: 2, volume: 0.3, presets: [{ name: "Conference" }] };
-  const saved = storage([[oldKey, JSON.stringify(original)]]);
-  assert.deepEqual(readStoredJson(saved, newKey, [oldKey]), original);
-  assert.equal(saved.getItem(oldKey), null);
-  assert.deepEqual(JSON.parse(saved.getItem(newKey)), original);
-  saved.setItem(oldKey, JSON.stringify({ volume: 1 }));
-  assert.deepEqual(readStoredJson(saved, newKey, [oldKey]), original);
+test("settings and session reads only use the current product keys", () => {
+  for (const key of ["settings.v1", "active-session.v1"]) {
+    const previous = "stage-timer." + key;
+    const current = "presentation-timer." + key;
+    const data = storage([[previous, '{"old":true}']]);
+    assert.equal(readStoredJson(data, current), null);
+    assert.equal(data.getItem(current), null);
+    assert.equal(data.getItem(previous), '{"old":true}');
+    data.setItem(current, '{"current":true}');
+    assert.deepEqual(readStoredJson(data, current), { current: true });
+  }
 });
 
-test("a failed storage migration keeps the original data available", () => {
-  const saved = storage([["old", '{"volume":0.5}']]);
-  saved.setItem = () => { throw new Error("Quota"); };
-  assert.deepEqual(readStoredJson(saved, "new", ["old"]), { volume: 0.5 });
-  assert.equal(saved.getItem("old"), '{"volume":0.5}');
+test("unreadable storage or invalid JSON returns no saved state", () => {
   const denied = { getItem() { throw new Error("Blocked"); } };
-  assert.equal(readStoredJson(denied, "new", ["old"]), null);
+  assert.equal(readStoredJson(denied, "settings"), null);
+  assert.equal(readStoredJson(storage([["settings", "{"]]), "settings"), null);
 });
 
 test("explicit relay, GitHub Pages and downloaded files need no service probe", async () => {

@@ -7,23 +7,11 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  function readStoredJson(storage, key, previousKeys = []) {
-    for (const candidate of [key, ...previousKeys]) {
-      let raw, value;
-      try {
-        raw = storage.getItem(candidate);
-        if (raw === null) continue;
-        value = JSON.parse(raw);
-      } catch (_) { continue; }
-      if (candidate !== key) {
-        try {
-          storage.setItem(key, raw);
-          storage.removeItem(candidate);
-        } catch (_) { /* Keep the previous value if persistence is unavailable. */ }
-      }
-      return value;
-    }
-    return null;
+  function readStoredJson(storage, key) {
+    try {
+      const raw = storage.getItem(key);
+      return raw === null ? null : JSON.parse(raw);
+    } catch (_) { return null; }
   }
 
   // Tab storage handles reloads. This bookmark can also survive a closed tab.

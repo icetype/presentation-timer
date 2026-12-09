@@ -58,7 +58,7 @@ With one timekeeper device and one lectern display, follow these steps for a qui
    - **Invitation link**. Select **Copy link** at the lectern, send the link to the timekeeper, and open it on their device.
    - **Six-digit code**. Open **Connect** in the timer, enter the six digits shown at the lectern under **Join with a code**, and select **Join**.
 
-3. When the connection dialog closes, choose the preset for the talk on the timekeeper’s device. Check that the lectern shows the same remaining time. Both devices show **Connected** with a green dot at the top; select it to see the six-digit code.
+3. When the connection dialog closes, choose the preset for the talk on the timekeeper’s device. Check that the lectern shows the same remaining time. Both devices show **Connected** with a green dot at the top; select it to see the six-digit code. The timekeeper also sees how many displays are connected.
 
 <details>
 <summary>Show the timer at the chair’s table and elsewhere</summary>

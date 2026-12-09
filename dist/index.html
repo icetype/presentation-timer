@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="b558475cd1ee">
+  <meta name="presentation-timer-version" content="a5bf7eb9ca35">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
@@ -29,8 +29,8 @@
     #invite-reload { font: inherit; color: inherit; background: #202630; border: 1px solid #647184; border-radius: .5rem; padding: .6rem 1rem; }
     html:not(.invite-slow) #invite-reload { display: none; }
   </style>
-  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=e5f336e06186">
-  <noscript><link rel="stylesheet" href="./style.css?v=e5f336e06186"></noscript>
+  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=30dc4719e05a">
+  <noscript><link rel="stylesheet" href="./style.css?v=30dc4719e05a"></noscript>
   <script id="invite-bootstrap">
     (() => {
       const styles = document.getElementById("timer-styles");
@@ -62,15 +62,15 @@
     })();
   </script>
   <script defer src="./timer-core.js?v=254cbecbf6c6"></script>
-  <script defer src="./browser-support.js?v=fe21c1c79a21"></script>
+  <script defer src="./browser-support.js?v=013fdcb11867"></script>
   <script defer src="./bell-sample.js?v=645d71164106"></script>
   <script defer src="./bell-audio.js?v=87974bafdb9f"></script>
   <script defer src="./handover-state.js?v=52268b6ad8b7"></script>
-  <script defer src="./session-sync.js?v=a73131a8d5ef"></script>
+  <script defer src="./session-sync.js?v=ee90ebd6e474"></script>
   <meta id="peer-library" data-src="./peerjs.min.js?v=95f57b9e94e1">
   <script defer src="./peer-sync.js?v=35bf5e720d2e"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=f4d7d6007c35"></script>
+  <script defer src="./app.js?v=069a1a9a0418"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <div id="invite-opening">
@@ -103,7 +103,7 @@
         <button class="preset-tab" id="preset-tab-2" role="tab" aria-selected="false" type="button" data-index="2"><span class="preset-tab-name">Long talk</span><span class="preset-tab-duration">30 + 10 min</span></button>
       </div>
       <nav class="header-actions" aria-label="Timer options">
-        <button id="sync-button" aria-haspopup="dialog" aria-controls="sync-dialog" class="button quiet" type="button" title="Connect displays"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span id="sync-button-label">Connect</span><span id="presenter-status" class="presenter-status" aria-hidden="true" hidden></span></button>
+        <button id="sync-button" aria-haspopup="dialog" aria-controls="sync-dialog" class="button quiet connection-button" type="button" title="Connect displays"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span id="sync-button-label">Connect</span><span class="connection-status" aria-hidden="true"></span></button>
         <button id="settings-button" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings-dialog" class="button quiet" type="button" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
         <button id="speaker-button" aria-label="Display mode" class="button quiet" type="button" title="Display mode (S)"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Display</span></button>
         <button id="help-button" class="button quiet" type="button" data-help aria-label="Help" aria-haspopup="dialog" aria-controls="help-dialog" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>
@@ -142,7 +142,7 @@
 
   <div class="display-toolbar">
     <button id="display-fullscreen-button" class="button quiet icon-button" type="button" aria-label="Full screen" title="Full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
-    <button id="exit-speaker-button" class="button quiet" type="button"><svg class="icon" aria-hidden="true"><use id="exit-speaker-glyph" href="#i-close"/></svg><span id="exit-speaker-label">Exit display</span><span id="display-connection-status" aria-hidden="true" hidden></span></button>
+    <button id="exit-speaker-button" class="button quiet connection-button" type="button"><svg class="icon" aria-hidden="true"><use id="exit-speaker-glyph" href="#i-close"/></svg><span id="exit-speaker-label">Exit display</span><span id="display-connection-status" class="connection-status" aria-hidden="true" hidden></span></button>
   </div>
   <button id="resume-sound-button" class="button audio-recovery" type="button" hidden>Resume sound</button>
   <div id="sync-overlay-status" class="sync-overlay-status" role="status" hidden></div>
@@ -208,7 +208,11 @@
       <div id="connection-share" class="invite-card">
         <canvas id="display-link-qr" class="display-link-qr" width="180" height="180" role="img" aria-label="Scan to join the session" hidden></canvas>
         <strong id="connected-code" class="invite-code"></strong>
-        <span class="invite-note" id="connected-state">Connecting…</span>
+        <div id="connection-state-line" class="connection-state-line">
+          <svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>
+          <span class="invite-note" id="connected-state">Connecting…</span>
+          <span class="connection-status" aria-hidden="true"></span>
+        </div>
         <button id="copy-display-link" class="button secondary" type="button" hidden>Copy link</button>
         <input id="display-link-input" aria-label="Invitation link" readonly hidden>
       </div>

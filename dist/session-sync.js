@@ -212,6 +212,7 @@
 
     get code() { return this._code; }
     get sessionId() { return this._sessionId; }
+    get displayId() { return this._displayId; }
     get role() { return this._hostToken ? "host" : "viewer"; }
     get pending() { return this._pending; }
     confirmDisplay() { this._preview = false; this.refresh().catch(() => {}); }
@@ -225,6 +226,8 @@
       this._hostToken = null;
       this._presenterJoined = null;
       this._presenterOnline = null;
+      this._viewerCount = null;
+      this._displayId = null;
       this._timekeeperOnline = null;
       this._presenceObservedAt = -Infinity;
       this._pending = false;
@@ -324,6 +327,7 @@
         connectionStatus,
         presenterJoined: this._presenterJoined,
         presenterOnline: this._presenterOnline,
+        viewerCount: this._viewerCount,
         timekeeperOnline: this._timekeeperOnline,
         error: expired ? "This session has ended or expired. Create a new session." : this._lastError?.message || null,
       };
@@ -419,6 +423,7 @@
         this._presenceObservedAt = timing.serverSentAt;
         this._presenterOnline = typeof payload.presenterOnline === "boolean" ? payload.presenterOnline : null;
         this._timekeeperOnline = payload.timekeeperOnline ?? null;
+        this._viewerCount = Number.isSafeInteger(payload.viewerCount) && payload.viewerCount >= 0 ? payload.viewerCount : null;
       }
       // A delayed older response is still evidence of connectivity, but must
       // never roll the room state back or change a confirmed run identifier.
@@ -523,20 +528,23 @@
       return this._connectSession({ code, sessionId: sessionId ?? null });
     }
 
-    async restore({ code, hostToken = null, baseUrl, sessionId, checkpoint } = {}) {
+    async restore({ code, hostToken = null, baseUrl, sessionId, checkpoint, displayId } = {}) {
       if (!isValidSessionId(sessionId)) {
         throw new SyncError("This saved session has no valid identity. Join the current session again or create a new one.", "INVALID_RESTORE");
       }
-      return this._connectSession({ code, hostToken, baseUrl, sessionId, checkpoint });
+      return this._connectSession({ code, hostToken, baseUrl, sessionId, checkpoint, displayId });
     }
 
-    async _connectSession({ code, hostToken = null, baseUrl, sessionId = null, checkpoint }) {
+    async _connectSession({ code, hostToken = null, baseUrl, sessionId = null, checkpoint, displayId }) {
       const normalized = normalizeCode(code);
       if (hostToken !== null && (typeof hostToken !== "string" || !hostToken || hostToken.length > 512)) {
         throw new SyncError("The saved timekeeper key is invalid.", "UNAUTHORIZED");
       }
       if (baseUrl !== undefined) this.baseUrl = normalizeBaseUrl(baseUrl);
       const epoch = this._begin(normalized, hostToken, sessionId);
+      if (!hostToken && this._trackPresence && !this._observer) {
+        this._displayId = /^[a-z0-9-]{16,64}$/i.test(displayId || "") ? displayId : requestId();
+      }
       if (hostToken && checkpoint && validateState(checkpoint.state).valid && !checkpoint.state.invitation
         && checkpoint.state.code === normalized && checkpoint.state.sessionId === sessionId
         && finite(checkpoint.serverMs) && finite(checkpoint.savedAt)) {
@@ -576,7 +584,10 @@
           const query = new URLSearchParams();
           if (this._trackPresence) query.set("presence", "1");
           if (this._preview) query.set("preview", "1");
-          if (!this._observer && this.role === "viewer" && this._state && this._sessionId) query.set("presenter", this._sessionId);
+          if (!this._observer && this.role === "viewer" && this._state && this._sessionId) {
+            query.set("presenter", this._sessionId);
+            if (this._displayId && !this._state.invitation) query.set("displayId", this._displayId);
+          }
           const suffix = query.size ? `?${query}` : "";
           const { payload, timing } = await this._request(`/api/sessions/${encodeURIComponent(this._code)}${suffix}`, {
             host: this._trackPresence && this.role === "host",

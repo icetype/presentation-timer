@@ -679,6 +679,58 @@ test('stores reject invalid capacity settings', () => {
 });
 
 for (const kind of ['memory', 'D1']) {
+  test(`${kind} counts distinct active displays, including concurrent arrivals and an expiring legacy heartbeat`, async t => {
+    const store = kind === 'D1' ? new D1Store(sqliteD1(t).db) : new MemoryStore();
+    const env = setup({ store });
+    const room = await env.create();
+    const base = `/api/sessions/${room.state.code}?presence=1`;
+    const host = async () => (await env.request(base, { token: room.hostToken })).data;
+    const display = async (id, extra = '') => (await env.request(base + '&presenter=' + room.state.sessionId
+      + (id ? '&displayId=' + id : '') + extra)).data;
+    const a = 'a'.repeat(32), b = 'b'.repeat(32);
+    assert.equal((await host()).viewerCount, 0);
+    await display(a, '&preview=1');
+    assert.equal((await host()).viewerCount, 0, 'a preview of a normal room is not a display');
+    const [first] = await Promise.all([display(a), display(b)]);
+    assert.equal(first.viewerCount, undefined, 'only the timekeeper receives the count');
+    assert.equal(JSON.stringify(first).includes(a), false, 'display IDs remain private');
+    assert.equal((await host()).viewerCount, 2);
+    await display(a);
+    await env.action(room, 'start');
+    assert.equal((await host()).viewerCount, 2, 'a repeated heartbeat or a timer action cannot change the count');
+    await display(null);
+    const mixed = await host();
+    assert.equal(mixed.viewerCount, undefined);
+    assert.equal(mixed.presenterOnline, true);
+    env.advance(3000);
+    await display(b);
+    env.advance(2000);
+    assert.equal((await host()).viewerCount, 1);
+    await display(a);
+    assert.equal((await host()).viewerCount, 2);
+    env.advance(5000);
+    assert.equal((await host()).viewerCount, 0);
+    assert.equal((await host()).presenterOnline, false);
+  });
+
+  test(`${kind} retains a new display that arrives between a timer command's read and write`, async t => {
+    const store = kind === 'D1' ? new D1Store(sqliteD1(t).db) : new MemoryStore();
+    const env = setup({ store });
+    const room = await env.create();
+    const path = '/api/sessions/' + room.state.code + '?presence=1';
+    const arrive = id => env.request(path + '&presenter=' + room.state.sessionId + '&displayId=' + id);
+    await arrive('first-display-001');
+    const swap = store.compareAndSwap.bind(store);
+    store.compareAndSwap = async (...args) => {
+      await arrive('second-display-002');
+      return swap(...args);
+    };
+    assert.equal((await env.action(room, 'reset')).response.status, 200);
+    const result = (await env.request(path, { token: room.hostToken })).data;
+    assert.equal(result.viewerCount, 2);
+    assert.equal(result.state.revision, 1);
+  });
+
   test(`${kind} presence expires independently for each role and survives timer actions`, async (t) => {
     const store = kind === 'D1' ? new D1Store(sqliteD1(t).db) : new MemoryStore();
     const env = setup({ store });

@@ -179,6 +179,26 @@ test("a display reports relay presence immediately after joining and then every 
   assert.equal(f.calls.length, 3);
 });
 
+test("a saved closing display can resume the same heartbeat, while independently opened displays get separate IDs", async (t) => {
+  const viewer = () => fixture(t, ({ answer }) => answer({ state: state() }, 200, 0), { trackPresence: true });
+  const first = viewer();
+  await first.client.join("012345");
+  await first.client.refresh();
+  const id = new URL(first.calls.at(-1).url).searchParams.get("displayId");
+  assert.ok(id);
+  assert.equal(first.client.displayId, id);
+  const saved = first.client.exportCredentials();
+  assert.equal(saved.displayId, undefined, "normal bookmarks and live tab copies do not reuse a display ID");
+  const duplicate = viewer();
+  await duplicate.client.restore(saved);
+  assert.notEqual(duplicate.client.displayId, id);
+  first.client.leave();
+  const reloaded = viewer();
+  await reloaded.client.restore({ ...saved, displayId: id });
+  await reloaded.client.refresh();
+  assert.equal(new URL(reloaded.calls.at(-1).url).searchParams.get("displayId"), id);
+});
+
 test("Timekeeper verification, restoration and later polling never acknowledge a Presenter", async (t) => {
   for (const entry of ["create", "restore"]) {
     const f = fixture(t, ({ request, answer }) => answer({ state: state(), presenterJoined: false,

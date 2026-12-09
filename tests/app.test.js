@@ -134,10 +134,10 @@ function sessionState(preset, extra = {}) {
 }
 
 async function appFixture({ initialSettings = LOCAL, transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, restoreFailure = null, relayFetch, wake = "resolve",
-  url = "https://icetype.github.io/presentation-timer/", fetchImpl, browserStorage, browserLocks, renderQr = false, pendingStyles = false, createInvitation } = {}) {
+  url = "https://icetype.github.io/presentation-timer/", fetchImpl, browserStorage, tabStorage, browserLocks, renderQr = false, pendingStyles = false, createInvitation } = {}) {
   const document = documentFromHtml();
   const localStorage = browserStorage || storage({ [SETTINGS_KEY]: initialSettings });
-  const sessionStorage = storage({
+  const sessionStorage = tabStorage || storage({
     ...(activeSession ? { [SESSION_KEY]: activeSession } : {}),
     ...(savedRun ? { "presentation-timer.local-run.v1": savedRun } : {}),
   });
@@ -319,12 +319,26 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
   };
 }
 
+test("opening the timer ignores the former product's presets and active room", async () => {
+  const oldSettings = "stage-timer.settings.v1", oldSession = "stage-timer.active-session.v1";
+  const browserStorage = storage({ [oldSettings]: { ...LOCAL, selectedIndex: 2 } });
+  const tabStorage = storage({ [oldSession]: { role: "viewer", code: "012345", sessionId: SESSION_ID,
+    transport: "relay", baseUrl: "https://relay.example" } });
+  const app = await appFixture({ browserStorage, tabStorage });
+  assert.equal(app.element("preset-tab-1").getAttribute("aria-selected"), "true");
+  assert.equal(app.clients.length, 0);
+  assert.equal(app.savedSession(), null);
+  assert.ok(browserStorage.getItem(oldSettings));
+  assert.ok(tabStorage.getItem(oldSession));
+});
+
 function checkDisplayConnection(app, label, online = false) {
   const button = app.element("exit-speaker-button");
   const description = online ? "Connected to timekeeper"
     : label === "Reconnect" ? "Timekeeper offline. Reconnect" : label;
   assert.equal(app.element("exit-speaker-label").textContent, label);
-  assert.equal(app.element("display-connection-status").hidden, !online);
+  assert.equal(app.element("display-connection-status").hidden, label === "Exit display");
+  assert.equal(button.dataset.connected, String(online));
   assert.equal(button.getAttribute("aria-label"), description);
   assert.equal(button.getAttribute("title"), description);
   assert.equal(button.classList.contains("reconnect-action"), label === "Reconnect");
@@ -335,8 +349,9 @@ function checkHostConnection(app, label, online = false, reason = "Presenter off
   const description = online ? "Connected to presenter"
     : label === "Reconnect" ? `${reason}. Reconnect` : label === "Connect" ? "Connect displays" : label;
   assert.equal(app.element("sync-button-label").textContent, label);
-  assert.equal(app.element("presenter-status").hidden, !online);
-  assert.equal(app.element("presenter-status").textContent, "", "the green dot must not repeat the Connected label");
+  const dot = button.querySelector(".connection-status");
+  assert.equal(dot.hidden, false);
+  assert.equal(dot.getAttribute("aria-hidden"), "true");
   assert.equal(button.dataset.connected, String(online));
   assert.equal(button.getAttribute("aria-label"), description);
   assert.equal(button.getAttribute("title"), description);
@@ -537,6 +552,34 @@ test("Presenter toolbar shows Connected through peer and relay disconnection and
     assert.equal(app.element("connected-code").textContent, "012 345", "the room code stays available inside the dialog");
     await app.dispatch("leave-session-button");
     checkDisplayConnection(app, "Exit display");
+  }
+});
+
+test("the connection dialog shows a live count only to the timekeeper and marks only an active connection", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const host = await appFixture({ transport });
+    await host.create();
+    const client = host.clients[0];
+    for (const n of [1, 3, 2, 0]) {
+      client.publish({ viewerCount: n, presenterJoined: true, presenterOnline: n > 0 });
+      const line = host.element("connection-state-line");
+      assert.equal(line.dataset.connected, String(n > 0));
+      assert.equal(host.element("connected-state").textContent, n === 0 ? "Presenter offline" :
+        n === 1 ? "1 presenter connected" : n + " presenters connected");
+    }
+    if (transport === "relay") {
+      client.publish({ viewerCount: null, presenterOnline: true });
+      assert.equal(host.element("connected-state").textContent, "Presenter connected");
+    }
+    const display = await appFixture({ transport });
+    await display.join();
+    await display.dispatch("exit-speaker-button");
+    display.clients[0].publish({ timekeeperOnline: true, viewerCount: 3 });
+    assert.equal(display.element("connected-state").textContent, "Connected");
+    assert.equal(display.element("connection-state-line").dataset.connected, "true");
+    display.clients[0].publish({ timekeeperOnline: false });
+    assert.equal(display.element("connection-state-line").dataset.connected, "false");
+    assert.notEqual(display.element("connected-state").textContent, "Connected");
   }
 });
 
@@ -754,11 +797,11 @@ test("Timekeeper connection status updates without a new timer revision for peer
   await app.create();
   const client = app.clients[0];
   const revision = client.view.state.revision;
-  for (const [viewerCount, expected] of [[0, "Waiting for presenter"], [1, "Presenter connected"], [2, "2 presenters connected"], [0, "Presenter offline"]]) {
+  for (const [viewerCount, expected] of [[0, "Waiting for presenter"], [1, "1 presenter connected"], [2, "2 presenters connected"], [0, "Presenter offline"]]) {
     client.publish({ viewerCount });
     assert.equal(client.view.state.revision, revision);
     assert.equal(app.element("connected-state").textContent, expected);
-    assert.equal(app.element("presenter-status").hidden, viewerCount === 0);
+    assert.equal(app.element("sync-button").dataset.connected, String(viewerCount > 0));
     assert.equal(app.element("connection-announcement").textContent, expected === "Presenter offline" ? expected : "");
     if (expected === "Presenter offline") assert.equal(app.element("sync-title").textContent, "Reconnect presenter");
     assert.equal(app.element("sync-button").classList.contains("reconnect-action"), expected === "Presenter offline");
@@ -804,7 +847,7 @@ test("P2P Create keeps the code visible until a Presenter is ready, then returns
   await app.tick(1000);
   assert.equal(dialog.open, true, "a pending connection cannot dismiss the dialog");
   client.publish({ pending: false });
-  assert.equal(app.element("connected-state").textContent, "Presenter connected");
+  assert.equal(app.element("connected-state").textContent, "1 presenter connected");
   assert.equal(app.element("connected-state").classList.contains("wait-indicator"), false);
   assert.equal(dialog.open, false);
 });
@@ -979,7 +1022,7 @@ test("Create closes as soon as the Presenter joins even when its waiting dialog 
     await creating;
     const client = app.clients[0];
     client.publish({ viewerCount: 1 });
-    assert.equal(app.element("connected-state").textContent, "Presenter connected");
+    assert.equal(app.element("connected-state").textContent, "1 presenter connected");
     assert.equal(dialog.open, false, "a dialog opened while waiting closes after connection succeeds");
   }
 });
@@ -1015,7 +1058,7 @@ test("the regular paint detects Presenter presence even without a client change 
     await app.create();
     Object.assign(app.clients[0].view, transport === "peer" ? { viewerCount: 1 } : { presenterJoined: true });
     await app.tick(100);
-    assert.equal(app.element("connected-state").textContent, transport === "peer" ? "Presenter connected" : "Connected");
+    assert.equal(app.element("connected-state").textContent, transport === "peer" ? "1 presenter connected" : "Connected");
     assert.equal(dialog.open, false);
   }
 });
@@ -1726,7 +1769,7 @@ test("a stylesheet arriving after handover completion does not reopen the connec
   await outgoing.create();
   presenter.element("join-code-input").value = outgoing.clients[0].code;
   await presenter.dispatch("join-session-form", "submit");
-  await until(() => outgoing.element("connected-state").textContent === "Presenter connected");
+  await until(() => outgoing.element("connected-state").textContent === "1 presenter connected");
   await outgoing.dispatch("sync-button");
   await outgoing.dispatch("handover-open");
   const incoming = await appFixture({ transport: "relay", relayFetch,
@@ -1778,7 +1821,7 @@ for (const first of ["Timekeeper", "Presenter"]) {
     await creator.dispatch("sync-button");
     await creator.dispatch(first === "Timekeeper" ? "create-session-button" : "create-presenter-button");
     await join(first === "Timekeeper" ? display : old, code(creator));
-    await until(() => old.element("connected-state").textContent === "Presenter connected");
+    await until(() => old.element("connected-state").textContent === "1 presenter connected");
     const originalCode = code(old);
     assert.deepEqual(old.audio.strikes, []);
     await old.dispatch("bell-button");
