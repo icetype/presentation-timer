@@ -243,6 +243,7 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
             anchorServerMs: createdAt,
             preset,
             expiresAt: createdAt + (source && path === "/api/invitations" ? Transfer.inviteTtl : SESSION_TTL_MS),
+            ...(source && Transfer.validCount(body.expectedPresenters) ? { expectedPresenters: body.expectedPresenters } : {}),
             ...(sound ? { handoverSound: { volume: sound.volume, autoBells: sound.autoBells } } : {}),
             ...(body.presets ? { presets: body.presets.map(validatedPreset) } : {}),
             ...(bank ? { handoverPresets: bank.map(validatedPreset) } : {}),
@@ -356,7 +357,7 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
       const body = await readJson(request);
       if (record.state.invitation) throw new ClientError('read_only', 'A pairing invitation cannot control a timer.', 403);
       const { type, expectedRevision, requestId } = body;
-      if (!['start', 'pause', 'reset', 'set-preset', ...Transfer.actions].includes(type)) {
+      if (!['start', 'pause', 'reset', 'adjust', 'set-preset', ...Transfer.actions].includes(type)) {
         throw new ClientError('invalid_action', 'This timer action is not supported.');
       }
       if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
@@ -410,6 +411,12 @@ export function createRelayHandler(store, { now = Date.now, allowedOrigins = [] 
         state.elapsedAtAnchorMs += Math.max(0, actionAt - state.anchorServerMs);
         state.anchorServerMs = actionAt;
         state.status = 'paused';
+      } else if (type === 'adjust') {
+        if (state.status !== 'paused') throw new ClientError('invalid_transition', 'Pause before adjusting the timer.');
+        try { state.elapsedAtAnchorMs = Transfer.adjustedElapsed(state.elapsedAtAnchorMs, body.seconds); }
+        catch (error) { throw new ClientError('invalid_adjustment', error.message); }
+        state.anchorServerMs = actionAt;
+        state.runId = randomHex(16);
       } else if (type === 'reset' || type === 'set-preset') {
         // Reset and preset edits share one atomic revision. A display cannot
         // observe a reset with the previous preset between two requests.

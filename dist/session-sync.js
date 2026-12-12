@@ -475,12 +475,12 @@
       if (this._pollTimer?.unref) this._pollTimer.unref();
     }
 
-    async create(preset, { presets, clock, invitation = false, handoverFrom, handoverPresets, handoverSound } = {}) {
+    async create(preset, { presets, clock, invitation = false, handoverFrom, expectedPresenters, handoverPresets, handoverSound } = {}) {
       if (clock && !Transfer.validClock(clock)) throw new SyncError("Invalid recovery clock.", "INVALID_PRESET");
       if (!validPreset(preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._begin();
       try {
-        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, presets, clock, handoverFrom, handoverPresets, handoverSound } });
+        const { payload, timing } = await this._request(invitation ? "/api/invitations" : "/api/sessions", { method: "POST", body: { preset, presets, clock, handoverFrom, expectedPresenters, handoverPresets, handoverSound } });
         this._assertCurrent(epoch);
         if (typeof payload.hostToken !== "string" || payload.hostToken.length < 16 || payload.hostToken.length > 512) {
           throw new SyncError("The session server did not return a valid timekeeper key.", "INVALID_RESPONSE");
@@ -614,11 +614,15 @@
     }
 
     async command(type, extra = {}) {
-      if (!["start", "pause", "reset", "set-preset", ...Transfer.actions].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
+      if (!["start", "pause", "reset", "adjust", "set-preset", ...Transfer.actions].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
       this._expireIfNeeded();
       if (!this._hostToken || !this._state) throw new SyncError("Only the timekeeper can control this session.", "READ_ONLY");
       if (this._pending) throw new SyncError("Wait for the current command to finish.", "BUSY");
       if (terminalStatuses.has(this._status)) throw this._lastError || new SyncError("This session is no longer available.", "UNAVAILABLE");
+      if (type === "adjust") {
+        if (this._state.status !== "paused") throw new SyncError("Pause before adjusting the timer.", "INVALID_ACTION");
+        Transfer.adjustedElapsed(this._state.elapsedAtAnchorMs, extra.seconds);
+      }
       if (type === "set-preset" && !validPreset(extra.preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._epoch;
       const body = { type, expectedRevision: this._state.revision, requestId: requestId() };
@@ -626,6 +630,7 @@
         body.preset = extra.preset;
         body.presets = extra.presets;
       }
+      if (type === "adjust") body.seconds = extra.seconds;
       if (extra.target) body.target = Transfer.ref(extra.target);
       this._pending = true;
       this._emit();

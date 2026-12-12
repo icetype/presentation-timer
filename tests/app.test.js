@@ -133,7 +133,7 @@ function sessionState(preset, extra = {}) {
     elapsedAtAnchorMs: 0, anchorServerMs: 1700000000000, expiresAt: 1700086400000, preset: copy(preset), ...extra };
 }
 
-async function appFixture({ initialSettings = LOCAL, transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, restoreFailure = null, relayFetch, wake = "resolve",
+async function appFixture({ peerNetwork, useBellAudio = false, initialSettings = LOCAL, transport = "peer", activeSession, savedRun, failCreate = false, deferJoin = false, claimedInvite = false, failEnd = false, restoreFailure = null, relayFetch, wake = "resolve",
   url = "https://icetype.github.io/presentation-timer/", fetchImpl, browserStorage, tabStorage, browserLocks, renderQr = false, pendingStyles = false, createInvitation } = {}) {
   const document = documentFromHtml();
   const localStorage = browserStorage || storage({ [SETTINGS_KEY]: initialSettings });
@@ -205,8 +205,16 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
     audio.bell.onStateChange?.(state);
   };
   Bell.STRIKE_INTERVAL_SECONDS = 0.22;
-  context.PresentationTimerBell = Bell;
-  for (const name of ["timer-core.js", "browser-support.js", "handover-state.js", "session-sync.js"]) {
+  context.PresentationTimerBell = useBellAudio ? class extends require("../dist/bell-audio.js") {
+    constructor(options) { super(options); audio.bell = this; }
+    async ring(count, options) {
+      const played = await super.ring(count, options);
+      if (played) audio.strikes.push(count);
+      else audio.failed = (audio.failed || 0) + 1;
+      return played;
+    }
+  } : Bell;
+  for (const name of ["timer-core.js", "run-state.js", "bell-controller.js", "browser-support.js", "handover-state.js", "session-sync.js"]) {
     vm.runInContext(readFileSync(join(DIST, name), "utf8"), context, { filename: name });
   }
   const clientClass = (kind) => class {
@@ -275,6 +283,16 @@ async function appFixture({ initialSettings = LOCAL, transport = "peer", activeS
   } : clientClass("relay") };
   context.PresentationTimerPeer = { SessionClient: clientClass("peer") };
   if (transport === "peer") context.Peer = class {};
+  if (peerNetwork) {
+    const { SessionClient } = require("../dist/peer-sync.js");
+    context.PresentationTimerPeer = { SessionClient: class extends SessionClient {
+      constructor(options) {
+        super({ ...options, PeerClass: peerNetwork.Peer, now: () => now,
+          wallNow: () => wallOrigin + now, diagnostics: false });
+        clients.push(this);
+      }
+    } };
+  }
   const element = (id) => document.getElementById(id);
   if (!pendingStyles) element("timer-styles").sheet = {};
   vm.runInContext(inviteBootstrap, context, { filename: "invite-bootstrap" });
@@ -749,6 +767,8 @@ test("Presenter uses remote timing without overwriting local presets or selectio
     await app.dispatch("volume-input", "input");
     assert.equal(app.settings().selectedIndex, 0);
     await app.dispatch("preset-tab-2");
+    assert.ok(app.element("change-dialog").open);
+    await app.dispatch("change-confirm");
     assert.equal(app.element("time-digits").textContent, "08:00");
     assert.deepEqual(app.settings().presets, LOCAL.presets);
     assert.equal(app.settings().selectedIndex, 2);
@@ -1319,7 +1339,9 @@ test("a late reset acknowledgement preserves focus in settings", async () => {
   const finish = delayTimerCommand(app.clients[0]);
   let focusedStart = false;
   app.element("start-button").focus = () => { focusedStart = true; };
-  const reset = app.dispatch("reset-button");
+  await app.dispatch("reset-button");
+  assert.ok(app.element("change-dialog").open);
+  const reset = app.dispatch("change-confirm");
   await flush();
   await app.dispatch("settings-button");
   finish();
@@ -1466,9 +1488,11 @@ test("the settings summary previews timings without saving or resetting and clea
   await app.dispatch("close-settings");
   assert.equal(app.element("preset-summary-duration").textContent, "2 min talk + 1 min Q&A");
   await app.dispatch("preset-tab-1");
+  assert.ok(app.element("change-dialog").open);
+  await app.dispatch("change-confirm");
   assert.equal(app.element("preset-summary-duration").textContent, "5 min talk + 2 min Q&A");
   assert.equal(app.element("preset-summary-reminder").textContent, "Reminder: 1 min before talk ends");
-  assert.equal(app.document.body.dataset.state, "ready", "preset selection still resets immediately");
+  assert.equal(app.document.body.dataset.state, "ready", "confirmed preset selection resets the timer");
 });
 
 for (const running of [true, false]) {
@@ -2467,4 +2491,417 @@ test("an incorrect join code can be corrected in the same dialog without interru
   } finally {
     for (const client of [...app.clients, ...host.clients]) client.leave();
   }
+});
+
+// Exercise the production transports and audio scheduler together. The network
+// and AudioContext are simulated so that no external server or speaker is used.
+async function joinTimer(display, host) {
+  display.element("join-code-input").value = host.clients[0].code;
+  await display.dispatch("join-session-form", "submit");
+}
+function closeDevices(t, devices) {
+  t.after(() => {
+    for (const app of devices) for (const client of app.clients) {
+      client.onChange = () => {};
+      client.leave();
+    }
+  });
+}
+async function peerStep(devices, ms = 500) {
+  for (const app of devices) await app.tick(ms);
+  for (const app of devices) for (const client of app.clients) {
+    if (client.code && client.role === "viewer" && client.getView().connected) await client.refresh();
+  }
+}
+for (const transport of ["peer", "relay"]) {
+  test(transport + " recovery prompts for sound before the first cue and clears the invitation", async t => {
+    require("./audio-context").audioEnvironment(t);
+    const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+    let now = Date.now();
+    const handler = createRelayHandler(new MemoryStore(), { now: () => now });
+    const options = { transport, useBellAudio: true, ...(transport === "peer"
+      ? { peerNetwork: require("./peer-network").network() }
+      : { relayFetch: (url, init) => handler(new Request(url, init)) }) };
+    const host = await appFixture(options), screen = await appFixture(options);
+    const devices = [host, screen];
+    closeDevices(t, devices);
+    await host.create();
+    await joinTimer(screen, host);
+    await host.dispatch("start-button");
+    if (transport === "peer") {
+      for (let i = 0; i < 10; i++) await peerStep(devices, 2000);
+      await host.pagehide(false);
+    } else {
+      now += 20000;
+      await screen.clients[0].refresh();
+    }
+    await screen.dispatch("exit-speaker-button");
+    await waitForSessionUpdate(screen, () => screen.element("display-link-input").value.includes("inviteRoom="));
+    const next = await appFixture({ ...options, url: screen.element("display-link-input").value });
+    devices.push(next);
+    await waitForSessionUpdate(next, () => next.clients.some(c => c.role === "host" && c.getView().running));
+    if (transport === "relay") {
+      await screen.clients.at(-1).refresh();
+      await flush();
+      await screen.tick(100);
+      await next.clients.at(-1).refresh();
+    }
+    await next.tick(650);
+    assert.equal(next.element("sync-button-label").textContent, "Connected");
+    assert.equal(next.element("sync-dialog").open, false);
+    assert.equal(next.element("sync-error").textContent, "");
+    assert.equal(next.savedSession().pendingInvitation, undefined);
+    assert.equal(next.element("resume-sound-button").hidden, false);
+    await next.dispatch("resume-sound-button");
+    assert.equal(next.audio.bell.context.state, "running");
+    if (transport === "peer") {
+      for (let i = 0; i < 35; i++) await peerStep([next, screen], 2000);
+    } else {
+      now += 70500;
+      await screen.clients.at(-1).refresh();
+      await next.clients.at(-1).refresh();
+    }
+    await next.tick(100);
+    assert.deepEqual(next.audio.strikes, [1]);
+    assert.equal(next.audio.failed, undefined);
+  });
+}
+
+test("a delayed pause acknowledgement cannot consume the next scheduled bell", async t => {
+  require("./audio-context").audioEnvironment(t);
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  let now = Date.now(), release;
+  const handler = createRelayHandler(new MemoryStore(), { now: () => now });
+  const host = await appFixture({ useBellAudio: true, transport: "relay", relayFetch: async (url, init) => {
+    const response = await handler(new Request(url, init));
+    if (init.body && JSON.parse(init.body).type === "pause") await new Promise(resolve => { release = resolve; });
+    return response;
+  } });
+  closeDevices(t, [host]);
+  await host.create();
+  await host.dispatch("start-button");
+  for (let i = 0; i < 44; i++) {
+    now += 2000;
+    await host.tick(2000);
+    await host.clients[0].refresh();
+  }
+  now += 1000;
+  await host.tick(1000);
+  const pause = host.dispatch("start-button");
+  await waitForSessionUpdate(host, () => release);
+  now += 1600;
+  await host.tick(1600);
+  release();
+  await pause;
+  assert.equal(host.element("time-digits").textContent, "00:31");
+  assert.deepEqual(host.audio.strikes, []);
+  await host.dispatch("start-button");
+  now += 1500;
+  await host.tick(1500);
+  assert.deepEqual(host.audio.strikes, [1]);
+  await host.tick(100);
+  assert.deepEqual(host.audio.strikes, [1]);
+});
+
+test("a late second peer display follows the committed handover after the old host leaves", async t => {
+  const options = { peerNetwork: require("./peer-network.js").network() };
+  const old = await appFixture(options), a = await appFixture(options), b = await appFixture(options);
+  const devices = [old, a, b];
+  closeDevices(t, devices);
+  await old.create();
+  await joinTimer(a, old);
+  await joinTimer(b, old);
+  await old.dispatch("sync-button");
+  await old.dispatch("handover-open");
+  const next = await appFixture({ ...options, url: old.element("handover-link-input").value });
+  devices.push(next);
+  for (let i = 0; i < 30; i++) {
+    await peerStep([old, next, a]);
+    if (!old.element("sync-dialog").open && !next.element("sync-dialog").open) break;
+  }
+  assert.equal(old.clients[0].code, "");
+  assert.ok(b.savedSession().committedTarget);
+  assert.equal(next.element("display-warning").hidden, false);
+  assert.match(next.element("display-warning").textContent, /1 of 2/);
+  await next.dispatch("start-button");
+  for (let i = 0; i < 4; i++) await peerStep([a, next, b]);
+  assert.equal(b.savedSession().sessionId, next.savedSession().sessionId);
+  assert.equal(b.document.body.dataset.state, "running");
+  assert.equal(next.element("display-warning").hidden, true);
+});
+
+test("an active standalone tab restores its own preset across changes in another tab", async () => {
+  const browserStorage = storage({ [SETTINGS_KEY]: LOCAL }), tabStorage = storage();
+  const a = await appFixture({ browserStorage, tabStorage });
+  await a.dispatch("start-button");
+  await a.tick(40000);
+  const b = await appFixture({ browserStorage });
+  await b.dispatch("preset-tab-2");
+  await a.pagehide(false);
+  const restored = await appFixture({ browserStorage, tabStorage });
+  checkRecovery(restored, true);
+  assert.equal(restored.element("time-digits").textContent, "01:20");
+  assert.deepEqual(restored.savedLocalRun().preset, LOCAL.presets[0]);
+  assert.equal(b.settings().selectedIndex, 2);
+});
+
+test("running timer confirms reset, shortcuts and edits without interrupting the clock", async () => {
+  const app = await appFixture();
+  await app.dispatch("start-button");
+  for (const key of ["r", "2", "3"]) {
+    await app.document.emit("keydown", { key });
+    assert.ok(app.element("change-dialog").open);
+    await app.tick(1000);
+    await app.dispatch("change-cancel");
+    assert.equal(app.document.body.dataset.state, "running");
+  }
+  assert.equal(app.element("time-digits").textContent, "01:57");
+  await app.dispatch("sync-button");
+  assert.equal(app.element("connect-warning").hidden, false);
+  assert.equal(app.element("transport-label").textContent, "Direct connection");
+  await app.dispatch("close-sync");
+  await app.dispatch("settings-button");
+  app.element("preset-name").value = "Revised";
+  await app.dispatch("preset-form", "submit");
+  assert.equal(app.element("change-dialog").open, true);
+  await app.dispatch("change-cancel");
+  assert.equal(app.settings().presets[0].name, LOCAL.presets[0].name);
+  await app.dispatch("preset-form", "submit");
+  await app.dispatch("change-confirm");
+  assert.equal(app.settings().presets[0].name, "Revised");
+  assert.equal(app.document.body.dataset.state, "ready");
+});
+
+test("sound and presenter warnings reflect current settings and connection count", async () => {
+  const app = await appFixture({ transport: "relay" });
+  app.element("auto-bells").checked = false;
+  await app.dispatch("auto-bells", "change");
+  assert.equal(app.element("mute-state").textContent, "Auto bells off");
+  app.element("volume-input").value = "0";
+  await app.dispatch("volume-input", "input");
+  assert.equal(app.element("mute-state").textContent, "Bells muted");
+  await app.create();
+  assert.equal(app.element("transport-label").textContent, "Relay server");
+  const client = app.clients[0];
+  client.publish({ viewerCount: 2 });
+  client.publish({ viewerCount: 1 });
+  assert.equal(app.element("display-warning").hidden, false);
+  client.publish({ viewerCount: 2 });
+  assert.equal(app.element("display-warning").hidden, true);
+});
+
+for (const mode of ["standalone", "peer", "relay"]) {
+  test(mode + " paused adjustments propagate, clamp at zero and re-arm only future cues", async t => {
+    require("./audio-context").audioEnvironment(t);
+    const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+    let now = Date.now();
+    const handler = createRelayHandler(new MemoryStore(), { now: () => now });
+    const options = { useBellAudio: true, ...(mode === "relay"
+      ? { transport: "relay", relayFetch: (url, init) => handler(new Request(url, init)) }
+      : { peerNetwork: require("./peer-network").network() }) };
+    const host = await appFixture(options);
+    const display = mode !== "standalone" ? await appFixture(options) : null;
+    closeDevices(t, display ? [host, display] : [host]);
+    if (display) {
+      await host.create();
+      await joinTimer(display, host);
+    }
+    const adjust = async seconds => {
+      const buttons = host.document.querySelectorAll("button[data-adjust]");
+      const target = buttons.find(button => Number(button.dataset.adjust) === seconds);
+      assert.ok(target && !target.disabled);
+      await target.emit("click");
+      await flush();
+      if (display) {
+        await display.clients[0].refresh();
+        assert.equal(display.element("time-digits").textContent, host.element("time-digits").textContent);
+        assert.equal(display.document.body.dataset.state, "paused");
+        assert.equal(display.element("adjust-panel").hidden, true);
+      }
+    };
+    await host.dispatch("start-button");
+    assert.equal(host.element("adjust-panel").hidden, true);
+    now += 1000;
+    await host.tick(1000);
+    await host.dispatch("start-button");
+    await host.dispatch("settings-button");
+    assert.equal(host.element("adjust-panel").hidden, false);
+    await adjust(-10);
+    assert.equal(host.element("adjust-elapsed").textContent, "00:00");
+    await adjust(60);
+    await adjust(60);
+    assert.equal(host.document.body.dataset.phase, "qa");
+    assert.deepEqual(host.audio.strikes, []);
+    await adjust(-60);
+    for (let i = 0; i < 3; i++) await adjust(10);
+    await adjust(-1);
+    assert.equal(host.element("adjust-elapsed").textContent, "01:29");
+    if (!display) assert.equal(host.savedLocalRun().elapsedMs, 89000);
+    await host.dispatch("close-settings");
+    await host.dispatch("start-button");
+    now += 1200;
+    await host.tick(1200);
+    assert.deepEqual(host.audio.strikes, [1]);
+    await host.dispatch("start-button");
+    await host.dispatch("reset-button");
+    assert.equal(host.element("change-dialog").open, false);
+    assert.equal(host.document.body.dataset.state, "ready");
+  });
+}
+
+test("a confirmed display clears the lost pairing reply without a reload", async t => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const relay = createRelayHandler(new MemoryStore());
+  const options = { transport: "relay", relayFetch: async (url, init) => {
+    const response = await relay(new Request(url, init));
+    if (url.endsWith("/pair")) throw Error("lost acknowledgement");
+    return response;
+  } };
+  const display = await appFixture(options);
+  await display.dispatch("create-presenter-button");
+  const host = await appFixture({ ...options, url: display.element("display-link-input").value });
+  closeDevices(t, [host, display]);
+  await waitForSessionUpdate(host, () => host.element("sync-error").textContent);
+  assert.ok(host.savedSession().pendingInvitation);
+  await display.clients[0].refresh();
+  await waitForSessionUpdate(display, () => display.clients.at(-1).getView().connected && !display.clients.at(-1).getView().state.invitation);
+  await display.clients.at(-1).refresh();
+  await host.clients.at(-1).refresh();
+  await host.tick(600);
+  assert.equal(host.element("sync-error").textContent, "");
+  assert.equal(host.element("sync-dialog").open, false);
+  assert.equal(host.savedSession().pendingInvitation, undefined);
+  assert.equal(host.savedSession().sessionId, display.savedSession().sessionId);
+});
+
+test("timekeeper counters change at each bell boundary, including the start of overtime", async () => {
+  const app = await appFixture();
+  const expectCue = (elapsed, label, remaining, highlight) => {
+    assert.equal(app.element("timing-info").hidden, false);
+    assert.equal(app.element("elapsed-time").textContent, elapsed);
+    assert.equal(app.element("next-cue").textContent, label);
+    assert.equal(app.element("until-cue").textContent, remaining);
+    assert.equal(app.element("until-cue").hidden, !remaining);
+    for (const id of ["cue-reminder", "cue-talk", "cue-qa"]) {
+      assert.equal(app.element(id).parentElement.classList.contains("upcoming"), id === highlight);
+    }
+  };
+  expectCue("00:00", "1 bell in", "01:30", "cue-reminder");
+  await app.dispatch("start-button");
+  await app.tick(89999);
+  expectCue("01:29", "1 bell in", "00:01", "cue-reminder");
+  await app.tick(1);
+  expectCue("01:30", "2 bells in", "00:30", "cue-talk");
+  await app.tick(30000);
+  expectCue("02:00", "3 bells in", "01:00", "cue-qa");
+  await app.tick(60000);
+  expectCue("03:00", "No more bells", "", null);
+  await app.tick(1000);
+  expectCue("03:01", "No more bells", "", null);
+});
+
+test("bell shortcut and mute warning share settings, never predict disabled sounds", async () => {
+  const app = await appFixture();
+  await app.dispatch("sound-shortcut");
+  assert.equal(app.element("settings-dialog").dataset.pane, "sound");
+  assert.equal(app.element("bell-schedule").hidden, false);
+  assert.equal(app.element("preset-form").hidden, true);
+  assert.deepEqual(["cue-reminder", "cue-talk", "cue-qa"].map(id => app.element(id).textContent), ["01:30", "02:00", "03:00"]);
+  app.element("auto-bells").checked = false;
+  await app.dispatch("auto-bells", "change");
+  await app.dispatch("quick-done");
+  assert.equal(app.element("settings-dialog").open, false);
+  assert.equal(app.element("until-cue").hidden, true);
+  assert.equal(app.element("next-cue").textContent, "Bell settings");
+  await app.dispatch("mute-state");
+  assert.equal(app.element("settings-dialog").open, true);
+  app.element("volume-input").value = "0";
+  await app.dispatch("volume-input", "input");
+  app.element("auto-bells").checked = true;
+  await app.dispatch("auto-bells", "change");
+  assert.equal(app.element("until-cue").hidden, true);
+  app.element("volume-input").value = "50";
+  await app.dispatch("volume-input", "input");
+  assert.equal(app.element("until-cue").textContent, "01:30");
+  await app.dispatch("close-settings");
+  await app.dispatch("settings-button");
+  assert.equal(app.element("preset-form").hidden, false);
+  assert.equal(app.element("sound-settings").hidden, false);
+  assert.equal(app.element("quick-done").hidden, true);
+});
+
+test("Adjust is available only when paused and previews changes across a phase boundary", async () => {
+  const app = await appFixture();
+  await app.dispatch("start-button");
+  await app.tick(119000);
+  assert.equal(app.element("adjust-shortcut").hidden, true);
+  await app.dispatch("adjust-shortcut");
+  assert.equal(app.element("settings-dialog").open, false);
+  await app.dispatch("start-button");
+  assert.equal(app.element("adjust-shortcut").hidden, false);
+  await app.dispatch("adjust-shortcut");
+  assert.equal(app.element("settings-dialog").dataset.pane, "adjust");
+  assert.equal(app.element("sound-settings").hidden, true);
+  assert.equal(app.element("adjust-preview").textContent, "PRESENTATION · 00:01 remaining");
+  await app.document.querySelectorAll("button[data-adjust]").find(b => b.dataset.adjust === "10").emit("click");
+  assert.equal(app.element("adjust-preview").textContent, "Q&A · 00:51 remaining");
+  assert.equal(app.element("paused-elapsed").textContent, "02:09");
+  assert.equal(app.element("next-cue").textContent, "3 bells in");
+  await app.dispatch("quick-done");
+  await app.dispatch("start-button");
+  assert.equal(app.element("elapsed-info").hidden, false);
+  assert.equal(app.element("adjust-shortcut").hidden, true);
+});
+
+test("the next cue refreshes after a preset edit even when the countdown is unchanged", async () => {
+  const app = await appFixture();
+  await app.dispatch("settings-button");
+  app.element("warning-seconds").value = "45";
+  await app.dispatch("warning-seconds", "input");
+  await app.dispatch("preset-form", "submit");
+  assert.equal(app.element("time-digits").textContent, "02:00");
+  assert.equal(app.element("until-cue").textContent, "01:45");
+  assert.equal(app.element("cue-reminder").textContent, "01:45");
+});
+
+test("the toolbar counts known presenters without showing stale connections to viewers", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const host = await appFixture({ transport });
+    assert.equal(host.element("presenter-count").hidden, true);
+    await host.create();
+    const client = host.clients[0];
+    client.publish({ viewerCount: 2, presenterOnline: true, presenterJoined: true });
+    assert.equal(host.element("presenter-count").textContent, "2");
+    assert.equal(host.element("presenter-count").hidden, false);
+    client.publish({ connected: false, connectionStatus: "reconnecting" });
+    assert.equal(host.element("presenter-count").hidden, true);
+    client.publish({ connected: true, connectionStatus: "connected", viewerCount: 1 });
+    assert.equal(host.element("presenter-count").textContent, "1");
+    client.publish({ connected: false, connectionStatus: "expired" });
+    assert.equal(host.element("timing-info").hidden, true);
+    const display = await appFixture({ transport });
+    await display.join();
+    assert.equal(display.element("timing-info").hidden, true);
+    assert.equal(display.element("presenter-count").hidden, true);
+  }
+});
+
+test("the timekeeper can still read the live phase and clock in sound and connection dialogs", async () => {
+  const app = await appFixture();
+  assert.equal(app.element("settings-clock").hidden, true);
+  await app.dispatch("start-button");
+  await app.dispatch("sound-shortcut");
+  await app.tick(119000);
+  assert.equal(app.element("settings-clock").hidden, false);
+  assert.equal(app.element("settings-clock").textContent, "PRESENTATION · 00:01");
+  await app.tick(1000);
+  assert.equal(app.element("settings-clock").textContent, "Q&A · 01:00");
+  await app.dispatch("quick-done");
+  await app.dispatch("sync-button");
+  await app.tick(60000);
+  assert.equal(app.element("sync-clock").textContent, "OVERTIME · 00:00");
+  await app.dispatch("close-sync");
+  await app.dispatch("start-button");
+  assert.equal(app.element("settings-clock").hidden, true);
+  assert.equal(app.element("sync-clock").hidden, true);
 });

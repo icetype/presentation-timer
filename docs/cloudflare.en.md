@@ -118,6 +118,8 @@ This setup is intended for a small personal relay within the free allowances. Be
 
 ## Updating
 
+For elapsed-time adjustments and display counts across handovers, update both the timer and the relay to this version. This update does not change the D1 schema.
+
 **Keep your existing `wrangler.jsonc` and D1 database.** Do not recreate the database or copy the template over your settings. After updating the source, run:
 
 ```sh

@@ -13,7 +13,7 @@ Control the timer from a phone, tablet, or laptop and show the remaining talk an
 1. **Choose the time.** At the top of the screen, choose **Short talk** (12 minutes + 3 for Q&A), **Standard talk** (20 + 5), or **Long talk** (30 + 10). You can [adjust all the preset times](#bell-times).
 2. **Check the display and sound.** If you’re using a lectern display, [connect it to the timekeeper](#connect) before the talk. Press **Ring bell** on the timekeeper’s device to check the sound.
 3. **Press Start when the talk begins.** The clock color, progress bar, and bells show how much time is left. The timer switches to Q&A and then overtime automatically. Use **Pause** to stop briefly and **Resume** to continue.
-4. **Move on to the next talk.** For the next speaker, just press **Reset**, then press **Start** when their talk begins.
+4. **Move on to the next talk.** Select **Reset** and confirm if prompted. Press **Start** when the next talk begins.
 
 On a single device, select **Display** (the monitor icon) for a larger clock. Select **Exit display** to return to the controls.
 
@@ -38,6 +38,18 @@ Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of
 If **Resume sound** appears on the timekeeper after waking or unlocking the device, or returning from another tab, press it to enable bells again. This also applies when using just one device.
 
 This browser saves presets and sound settings for the next time you open the page. Keep the timer tab visible during the talk.
+
+### Correct the elapsed time
+
+While the timer runs, you’ll be asked to confirm **Reset**, switching presets or saving changes to a preset. The clock keeps running until you confirm. Select **Cancel** to keep timing. When paused, **Reset** takes effect immediately.
+
+The timekeeper can see elapsed time on the left and the next bell on the right above the time bar. “1 bell in 02:00” means a single ring in two minutes. Select it to check the three bell times or change the volume while the timer keeps running.
+
+Short landscape screens hide this row. You can also open **Settings** to change the volume or adjust elapsed time while paused.
+
+If you started the timer 10 seconds late, select **Pause → Adjust** and press **+10 s**. This adds 10 seconds to elapsed time and subtracts 10 seconds from the time remaining in the talk. Adjust by 1 second, 10 seconds or 1 minute in either direction. Connected displays update automatically. Select **Done** and then **Resume**.
+
+Skipped bells stay silent. Moving back before a bell re-arms it. **Auto bells off** leaves manual bells available. **Bells muted** means the volume is zero.
 
 <a id="connect"></a>
 <a id="connect-presenter-displays"></a>
@@ -107,9 +119,15 @@ The venue firewall may also block access to the relay, even if you run it yourse
 
 </details>
 
+The connection dialog shows **Direct connection** or **Relay server**. Connect before the talk because creating or joining a session resets the standalone clock.
+
+If a display drops out, the timekeeper sees a count such as **1 of 2 presenters connected**. Handover can finish with one display. A returning display that received the new address can follow the handover automatically. If the count stays low, select the count and scan the new QR code on each missing display.
+
 <a id="reconnect"></a>
 
 ### If the connection drops during a talk
+
+If you recover a running timer in a different browser, press **Resume sound** before the next bell.
 
 On both the timekeeper’s device and the lectern display, open the browser and select the timer tab. Unlock either device first if needed. If you closed the tab, open the timer page again in the same browser. The devices usually reconnect automatically.
 
@@ -169,6 +187,8 @@ Every device must be able to reach the server over Wi-Fi or a wired network. Int
 <a id="cloudflare"></a>
 
 ### Use a Cloudflare relay
+
+For elapsed-time adjustments and display counts across handovers, update both the timer and the relay to this version. This update does not change the D1 schema.
 
 When venue Wi-Fi blocks direct connections, the Timekeeper and Presenter can share timer updates by connecting to the same Cloudflare Worker over HTTPS. You can keep using the GitHub Pages app. No domain purchase or always-on computer is required.
 

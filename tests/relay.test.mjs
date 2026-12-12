@@ -857,3 +857,25 @@ test('recovery invitations and new clocks retain the presenter state', async () 
     }
   }
 });
+
+test("the relay enforces paused adjustment bounds and deduplicates repeats", async () => {
+  const env = setup();
+  const room = await env.create();
+  const adjust = (seconds, requestId) => env.request(`/api/sessions/${room.state.code}/actions`, {
+    method: "POST", token: room.hostToken,
+    body: { type: "adjust", seconds, expectedRevision: room.state.revision, requestId }
+  });
+  assert.equal((await adjust(10, "ready")).response.status, 400);
+  await env.action(room, "start");
+  assert.equal((await adjust(10, "running")).response.status, 400);
+  env.advance(1500);
+  await env.action(room, "pause");
+  for (const n of [null, "1", 0, 2.5, -99999]) {
+    assert.equal((await adjust(n, "invalid")).response.status, 400);
+  }
+  const first = await adjust(10, "adjust-once");
+  const repeat = await adjust(10, "adjust-once");
+  assert.equal(first.response.status, 200);
+  assert.equal(first.data.state.elapsedAtAnchorMs, 11500);
+  assert.deepEqual(repeat.data.state, first.data.state);
+});

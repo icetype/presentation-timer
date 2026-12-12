@@ -117,5 +117,85 @@
     }
   }
 
-  return Object.freeze({ readStoredJson, detectTransport, recentSession });
+  // Keep the recovery invitation separate from the live display. Ignore any
+  // late completion from an abandoned attempt or a superseded session.
+  function recoveryInvitations({ current, isOpen, redraw, followTimekeeper }) {
+    let inviteClient = null;
+    let ownerClient = null;
+    let retryTimer = null;
+    let retryDelay = 2000;
+
+    function discard() {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+      retryDelay = 2000;
+      const invite = inviteClient;
+      ownerClient = inviteClient = null;
+      if (invite) {
+        invite.onChange = () => {};
+        if (invite.getView().state) invite.end().catch(() => {}).finally(() => invite.leave());
+        else invite.leave();
+      }
+    }
+
+    function retry() {
+      if (retryTimer === null) return;
+      clearTimeout(retryTimer);
+      retryTimer = null;
+      ownerClient = null;
+      redraw();
+    }
+
+    function prepare() {
+      const display = current()?.getView();
+      if (!display?.state || ownerClient === current()) return;
+      const owner = current();
+      const invite = new owner.constructor({ baseUrl: owner.baseUrl, trackPresence: true });
+      ownerClient = owner;
+      inviteClient = invite;
+      invite.onChange = view => {
+        if (owner !== current() || invite !== inviteClient) return;
+        if (view.state?.destination) {
+          const target = view.state.destination;
+          ownerClient = inviteClient = null;
+          retryDelay = 2000;
+          invite.onChange = () => {};
+          // Do not drop the pairing acknowledgement.
+          followTimekeeper(target).finally(() => invite.leave());
+        } else {
+          redraw();
+        }
+      };
+      invite.create(display.state.preset, { invitation: true,
+        handoverPresets: display.state.presets,
+        clock: { status: display.state.status, elapsedMs: display.elapsedMs } })
+        .catch(error => {
+          if (owner !== current() || invite !== inviteClient) return;
+          inviteClient = null;
+          invite.onChange = () => {};
+          invite.leave();
+          if (!isOpen()) {
+            discard();
+            return;
+          }
+          const temporary = ["NETWORK_ERROR", "TIMEOUT", "CONNECTION_TIMEOUT", "SIGNALING_UNAVAILABLE", "CODE_IN_USE"].includes(error.code)
+            || error.status === 408 || error.status === 429 || error.status >= 500;
+          if (temporary) {
+            const delay = error.status === 429 ? Math.max(4000, retryDelay) : retryDelay;
+            retryDelay = Math.min(30000, delay * 2);
+            retryTimer = setTimeout(retry, delay);
+          }
+          redraw();
+        });
+    }
+
+    return {
+      prepare, retry, discard,
+      get invite() { return inviteClient; },
+      get owner() { return ownerClient; },
+      get retrying() { return retryTimer !== null; },
+    };
+  }
+
+  return Object.freeze({ readStoredJson, detectTransport, recentSession, recoveryInvitations });
 });

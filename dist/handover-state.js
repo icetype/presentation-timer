@@ -32,11 +32,21 @@
       && Number.isFinite(clock.elapsedMs) && clock.elapsedMs >= 0
       && (clock.status !== "ready" || clock.elapsedMs === 0);
   }
+  function validCount(value) {
+    return Number.isSafeInteger(value) && value > 0 && value <= 10000;
+  }
+  function adjustedElapsed(elapsedMs, seconds) {
+    if (![1, 10, 60].includes(Math.abs(seconds)) || !Number.isInteger(seconds)) {
+      throw new RangeError("Use a 1, 10 or 60 second adjustment.");
+    }
+    return Math.max(0, elapsedMs + seconds * 1000);
+  }
   function validSound(value) {
     return typeof value?.autoBells === "boolean" && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1;
   }
   function fields(state) {
     const result = {};
+    if (state.handoverFrom && validCount(state.expectedPresenters)) result.expectedPresenters = state.expectedPresenters;
     if (state.recoveredClock === true) result.recoveredClock = true;
     if (state.presets) result.presets = copyBank(state.presets);
     if (state.invitation && state.handoverPresets) result.handoverPresets = copyBank(state.handoverPresets);
@@ -51,7 +61,8 @@
     return result;
   }
   function validate(state) {
-    return (state.handoverSound === undefined || (state.invitation && state.handoverFrom && validSound(state.handoverSound)))
+    return (state.expectedPresenters === undefined || (state.handoverFrom && validCount(state.expectedPresenters)))
+      && (state.handoverSound === undefined || (state.invitation && state.handoverFrom && validSound(state.handoverSound)))
       && (!state.handoverFrom || (address(state.handoverFrom) && state.handoverFrom.code !== state.code))
       && (!state.handoverTo || (address(state.handoverTo) && state.handoverTo.code !== state.code && state.status === "ready" && !state.invitation && !state.awaitingHandover))
       && (!state.handoverCommitted || Boolean(state.handoverTo))
@@ -82,5 +93,5 @@
     if (actions.includes(type)) throw Error("Handover changed. Check the current connection and try again.");
     if (state.handoverTo) throw Error("Cancel handover before starting or editing this timer.");
   }
-  return Object.freeze({ address, same, ref, fields, withActivePreset, validClock, validSound, validPresets, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
+  return Object.freeze({ address, same, ref, fields, withActivePreset, validClock, validCount, adjustedElapsed, validSound, validPresets, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
 });

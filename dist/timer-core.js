@@ -236,5 +236,5 @@
     }
   }
 
-  return Object.freeze({ MAX_SECONDS, DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, getTimeline, Timer });
+  return Object.freeze({ MAX_SECONDS, DEFAULT_PRESETS, parseTime, formatTime, validatePreset, getPhase, getTimeline, highestPassedBell, Timer });
 });
