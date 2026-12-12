@@ -252,29 +252,37 @@
     if (link === lastQrLink) return;
     lastQrLink = link;
     drawQr($("display-link-qr"), link);
+    if (link && $("sync-dialog").open) $("sync-dialog").scrollTop = 0;
   }
 
-  function drawQr(canvas, link) {
-    canvas.hidden = true;
+  function drawQr(tile, link) {
+    tile.hidden = true;
+    const svg = tile.querySelector("svg");
+    const path = svg.querySelector("path");
+    path.setAttribute("d", "");
     if (!link || typeof window.qrcode !== "function") return;
     try {
       const qr = window.qrcode(0, "M");
       qr.addData(link);
       qr.make();
-      const modules = qr.getModuleCount();
-      const scale = 4;
-      canvas.width = canvas.height = (modules + 8) * scale;
-      const context = canvas.getContext("2d");
-      if (!context) return;
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.fillStyle = "#000";
-      for (let row = 0; row < modules; row++) {
-        for (let column = 0; column < modules; column++) {
-          if (qr.isDark(row, column)) context.fillRect((column + 4) * scale, (row + 4) * scale, scale, scale);
+      // Paint a single path on the tile's white background. Five blank
+      // modules per side keep the four-module quiet zone clear of the corners.
+      const size = qr.getModuleCount();
+      const margin = 5;
+      const side = size + 2 * margin;
+      const runs = [];
+      for (let row = 0; row < size; row++) {
+        let col = 0;
+        while (col < size) {
+          if (!qr.isDark(row, col)) { col++; continue; }
+          const start = col++;
+          while (col < size && qr.isDark(row, col)) col++;
+          runs.push(`M${start + margin} ${row + margin}h${col - start}v1H${start + margin}Z`);
         }
       }
-      canvas.hidden = false;
+      svg.setAttribute("viewBox", `0 0 ${side} ${side}`);
+      path.setAttribute("d", runs.join(""));
+      tile.hidden = false;
     } catch (_) { /* The text link and code remain available. */ }
   }
 
@@ -379,7 +387,10 @@
     const hostOffline = presenterOffline || hostReconnecting;
     const timekeeperOffline = reconnect && Boolean(view.state || syncClient.sessionId);
     const message = presenterOffline ? "Presenter offline" : timekeeperOffline ? "Timekeeper offline" : hostReconnecting ? "Connection interrupted" : "";
-    $("sync-help").dataset.help = reconnect || hostOffline || terminal || view?.connectionStatus === "reconnecting" ? "connections" : "two-screens";
+    const help = $("sync-help");
+    const troubleshooting = reconnect || hostOffline || terminal || view?.connectionStatus === "reconnecting";
+    help.hidden = Boolean(handoverMode) && handoverMode !== "offering";
+    help.dataset.help = handoverMode === "offering" ? "handover" : troubleshooting ? "connections" : "two-screens";
     text($("connection-announcement"), message);
     if (timekeeperOffline) $("sync-overlay-status").hidden = true;
     document.body.classList.toggle("shared-viewer", isViewer());
@@ -1074,6 +1085,7 @@
       syncDialogAutoClose = Boolean(syncIntent && !TERMINAL_SYNC_STATUSES.has(view?.connectionStatus)
         && !syncConnectionReady(view));
       dialog.showModal();
+      dialog.scrollTop = 0;
       lastSyncRender = "";
       renderSync();
     }

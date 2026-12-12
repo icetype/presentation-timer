@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="8a087fb7e835">
+  <meta name="presentation-timer-version" content="728933b099db">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
@@ -29,8 +29,8 @@
     #invite-reload { font: inherit; color: inherit; background: #202630; border: 1px solid #647184; border-radius: .5rem; padding: .6rem 1rem; }
     html:not(.invite-slow) #invite-reload { display: none; }
   </style>
-  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=441551a07951">
-  <noscript><link rel="stylesheet" href="./style.css?v=441551a07951"></noscript>
+  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=deee71207f31">
+  <noscript><link rel="stylesheet" href="./style.css?v=deee71207f31"></noscript>
   <script id="invite-bootstrap">
     (() => {
       const styles = document.getElementById("timer-styles");
@@ -72,7 +72,7 @@
   <meta id="peer-library" data-src="./peerjs.min.js?v=95f57b9e94e1">
   <script defer src="./peer-sync.js?v=b704784fcd24"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=c13b151b3eaf"></script>
+  <script defer src="./app.js?v=c7a009241fb3"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <div id="invite-opening">
@@ -211,7 +211,8 @@
 
   <dialog id="sync-dialog" class="app-dialog sync-dialog" aria-labelledby="sync-title">
     <header class="dialog-heading">
-      <button class="button quiet icon-button dialog-close" id="close-sync" type="button" aria-label="Close connection dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <button class="button quiet help-link" type="button" id="sync-help" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button>
+      <button class="button quiet icon-button dialog-close" id="close-sync" autofocus type="button" aria-label="Close connection dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       <h2 id="sync-title" aria-live="polite">Connect displays</h2>
     </header>
     <div id="sync-clock" role="timer" aria-live="off" hidden></div>
@@ -229,7 +230,9 @@
     </div>
     <div id="sync-connected" class="invite-layout" hidden>
       <div id="connection-share" class="invite-card">
-        <canvas id="display-link-qr" class="display-link-qr" width="180" height="180" role="img" aria-label="Scan to join the session" hidden></canvas>
+        <div id="display-link-qr" class="display-link-qr" role="img" aria-label="Scan to join the session" hidden>
+          <svg aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="#000"/></svg>
+        </div>
         <strong id="connected-code" class="invite-code"></strong>
         <div id="connection-state-line" class="connection-state-line">
           <svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>
@@ -248,7 +251,9 @@
     <section id="handover-panel" class="invite-layout" hidden aria-labelledby="sync-title">
       <div id="handover-spinner" class="handover-spinner" aria-hidden="true" hidden></div>
       <div id="handover-share" class="invite-card" hidden>
-        <canvas id="handover-qr" class="display-link-qr" width="180" height="180" role="img" aria-label="Scan to take over as timekeeper" hidden></canvas>
+        <div id="handover-qr" class="display-link-qr" role="img" aria-label="Scan to take over as timekeeper" hidden>
+          <svg aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="#000"/></svg>
+        </div>
         <strong id="handover-code" class="invite-code"></strong>
         <button id="handover-copy" class="button secondary" type="button" hidden>Copy link</button>
         <input id="handover-link-input" aria-label="Invitation link" readonly hidden>
@@ -259,7 +264,7 @@
     </section>
     <p id="display-detail" class="sync-warning" role="status" hidden></p>
     <p id="sync-error" class="field-error" role="alert"></p>
-    <div id="sync-footer" class="settings-footer"><span id="transport-label"></span><button class="button quiet help-link" type="button" id="sync-help" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
+    <div id="sync-footer" class="settings-footer"><span id="transport-label"></span></div>
   </dialog>
   <dialog id="end-session-dialog" class="app-dialog confirm-dialog" aria-labelledby="end-session-title" aria-describedby="end-session-note">
     <h2 id="end-session-title">End session?</h2>

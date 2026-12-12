@@ -299,7 +299,6 @@ async function appFixture({ peerNetwork, useBellAudio = false, initialSettings =
   if (browserLocks) context.navigator.locks = browserLocks;
   if (renderQr) {
     context.qrcode = require(join(DIST, "qrcode.js"));
-    element("display-link-qr").getContext = () => ({ fillRect() {} });
   }
   if (transport === "relay") element("sync-server-input").value = "https://relay.example";
   vm.runInContext(readFileSync(join(DIST, "app.js"), "utf8"), context, { filename: "app.js" });
@@ -2999,4 +2998,82 @@ test("Join preserves leading zeroes and never silently shortens a pasted room nu
   assert.equal(input.value, "012345");
   assert.equal(app.element("join-session-button").disabled, false);
   assert.equal(app.element("sync-error").textContent, "");
+});
+
+// Reconstruct the painted cells, including the quiet zone, so errors at
+// either edge of a dark run cannot silently create an unscannable code.
+function checkQrTile(app, tileId, linkId) {
+  const tile = app.element(tileId);
+  const svg = tile.querySelector("svg");
+  const qr = require(join(DIST, "qrcode.js"))(0, "M");
+  qr.addData(app.element(linkId).value);
+  qr.make();
+  const size = qr.getModuleCount();
+  const side = size + 10;
+  assert.equal(tile.hidden, false);
+  assert.equal(svg.getAttribute("viewBox"), `0 0 ${side} ${side}`);
+  const painted = Array.from({ length: side }, () => Array(side).fill(false));
+  const d = svg.querySelector("path").getAttribute("d");
+  const runs = [...d.matchAll(/M(\d+) (\d+)h(\d+)v1H(\d+)Z/g)];
+  assert.equal(runs.map(match => match[0]).join(""), d);
+  for (const [, x, y, length, end] of runs) {
+    assert.equal(end, x);
+    assert.ok(+x + +length <= side);
+    painted[y].fill(true, +x, +x + +length);
+  }
+  const expected = painted.map((row, y) => row.map((_, x) =>
+    x >= 5 && y >= 5 && x < size + 5 && y < size + 5 && qr.isDark(y - 5, x - 5)));
+  assert.deepEqual(painted, expected);
+}
+
+test("invitation and reconnect QR tiles preserve the encoded link and quiet zone", async () => {
+  for (const transport of ["peer", "relay"]) {
+    const host = await appFixture({ transport, renderQr: true });
+    await host.dispatch("sync-button");
+    host.element("sync-dialog").scrollTop = 180;
+    await host.create();
+    assert.equal(host.element("sync-dialog").scrollTop, 0);
+    assert.equal(host.element("sync-help").hidden, false);
+    assert.ok(host.element("sync-help").closest(".dialog-heading"));
+    assert.equal(host.element("sync-help").dataset.help, "two-screens");
+    checkQrTile(host, "display-link-qr", "display-link-input");
+
+    const lectern = await appFixture({ transport, renderQr: true });
+    await lectern.join();
+    lectern.clients[0].publish(transport === "relay" ? { timekeeperOnline: false } : { connectionStatus: "reconnecting" });
+    await lectern.dispatch("exit-speaker-button");
+    assert.equal(lectern.element("sync-help").dataset.help, "connections");
+    assert.equal(lectern.element("sync-help").hidden, false);
+    checkQrTile(lectern, "display-link-qr", "display-link-input");
+  }
+});
+
+test("handover help opens the right section without changing the pending invitation", async () => {
+  const { createRelayHandler, MemoryStore } = await import("../server/relay.mjs");
+  const relay = createRelayHandler(new MemoryStore());
+  const app = await appFixture({ renderQr: true, transport: "relay", relayFetch: (url, init) => relay(new Request(url, init)) });
+  const { messages } = helpFrameFixture(app);
+  try {
+    await app.dispatch("sync-button");
+    await app.create();
+    await app.dispatch("handover-open");
+    assert.equal(app.element("handover-panel").dataset.mode, "offering");
+    assert.equal(app.element("sync-help").hidden, false);
+    assert.equal(app.element("close-sync").hidden, true);
+    const link = app.element("handover-link-input").value;
+    assert.ok(link);
+    checkQrTile(app, "handover-qr", "handover-link-input");
+    await app.dispatch("sync-help");
+    await app.animationFrame();
+    assert.equal(messages.at(-1).data.hash, "#handover");
+    await app.dispatch("close-help");
+    assert.equal(app.element("sync-dialog").open, true);
+    assert.equal(app.element("handover-link-input").value, link);
+    assert.equal(app.element("handover-qr").hidden, false);
+    await app.dispatch("handover-back");
+    assert.equal(app.element("sync-help").dataset.help, "two-screens");
+    assert.equal(app.element("close-sync").hidden, false);
+  } finally {
+    app.clients.forEach(client => client.leave());
+  }
 });
