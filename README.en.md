@@ -39,17 +39,11 @@ If **Resume sound** appears on the timekeeper after waking or unlocking the devi
 
 This browser saves presets and sound settings for the next time you open the page. Keep the timer tab visible during the talk.
 
-### Correct the elapsed time
+### During a talk
 
-While the timer runs, you’ll be asked to confirm **Reset**, switching presets or saving changes to a preset. The clock keeps running until you confirm. Select **Cancel** to keep timing. When paused, **Reset** takes effect immediately.
+Switching presets or saving edits requires confirmation during a talk, including while paused. **Reset** asks for confirmation while running and takes effect immediately while paused. The clock keeps its current running or paused state while you decide.
 
-The timekeeper can see elapsed time on the left and the next bell on the right above the time bar. “1 bell in 02:00” means a single ring in two minutes. Select it to check the three bell times or change the volume while the timer keeps running.
-
-Short landscape screens hide this row. You can also open **Settings** to change the volume or adjust elapsed time while paused.
-
-If you started the timer 10 seconds late, select **Pause → Adjust** and press **+10 s**. This adds 10 seconds to elapsed time and subtracts 10 seconds from the time remaining in the talk. Adjust by 1 second, 10 seconds or 1 minute in either direction. Connected displays update automatically. Select **Done** and then **Resume**.
-
-Skipped bells stay silent. Moving back before a bell re-arms it. **Auto bells off** leaves manual bells available. **Bells muted** means the volume is zero.
+**Auto bells off** leaves manual bells available. **Bells muted** means the volume is zero and both manual and test bells are disabled.
 
 <a id="connect"></a>
 <a id="connect-presenter-displays"></a>
@@ -93,7 +87,7 @@ On each display you want to connect, scan the **same QR code** from the timekeep
 | Change timekeepers on the same device | The next timekeeper can use the controls straight away. |
 | Switch to the next timekeeper’s device | Keep the timer visible at the lectern. On the outgoing device, select **Connected → Hand over**. On the new device, scan the handover QR code, open the link the outgoing timekeeper sent via **Copy link**, or select **Connect** and enter the six-digit handover code. |
 | Disconnect one display | Select **Connected** at the top right of that display (**Reconnect** if disconnected), then **Leave**. |
-| Stop sharing on all devices | Select **Connected → End session** on the timekeeper’s device. |
+| Stop sharing on all devices | Select **Connected → End session** on the timekeeper’s device and confirm with **End session**. |
 
 **Use Hand over between talks.** If the timer is running or paused, the outgoing timekeeper selects **Reset & hand over** to reset it. All three presets, the current selection, and bell settings transfer to the new device. If the timekeeper loses connection during a talk, [reconnect to keep the current time](#reconnect).
 
@@ -150,7 +144,7 @@ To forget an old connection, open **Reconnect** or **Connection**, then select *
 <summary>Session lifetime and data use</summary>
 
 - Sessions last 24 hours from creation. Creating or joining one resets the standalone timer on that device.
-- Closing a tab or browser does not end the session. Select **End session** on the timekeeper’s device when sharing is finished.
+- Closing a tab or browser does not end the session. When sharing is finished, select **End session** on the timekeeper’s device and confirm.
 - A relay checks for updates about every two seconds. With one timekeeper and one display on a stable connection, relay traffic is about 2.8 MB per device per hour based on local HTTP measurements. With a direct connection, timer messages alone total about 1.5 MB per device per hour. Page loads and reconnections affect actual usage.
 
 </details>
@@ -182,13 +176,15 @@ npm start
 
 No `npm install` is needed. Open the printed **LAN address**, such as `http://192.168.1.20:8787`, on every device, then connect as usual. Leave Server URL empty.
 
+When opened directly from a file or via `localhost`, the timer shows only the six-digit code. Use the server’s LAN address to share a QR code or link.
+
 Every device must be able to reach the server over Wi-Fi or a wired network. Internet access is not required. Keep the server running; its sessions are lost when it stops. Screen wake lock may be unavailable on an HTTP LAN address, so check the devices' sleep settings.
 
 <a id="cloudflare"></a>
 
 ### Use a Cloudflare relay
 
-For elapsed-time adjustments and display counts across handovers, update both the timer and the relay to this version. This update does not change the D1 schema.
+For display counts across handovers, update both the timer and the relay to this version. This update does not change the D1 schema.
 
 When venue Wi-Fi blocks direct connections, the Timekeeper and Presenter can share timer updates by connecting to the same Cloudflare Worker over HTTPS. You can keep using the GitHub Pages app. No domain purchase or always-on computer is required.
 

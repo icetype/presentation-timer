@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="59f08c5c8f9f">
+  <meta name="presentation-timer-version" content="8a087fb7e835">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
@@ -29,8 +29,8 @@
     #invite-reload { font: inherit; color: inherit; background: #202630; border: 1px solid #647184; border-radius: .5rem; padding: .6rem 1rem; }
     html:not(.invite-slow) #invite-reload { display: none; }
   </style>
-  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=e666428cdf0e">
-  <noscript><link rel="stylesheet" href="./style.css?v=e666428cdf0e"></noscript>
+  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=441551a07951">
+  <noscript><link rel="stylesheet" href="./style.css?v=441551a07951"></noscript>
   <script id="invite-bootstrap">
     (() => {
       const styles = document.getElementById("timer-styles");
@@ -67,12 +67,12 @@
   <script defer src="./bell-sample.js?v=645d71164106"></script>
   <script defer src="./bell-audio.js?v=87974bafdb9f"></script>
   <script defer src="./bell-controller.js?v=13bb3140bd34"></script>
-  <script defer src="./handover-state.js?v=36157acaac66"></script>
-  <script defer src="./session-sync.js?v=837d7300955b"></script>
+  <script defer src="./handover-state.js?v=d58d073d8215"></script>
+  <script defer src="./session-sync.js?v=04d73874b852"></script>
   <meta id="peer-library" data-src="./peerjs.min.js?v=95f57b9e94e1">
-  <script defer src="./peer-sync.js?v=3d38fa06d803"></script>
+  <script defer src="./peer-sync.js?v=b704784fcd24"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=9194698eddd5"></script>
+  <script defer src="./app.js?v=c13b151b3eaf"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <div id="invite-opening">
@@ -80,13 +80,12 @@
     <button id="invite-reload" type="button" onclick="location.reload()">Reload</button>
   </div>
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L21 6a2.8 2.8 0 0 0-4-4L4 15Z"/></symbol>
-    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M9 2h6M12 2v2.5M12 8v5l3 2"/></symbol>
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4M12 1v1"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 4 13 8-13 8Z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M3 8h5V3M21 8h-5V3M16 21v-5h5M8 21v-5H3"/></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></symbol>
     <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -111,7 +110,7 @@
         <button id="settings-button" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings-dialog" class="button quiet" type="button" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
         <button id="speaker-button" aria-label="Display mode" class="button quiet" type="button" title="Display mode (S)"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Display</span></button>
         <button id="help-button" class="button quiet" type="button" data-help aria-label="Help" aria-haspopup="dialog" aria-controls="help-dialog" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>
-        <button id="fullscreen-button" class="button quiet icon-button" type="button" aria-label="Full screen" title="Full screen (F)"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+        <button id="fullscreen-button" class="button quiet icon-button" type="button" aria-label="Full screen" title="Full screen (F)"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg><span id="fullscreen-label">Full screen</span></button>
       </nav>
     </header>
 
@@ -125,16 +124,11 @@
       <div class="timer-face" id="timer-face">
         <div class="phase-area">
           <div class="phase-heading phase-hidden" id="phase-heading" aria-hidden="true">PRESENTATION</div>
-          <div class="pause-indicator" id="pause-indicator" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>PAUSED</div>
         </div>
         <div class="countdown" id="countdown" role="timer" aria-live="off" aria-label="20 minutes remaining"><span id="time-digits">20:00</span></div>
-      </div>
-      <div id="timing-info" class="timing-info" hidden>
-        <span id="elapsed-info"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Elapsed <strong id="elapsed-time">00:00</strong></span>
-        <button type="button" id="adjust-shortcut" aria-haspopup="dialog" aria-controls="settings-dialog" hidden><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>Adjust <strong id="paused-elapsed"></strong></button>
-        <button type="button" id="sound-shortcut" aria-haspopup="dialog" aria-controls="settings-dialog" title="Bell schedule and sound">
-          <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span id="next-cue"></span><strong id="until-cue"></strong><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg>
-        </button>
+        <div class="pause-slot" id="pause-slot">
+          <div class="pause-indicator" id="pause-indicator" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>PAUSED</div>
+        </div>
       </div>
       <div class="timeline" id="timeline" role="img" aria-label="Timeline: presentation and Q&amp;A, followed by overtime.">
         <div class="timeline-track" aria-hidden="true">
@@ -151,9 +145,9 @@
     </section>
 
     <div id="timer-controls" class="timer-controls" role="group" aria-label="Timer controls">
-      <button id="reset-button" class="button control reset-control" type="button" title="Reset (R)" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
-      <button id="start-button" title="Start (Space)" class="button control start-control" type="button"><svg class="icon" id="start-icon" aria-hidden="true"><use href="#i-play"/></svg><span id="start-label">Start</span></button>
-      <button id="bell-button" class="button control bell-control" type="button" title="Ring once (B)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Ring bell</span></button>
+      <button id="reset-button" aria-keyshortcuts="R" class="button control reset-control" type="button" title="Reset (R)" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
+      <button id="start-button" aria-keyshortcuts="Space" title="Start (Space)" class="button control start-control" type="button"><svg class="icon" id="start-icon" aria-hidden="true"><use href="#i-play"/></svg><span id="start-label">Start</span></button>
+      <button id="bell-button" aria-keyshortcuts="B" class="button control bell-control" type="button" title="Ring once (B)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Ring bell</span></button>
     </div>
   </main>
 
@@ -170,13 +164,13 @@
     <div class="recovery-clock"><span id="recovery-phase"></span><span id="recovery-time" role="timer" aria-live="off"></span></div>
     <p id="recovery-message"></p>
     <div class="recovery-actions">
-      <button id="recovery-reset" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
+      <button id="recovery-reset" class="button secondary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span></button>
       <button id="recovery-continue" class="button primary" autofocus type="button"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="recovery-action-label">Continue</span></button>
     </div>
     <div id="recovery-failure" hidden><p role="alert">Bell audio is unavailable. Check your audio settings and try again.</p><button id="recovery-silent" class="button quiet" type="button">Continue without sound</button></div>
   </dialog>
 
-  <dialog id="change-dialog" class="app-dialog" aria-labelledby="change-title" aria-describedby="change-note">
+  <dialog id="change-dialog" class="app-dialog confirm-dialog" aria-labelledby="change-title" aria-describedby="change-note">
     <h2 id="change-title">Reset timer?</h2>
     <p id="change-note">The current time will be lost.</p>
     <div class="handover-actions">
@@ -191,19 +185,6 @@
       <h2 id="settings-title">Settings</h2>
     </header>
     <div id="settings-clock" role="timer" aria-live="off" hidden></div>
-    <section id="adjust-panel" hidden aria-labelledby="adjust-title">
-      <div class="adjust-heading"><h3 id="adjust-title">Elapsed time</h3><output id="adjust-elapsed" aria-live="polite"></output></div>
-      <p id="adjust-preview"></p>
-      <div class="adjust-actions">
-        <button class="button" type="button" data-adjust="-60">−1 min</button>
-        <button class="button" type="button" data-adjust="-10">−10 s</button>
-        <button class="button" type="button" data-adjust="-1">−1 s</button>
-        <button class="button" type="button" data-adjust="60">+1 min</button>
-        <button class="button" type="button" data-adjust="10">+10 s</button>
-        <button class="button" type="button" data-adjust="1">+1 s</button>
-      </div>
-      <small>Changes apply immediately. Skipped bells stay silent.</small>
-    </section>
     <form id="preset-form" novalidate>
       <fieldset id="preset-editor">
         <div class="name-field"><label for="preset-name">Preset name</label><input id="preset-name" name="name" maxlength="40" autocomplete="off" value="Standard talk" aria-describedby="name-error"><span class="field-error" id="name-error"></span></div>
@@ -215,12 +196,6 @@
         <button class="button primary save-preset" id="save-preset-button" type="submit" disabled>Save preset</button>
       </fieldset>
     </form>
-    <section id="bell-schedule" hidden aria-labelledby="schedule-label">
-      <h3 id="schedule-label">Time from start</h3>
-      <div><small>Reminder</small><strong id="cue-reminder"></strong><span>1 bell</span></div>
-      <div><small>Talk ends</small><strong id="cue-talk"></strong><span>2 bells</span></div>
-      <div><small>Q&amp;A ends</small><strong id="cue-qa"></strong><span>3 bells</span></div>
-    </section>
     <div class="sound-settings" id="sound-settings">
       <label class="toggle-row" for="auto-bells"><span>Auto bells</span><span class="toggle"><input id="auto-bells" type="checkbox" checked><span class="toggle-track"></span></span></label>
       <div class="volume-setting">
@@ -243,14 +218,13 @@
     <div id="sync-setup">
       <p class="sync-warning" id="connect-warning" role="alert" hidden>Creating or joining a session will reset your current timer.</p>
       <section class="sync-option">
-        <h3 id="role-question">Start a session</h3>
-        <p class="role-hint">Choose what this device will do.</p>
+        <h3 id="role-question">Start as…</h3>
         <div class="sync-role-buttons" role="group" aria-labelledby="role-question">
           <button class="button secondary" id="create-presenter-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Presenter</span><small>Display the time</small></button>
           <button class="button secondary" id="create-session-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Timekeeper</span><small>Control the timer</small></button>
         </div>
       </section>
-      <section class="sync-option"><h3>Join with a code</h3><form id="join-session-form"><label class="sr-only" for="join-code-input">6-digit code</label><input id="join-code-input" placeholder="6-digit code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="sync-error"><button class="button primary" id="join-session-button" type="submit" disabled>Join</button></form></section>
+      <section class="sync-option"><h3>Join with a code</h3><form id="join-session-form"><label class="sr-only" for="join-code-input">6-digit code</label><input id="join-code-input" placeholder="6-digit code" type="text" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" spellcheck="false" aria-describedby="sync-error"><button class="button primary" id="join-session-button" type="submit" disabled>Join</button></form></section>
       <details class="sync-advanced"><summary>Server</summary><label class="sr-only" for="sync-server-input">Server URL</label><input id="sync-server-input" type="url" placeholder="Automatic" autocomplete="off"></details>
     </div>
     <div id="sync-connected" class="invite-layout" hidden>
@@ -262,10 +236,14 @@
           <span class="invite-note" id="connected-state">Connecting…</span>
           <span class="connection-status" aria-hidden="true"></span>
         </div>
-        <button id="copy-display-link" class="button secondary" type="button" hidden>Copy link</button>
+        <button id="copy-display-link" class="button quiet share-action" type="button" hidden>Copy link</button>
         <input id="display-link-input" aria-label="Invitation link" readonly hidden>
       </div>
-      <div class="sync-connected-actions"><button class="button secondary" id="handover-open" type="button" hidden>Hand over</button><button class="button secondary" id="continue-local-button" type="button" hidden>Continue on this device</button><button class="button quiet" id="leave-session-button" type="button">Leave</button></div>
+      <div class="sync-connected-actions">
+        <button class="button secondary" id="handover-open" type="button" hidden>Hand over</button>
+        <button class="button secondary" id="continue-local-button" type="button" hidden>Continue on this device</button>
+        <button class="button secondary" id="leave-session-button" type="button">Leave</button>
+      </div>
     </div>
     <section id="handover-panel" class="invite-layout" hidden aria-labelledby="sync-title">
       <div id="handover-spinner" class="handover-spinner" aria-hidden="true" hidden></div>
@@ -283,7 +261,15 @@
     <p id="sync-error" class="field-error" role="alert"></p>
     <div id="sync-footer" class="settings-footer"><span id="transport-label"></span><button class="button quiet help-link" type="button" id="sync-help" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
   </dialog>
-  <dialog id="handover-reset-dialog" class="app-dialog" aria-labelledby="handover-reset-title" aria-describedby="handover-reset-message">
+  <dialog id="end-session-dialog" class="app-dialog confirm-dialog" aria-labelledby="end-session-title" aria-describedby="end-session-note">
+    <h2 id="end-session-title">End session?</h2>
+    <p id="end-session-note">This will reset the timer and disconnect all presenter displays.</p>
+    <div class="handover-actions">
+      <button id="end-session-cancel" class="button secondary" type="button" autofocus>Cancel</button>
+      <button id="end-session-confirm" class="button" type="button">End session</button>
+    </div>
+  </dialog>
+  <dialog id="handover-reset-dialog" class="app-dialog confirm-dialog" aria-labelledby="handover-reset-title" aria-describedby="handover-reset-message">
     <h2 id="handover-reset-title">Reset and hand over?</h2>
     <p id="handover-reset-message">The timer will reset on all displays.</p>
     <div class="handover-actions">

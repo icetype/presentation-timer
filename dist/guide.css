@@ -1,12 +1,12 @@
 :root {
   color-scheme: dark;
   --bg: #10151d;
-  --panel: #1b2431;
-  --text: #f1f5fb;
+  --panel: #1b2330;
+  --text: #f7f9fc;
   --muted: #b5c1d2;
   --line: #354254;
-  --link: #b7d5ff;
-  font-family: Arial, "Helvetica Neue", Helvetica, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  --link: #b3d5ff;
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
   font-size: 17px;
 }
 * { box-sizing: border-box; }
@@ -14,7 +14,7 @@ html { scroll-padding-top: 28px; }
 body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.75; -webkit-text-size-adjust: 100%; }
 a { color: var(--link); text-underline-offset: .2em; overflow-wrap: anywhere; }
 button, a, summary { -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 3px solid #b7d5ff; outline-offset: 4px; border-radius: 4px; }
+:focus-visible { outline: 3px solid #b3d5ff; outline-offset: 4px; border-radius: 4px; }
 .skip-link { position: absolute; top: -100px; left: 18px; background: var(--text); color: var(--bg); padding: 10px 16px; z-index: 5; }
 .skip-link:focus { top: 10px; }
 .guide-shell { width: min(1080px,100%); padding: 24px 32px 60px; margin: 0 auto; }
@@ -23,7 +23,7 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
 .topbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .language-switch { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; }
 .language-switch a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 7px 15px; border-radius: 6px; text-decoration: none; font-size: .94rem; }
-.language-switch a[aria-current="page"] { background: #d7e6fb; color: #111b2a; font-weight: 700; }
+.language-switch a[aria-current="page"] { background: #b3d5ff; color: #111b2a; font-weight: 700; }
 .open-timer { display: inline-flex; align-items: center; min-height: 44px; font-size: .94rem; }
 .embedded .open-timer { display: none; }
 .intro { padding: 30px 0 24px; }
@@ -123,7 +123,7 @@ footer { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 24px;
   .contents, .topbar-actions, .skip-link { display: none; }
   section { break-inside: avoid; }
   details > div { display: block !important; }
-  .clock-sample { print-color-adjust: exact; -webkit-print-color-adjust: exact; color: #f1f5fb; }
+  .clock-sample { print-color-adjust: exact; -webkit-print-color-adjust: exact; color: #f7f9fc; }
   .clock-sample.warning { color: #ffe35b; }
   .clock-sample.qa { color: #ffa15b; }
   .clock-sample.overtime { color: #ff6975; }

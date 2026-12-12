@@ -914,13 +914,9 @@
       if (this._role !== "host" || !this._hostToken || !this._hostReady || !this._state) throw new SyncError("Only the timekeeper can control this session.", "READ_ONLY");
       if (this._pending) throw new SyncError("Wait for the current operation to finish.", "BUSY");
       if (this._state.invitation) throw new SyncError("A pairing invitation cannot control a timer.", "READ_ONLY");
-      if (!["start", "pause", "reset", "adjust", "set-preset", ...Transfer.actions].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
+      if (!["start", "pause", "reset", "set-preset", ...Transfer.actions].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
       if (type === "start" && this._state.status === "running") throw new SyncError("The timer is already running.", "INVALID_ACTION");
       if (type === "pause" && this._state.status !== "running") throw new SyncError("Only a running timer can be paused.", "INVALID_ACTION");
-      if (type === "adjust") {
-        if (this._state.status !== "paused") throw new SyncError("Pause before adjusting the timer.", "INVALID_ACTION");
-        Transfer.adjustedElapsed(this._state.elapsedAtAnchorMs, extra.seconds);
-      }
       if (type === "set-preset" && !this._presetValid(extra.preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       if (type === "set-preset" && extra.presets !== undefined && !Transfer.validPresets(extra.presets, extra.preset, p => this._presetValid(p))) throw new SyncError("Invalid session presets.", "INVALID_PRESET");
       this._pending = true;
@@ -931,11 +927,6 @@
         const now = this._hostNow();
         if (type === "start") { next.status = "running"; next.anchorServerMs = now; }
         if (type === "pause") { next.elapsedAtAnchorMs = this._elapsed(); next.anchorServerMs = now; next.status = "paused"; }
-        if (type === "adjust") {
-          next.elapsedAtAnchorMs = Transfer.adjustedElapsed(next.elapsedAtAnchorMs, extra.seconds);
-          next.anchorServerMs = now;
-          next.runId = this._randomHex();
-        }
         if (type === "reset" || type === "set-preset") {
           // Publish the new preset and its reset together in one revision.
           next.status = "ready"; next.elapsedAtAnchorMs = 0; next.anchorServerMs = now; next.runId = this._randomHex();

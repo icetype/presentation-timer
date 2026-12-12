@@ -614,15 +614,11 @@
     }
 
     async command(type, extra = {}) {
-      if (!["start", "pause", "reset", "adjust", "set-preset", ...Transfer.actions].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
+      if (!["start", "pause", "reset", "set-preset", ...Transfer.actions].includes(type)) throw new SyncError("Unknown session action.", "INVALID_ACTION");
       this._expireIfNeeded();
       if (!this._hostToken || !this._state) throw new SyncError("Only the timekeeper can control this session.", "READ_ONLY");
       if (this._pending) throw new SyncError("Wait for the current command to finish.", "BUSY");
       if (terminalStatuses.has(this._status)) throw this._lastError || new SyncError("This session is no longer available.", "UNAVAILABLE");
-      if (type === "adjust") {
-        if (this._state.status !== "paused") throw new SyncError("Pause before adjusting the timer.", "INVALID_ACTION");
-        Transfer.adjustedElapsed(this._state.elapsedAtAnchorMs, extra.seconds);
-      }
       if (type === "set-preset" && !validPreset(extra.preset)) throw new SyncError("Use a valid preset with increasing bell times.", "INVALID_PRESET");
       const epoch = this._epoch;
       const body = { type, expectedRevision: this._state.revision, requestId: requestId() };
@@ -630,7 +626,6 @@
         body.preset = extra.preset;
         body.presets = extra.presets;
       }
-      if (type === "adjust") body.seconds = extra.seconds;
       if (extra.target) body.target = Transfer.ref(extra.target);
       this._pending = true;
       this._emit();

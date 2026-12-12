@@ -7,7 +7,7 @@
   <meta name="description" content="Presentation Timer help: bell times, the time bar and overtime, six-digit display pairing, and troubleshooting.">
   <title>Help · Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./guide.css?v=069a2cc1e499">
+  <link rel="stylesheet" href="./guide.css?v=66539c23cdb3">
   <link rel="alternate" hreflang="ja" href="./guide.ja.html">
   <script defer src="./guide.js?v=474d430cdeea"></script>
 </head>
@@ -83,13 +83,9 @@
             </table>
           </div>
           <p>Switching presets or saving a change to a preset’s name or times resets the clock.</p>
-          <p>While the timer runs, you’ll be asked to confirm <b>Reset</b>, switching presets or saving changes to a preset. The clock keeps running until you confirm. Select <b>Cancel</b> to keep timing. When paused, <b>Reset</b> takes effect immediately.</p>
-          <h3>Correct the elapsed time</h3>
-          <p>The timekeeper can see elapsed time on the left and the next bell on the right above the time bar. “1 bell in 02:00” means a single ring in two minutes. Select it to check the three bell times or change the volume while the timer keeps running.</p>
-          <p>Short landscape screens hide this row. You can also open <b>Settings</b> to change the volume or adjust elapsed time while paused.</p>
-          <p>If you started the timer 10 seconds late, select <b>Pause → Adjust</b> and press <b>+10 s</b>. This adds 10 seconds to elapsed time and subtracts 10 seconds from the time remaining in the talk. Adjust by 1 second, 10 seconds or 1 minute in either direction. Connected displays update automatically. Select <b>Done</b> and then <b>Resume</b>.</p>
+          <p>Switching presets or saving edits requires confirmation during a talk, including while paused. <b>Reset</b> asks for confirmation while running and takes effect immediately while paused. The clock keeps its current running or paused state while you decide.</p>
           <h3>Adjust the bell sound</h3>
-          <p>Skipped bells stay silent. Moving back before a bell re-arms it. <b>Auto bells off</b> leaves manual bells available. <b>Bells muted</b> means the volume is zero.</p>
+          <p><b>Auto bells off</b> leaves manual bells available. <b>Bells muted</b> means the volume is zero and both manual and test bells are disabled.</p>
           <p>Use <b>Auto bells</b> to turn scheduled bells on or off. Adjust <b>Bell volume</b> for both automatic and manual bells, then select <b>Test bell</b> to hear the result. Sound changes take effect and are saved immediately, even during a talk; <b>Save preset</b> is not needed.</p>
           <p>This browser saves your presets and sound settings for the next time you use the timer.</p>
         </section>
@@ -128,6 +124,7 @@
 
         <section id="two-screens" aria-labelledby="two-screens-title">
           <h2 id="two-screens-title">Connect the lectern display</h2>
+          <p>Local files and localhost pages show only the six-digit code. Open the timer on the other device using the same connection method and enter that code. For QR sharing on a local network, use the server’s LAN address.</p>
           <p>The connection dialog shows <b>Direct connection</b> or <b>Relay server</b>. Connect before the talk because creating or joining a session resets the standalone clock.</p>
           <p><strong>One Timekeeper can control multiple Presenter displays.</strong> For most setups, connect each device to the internet.</p>
           <p>The default connection method on GitHub Pages relies on <strong>PeerServer Cloud, an external service provided by PeerJS</strong>. If the service is down, devices may be unable to connect or reconnect. Timing on one device and syncing through a relay server you specify do not require PeerJS.</p>
@@ -159,7 +156,7 @@
           <ul>
             <li><b>Prepare for the next talk.</b> Select <b>Reset</b> on the timekeeper’s device.</li>
             <li><b>Disconnect one display.</b> Select <b>Connected</b> at the top right of that display (<b>Reconnect</b> if disconnected), then <b>Leave</b>. It returns to its own preset.</li>
-            <li><b>End sharing for everyone.</b> On the timekeeper’s device, select <b>Connected → End session</b>. Closing a tab or browser does not end the session.</li>
+            <li><b>End sharing for everyone.</b> On the timekeeper’s device, select <b>Connected → End session</b> and confirm with <b>End session</b>. Select <b>Cancel</b> to keep sharing and timing. Closing a tab or browser does not end the session.</li>
           </ul>
         </section>
 
@@ -249,7 +246,7 @@
           <details>
             <summary>Full screen is unavailable, or the device sleeps</summary>
             <div>
-              <p><b>Display</b> provides the large clock even when full screen is unavailable. Where supported, the app prevents automatic screen sleep while timing, in Display view, or during a connected session. Display view and connected sessions are also covered before Start and while paused.</p>
+              <p><b>Display</b> provides the large clock even when full screen is unavailable. Where supported, the app prevents automatic screen sleep while timing or paused. Display view and connected sessions are also covered before Start.</p>
               <p>Keep the timer tab visible during the talk. Some devices or browsers cannot keep the screen awake, so increase the screen timeout in the device settings if needed. A sleeping device may miss updates or bells. After reconnection, the display <a href="#connections">shows the timekeeper’s current clock</a>, including a pause or reset made while it was asleep.</p>
               <p>If <b>Resume sound</b> appears on the timekeeper, press it to <a href="#resume-sound">enable bells again</a>. Restoring the display may not restore audio.</p>
             </div>

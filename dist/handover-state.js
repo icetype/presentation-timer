@@ -35,12 +35,6 @@
   function validCount(value) {
     return Number.isSafeInteger(value) && value > 0 && value <= 10000;
   }
-  function adjustedElapsed(elapsedMs, seconds) {
-    if (![1, 10, 60].includes(Math.abs(seconds)) || !Number.isInteger(seconds)) {
-      throw new RangeError("Use a 1, 10 or 60 second adjustment.");
-    }
-    return Math.max(0, elapsedMs + seconds * 1000);
-  }
   function validSound(value) {
     return typeof value?.autoBells === "boolean" && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1;
   }
@@ -93,5 +87,5 @@
     if (actions.includes(type)) throw Error("Handover changed. Check the current connection and try again.");
     if (state.handoverTo) throw Error("Cancel handover before starting or editing this timer.");
   }
-  return Object.freeze({ address, same, ref, fields, withActivePreset, validClock, validCount, adjustedElapsed, validSound, validPresets, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
+  return Object.freeze({ address, same, ref, fields, withActivePreset, validClock, validCount, validSound, validPresets, validate, actions, apply, inviteTtl: 10 * 60 * 1000 });
 });
