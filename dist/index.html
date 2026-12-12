@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="presentation-timer-relay" content="">
-  <meta name="presentation-timer-version" content="728933b099db">
+  <meta name="presentation-timer-version" content="eeac0dd2b8e9">
   <meta name="theme-color" content="#080a0e">
   <meta name="description" content="A clear conference timer for a timekeeper and a synchronized presenter display.">
   <title>Presentation Timer</title>
@@ -29,8 +29,8 @@
     #invite-reload { font: inherit; color: inherit; background: #202630; border: 1px solid #647184; border-radius: .5rem; padding: .6rem 1rem; }
     html:not(.invite-slow) #invite-reload { display: none; }
   </style>
-  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=deee71207f31">
-  <noscript><link rel="stylesheet" href="./style.css?v=deee71207f31"></noscript>
+  <link id="timer-styles" rel="stylesheet" media="print" href="./style.css?v=ed4168f01267">
+  <noscript><link rel="stylesheet" href="./style.css?v=ed4168f01267"></noscript>
   <script id="invite-bootstrap">
     (() => {
       const styles = document.getElementById("timer-styles");
@@ -72,7 +72,7 @@
   <meta id="peer-library" data-src="./peerjs.min.js?v=95f57b9e94e1">
   <script defer src="./peer-sync.js?v=b704784fcd24"></script>
   <script defer src="./qrcode.js?v=79ec86f82856"></script>
-  <script defer src="./app.js?v=c7a009241fb3"></script>
+  <script defer src="./app.js?v=b27862614d55"></script>
 </head>
 <body data-phase="presentation" data-state="ready">
   <div id="invite-opening">
@@ -181,10 +181,11 @@
 
   <dialog id="settings-dialog" class="app-dialog" aria-labelledby="settings-title">
     <header class="dialog-heading">
-      <button class="button quiet icon-button dialog-close" id="close-settings" type="button" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <button class="button quiet help-link" id="settings-help" type="button" data-help="bell-times" aria-haspopup="dialog" aria-controls="help-dialog">Help</button>
+      <button class="button quiet icon-button dialog-close" id="close-settings" autofocus type="button" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       <h2 id="settings-title">Settings</h2>
+      <div id="settings-clock" role="timer" aria-live="off" hidden></div>
     </header>
-    <div id="settings-clock" role="timer" aria-live="off" hidden></div>
     <form id="preset-form" novalidate>
       <fieldset id="preset-editor">
         <div class="name-field"><label for="preset-name">Preset name</label><input id="preset-name" name="name" maxlength="40" autocomplete="off" value="Standard talk" aria-describedby="name-error"><span class="field-error" id="name-error"></span></div>
@@ -206,7 +207,6 @@
       </div>
     </div>
     <button class="button primary" type="button" id="quick-done" hidden>Done</button>
-    <div class="settings-footer" id="settings-footer"><button class="button quiet help-link" type="button" data-help="bell-times" aria-haspopup="dialog" aria-controls="help-dialog">Help</button></div>
   </dialog>
 
   <dialog id="sync-dialog" class="app-dialog sync-dialog" aria-labelledby="sync-title">
@@ -214,8 +214,8 @@
       <button class="button quiet help-link" type="button" id="sync-help" data-help="two-screens" aria-haspopup="dialog" aria-controls="help-dialog">Help</button>
       <button class="button quiet icon-button dialog-close" id="close-sync" autofocus type="button" aria-label="Close connection dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       <h2 id="sync-title" aria-live="polite">Connect displays</h2>
+      <div id="sync-clock" role="timer" aria-live="off" hidden></div>
     </header>
-    <div id="sync-clock" role="timer" aria-live="off" hidden></div>
     <div id="sync-setup">
       <p class="sync-warning" id="connect-warning" role="alert" hidden>Creating or joining a session will reset your current timer.</p>
       <section class="sync-option">
@@ -255,7 +255,7 @@
           <svg aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="#000"/></svg>
         </div>
         <strong id="handover-code" class="invite-code"></strong>
-        <button id="handover-copy" class="button secondary" type="button" hidden>Copy link</button>
+        <button id="handover-copy" class="button quiet share-action" type="button" hidden>Copy link</button>
         <input id="handover-link-input" aria-label="Invitation link" readonly hidden>
       </div>
       <div class="handover-actions">
@@ -264,7 +264,7 @@
     </section>
     <p id="display-detail" class="sync-warning" role="status" hidden></p>
     <p id="sync-error" class="field-error" role="alert"></p>
-    <div id="sync-footer" class="settings-footer"><span id="transport-label"></span></div>
+    <div id="sync-footer"><span id="transport-label"></span></div>
   </dialog>
   <dialog id="end-session-dialog" class="app-dialog confirm-dialog" aria-labelledby="end-session-title" aria-describedby="end-session-note">
     <h2 id="end-session-title">End session?</h2>

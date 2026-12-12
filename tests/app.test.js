@@ -3077,3 +3077,26 @@ test("handover help opens the right section without changing the pending invitat
     app.clients.forEach(client => client.leave());
   }
 });
+
+test("settings and connection headers keep Help beside the live clock without discarding edits", async () => {
+  const app = await appFixture();
+  const { messages } = helpFrameFixture(app);
+  for (const id of ["settings", "sync"]) {
+    const heading = app.element(id + "-help").closest(".dialog-heading");
+    assert.ok(heading);
+    assert.ok(heading.contains(app.element(id + "-clock")));
+    assert.ok(heading.contains(app.element("close-" + id)));
+  }
+  await app.dispatch("start-button");
+  await app.dispatch("settings-button");
+  app.element("preset-name").value = "Unfinished";
+  await app.dispatch("settings-help");
+  await app.animationFrame();
+  assert.equal(messages.at(-1).data.hash, "#bell-times");
+  await app.tick(3000);
+  await app.dispatch("close-help");
+  assert.equal(app.element("settings-dialog").open, true);
+  assert.equal(app.element("preset-name").value, "Unfinished");
+  assert.equal(app.element("settings-clock").textContent, "PRESENTATION · 01:57");
+  assert.equal(app.settings().presets[0].name, LOCAL.presets[0].name);
+});

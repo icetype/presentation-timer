@@ -2101,7 +2101,6 @@
     if (!dialog.open) populateForm();
     text($("settings-title"), soundOnly ? "Bell settings" : "Settings");
     $("preset-form").hidden = soundOnly;
-    $("settings-footer").hidden = soundOnly;
     $("quick-done").hidden = !soundOnly;
     dialog.showModal();
     dialog.scrollTop = 0;
