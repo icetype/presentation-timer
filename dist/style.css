@@ -222,9 +222,16 @@ body[data-phase="overtime"] :is(#settings-clock,#sync-clock) { color: var(--red)
 .sync-role-buttons .icon { width: 30px; height: 30px; color: var(--accent); margin-bottom: 6px; }
 .sync-role-buttons small { color: var(--muted); font-size: .875rem; font-weight: 400; }
 #join-session-form { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: var(--gap); }
+#join-code-input, #join-session-button {
+  min-height: 44px; height: calc(1.25rem + 12px); padding-block: 0; line-height: 1.25;
+}
 #join-session-button { min-width: 5em; padding-inline: 20px; white-space: nowrap; }
-#join-code-input { width: 100%; min-width: 0; font-size: clamp(22px,1.6875rem,30px); font-weight: 600; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
-#join-code-input::placeholder { font-size: 1rem; font-weight: 400; letter-spacing: normal; color: var(--muted); }
+/* Keep the hint on the same baseline as Join. Enlarge only the entered digits. */
+#join-code-input { width: 100%; min-width: 0; font-size: max(16px,1rem); }
+#join-code-input::placeholder { color: var(--muted); }
+#join-code-input:not(:placeholder-shown) {
+  font-size: max(28px,1rem); font-weight: 600; letter-spacing: .1em; font-variant-numeric: tabular-nums;
+}
 .sync-advanced { color: var(--muted); font-size: 1rem; margin-top: 8px; }
 .sync-advanced summary { display: flex; gap: 9px; align-items: center; min-height: 44px; list-style: none; cursor: pointer; }
 .sync-advanced summary::-webkit-details-marker { display: none; }
@@ -333,7 +340,6 @@ body[data-phase="overtime"] :is(#settings-clock,#sync-clock) { color: var(--red)
   .sync-role-buttons span { font-size: 1rem; }
   .time-setting-label, .bell-count { font-size: .875rem; }
   .time-unit-labels { font-size: .8125rem; }
-  #join-code-input { font-size: 23px; letter-spacing: .1em; }
   .time-setting { grid-template-columns: minmax(0,1fr) 136px; gap: 0 6px; }
   .time-inputs { grid-template-columns: 68px 14px 54px; }
   .time-unit-labels { grid-template-columns: minmax(0,1fr) 68px 14px 54px; }
