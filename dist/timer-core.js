@@ -72,7 +72,7 @@
     let phase, label, remainingSeconds = 0, overtimeSeconds = 0, phaseProgress, nextBell;
     if (elapsedSeconds < preset.talkEnd) {
       phase = elapsedSeconds < preset.warning ? "presentation" : "warning";
-      label = "PRESENTATION";
+      label = phase === "warning" ? "WRAP UP" : "PRESENTATION";
       remainingSeconds = Math.ceil(preset.talkEnd - elapsedSeconds);
       phaseProgress = elapsedSeconds / preset.talkEnd;
       nextBell = phase === "presentation" ? 1 : 2;

@@ -52,7 +52,9 @@ test("phase boundaries switch immediately with a full Q&A countdown", () => {
       ["warning", 2, 2], ["warning", 1, 2], ["qa", 5, 3], ["qa", 1, 3],
       ["overtime", 0, null], ["overtime", 0, null], ["overtime", 1, null]]
   );
-  assert.equal(getPhase(8000, preset).label, "PRESENTATION");
+  assert.equal(getPhase(7999, preset).label, "PRESENTATION");
+  assert.equal(getPhase(8000, preset).label, "WRAP UP");
+  assert.equal(getPhase(9999, preset).label, "WRAP UP");
   assert.equal(getPhase(10000, preset).label, "Q&A");
   assert.equal(getPhase(15000, preset).label, "OVERTIME");
   assert.equal(getPhase(10000, preset).phaseProgress, 0);

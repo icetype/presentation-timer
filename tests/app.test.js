@@ -1396,6 +1396,77 @@ function checkRecovery(app, visible) {
   }
 }
 
+test("only an actionable audio interruption announces Resume sound, once per interruption", async () => {
+  const app = await appFixture();
+  const status = app.element("resume-announcement");
+  const messages = [];
+  let content = "";
+  Object.defineProperty(status, "textContent", {
+    get: () => content,
+    set(value) {
+      content = value;
+      if (value) messages.push(value);
+    },
+  });
+  app.audio.deferUnlock = true;
+  await app.dispatch("start-button");
+  await app.tick(500);
+  app.audio.pendingUnlocks.shift()();
+  await flush();
+  assert.deepEqual(messages, [], "initial audio setup must be silent");
+  app.audio.setState("interrupted");
+  assert.match(content, /Resume sound/);
+  app.audio.setState("suspended");
+  await app.tick(3000);
+  app.audio.available = false;
+  const retry = app.dispatch("resume-sound-button");
+  app.audio.pendingUnlocks.shift()();
+  await retry;
+  assert.equal(messages.length, 1, "ticks and a failed retry must not repeat the interruption announcement");
+  app.audio.setState("running");
+  assert.equal(content, "");
+  app.audio.setState("interrupted");
+  assert.equal(messages.length, 2);
+  await app.dispatch("start-button");
+  assert.equal(content, "", "pausing removes the prompt");
+  app.audio.setState("suspended");
+  assert.equal(messages.length, 2, "a paused clock needs no audio gesture");
+});
+
+test("Resume sound waits for a visible timer and drops interruptions that resolved in the background", async () => {
+  const app = await appFixture();
+  const status = app.element("resume-announcement");
+  await app.dispatch("start-button");
+  await app.visibility("hidden");
+  app.audio.setState("interrupted");
+  await app.tick();
+  assert.equal(status.textContent, "", "a hidden tab cannot deliver a live announcement");
+  await app.visibility("visible");
+  assert.match(status.textContent, /Resume sound/);
+
+  await app.visibility("hidden");
+  app.audio.setState("running");
+  assert.equal(status.textContent, "", "clear a stale prompt even while hidden");
+  app.audio.setState("suspended");
+  app.audio.setState("running");
+  await app.visibility("visible");
+  assert.equal(status.textContent, "", "automatic recovery needs no action");
+});
+
+test("Resume sound waits until the timer is accessible outside a modal dialog", async () => {
+  const app = await appFixture();
+  const status = app.element("resume-announcement");
+  await app.dispatch("start-button");
+  await app.dispatch("settings-button");
+  app.audio.setState("suspended");
+  await app.tick();
+  assert.equal(status.textContent, "", "the timer is inert behind Settings");
+  await app.dispatch("close-settings");
+  await app.tick();
+  assert.match(status.textContent, /Resume sound/);
+  assert.equal(app.element("resume-sound-button").hidden, false);
+});
+
 test("audio interruption and recovery update Resume sound without changing the running clock", async () => {
   const app = await appFixture();
   await app.dispatch("start-button");
@@ -2655,6 +2726,45 @@ test("an active standalone tab restores its own preset across changes in another
   assert.equal(b.settings().selectedIndex, 2);
 });
 
+test("browsing presets from the keyboard leaves the current talk untouched until activation", async () => {
+  const app = await appFixture();
+  const list = app.element("preset-tabs");
+  const tabs = list.querySelectorAll(".preset-tab");
+  const focus = (target) => {
+    if (tabs.includes(app.document.activeElement)) list.emit("focusout", { relatedTarget: target });
+    app.document.activeElement = target;
+    if (tabs.includes(target)) list.emit("focusin", { target });
+  };
+  for (const tab of tabs) tab.focus = () => focus(tab);
+  focus(tabs[0]);
+  await app.dispatch("preset-tab-0", "keydown", { key: "ArrowLeft" });
+  assert.equal(app.document.activeElement.id, tabs[2].id);
+  assert.deepEqual(tabs.map(tab => tab.tabIndex), [-1, -1, 0]);
+  assert.equal(app.settings().selectedIndex, 0);
+  assert.equal(app.element("time-digits").textContent, "02:00");
+  await app.dispatch("start-button");
+  for (const [key, expected] of [["ArrowRight", 0], ["End", 2], ["Home", 0], ["ArrowRight", 1]]) {
+    await app.document.activeElement.emit("keydown", { key });
+    assert.equal(app.document.activeElement.id, tabs[expected].id);
+    assert.equal(app.element("change-dialog").open, false);
+    assert.equal(tabs[0].getAttribute("aria-selected"), "true");
+  }
+  for (const modifier of ["altKey", "metaKey", "ctrlKey", "shiftKey", "isComposing"]) {
+    await tabs[1].emit("keydown", { key: "ArrowRight", [modifier]: true, preventDefault: assert.fail });
+    assert.equal(app.document.activeElement.id, tabs[1].id);
+  }
+  await app.tick(1000);
+  assert.equal(app.element("time-digits").textContent, "01:59");
+  focus(app.element("sync-button"));
+  assert.deepEqual(tabs.map(tab => tab.tabIndex), [0, -1, -1], "Tab re-enters on the selected preset");
+  // A keyboard-activated button dispatches a native click.
+  await app.dispatch("preset-tab-1");
+  assert.equal(app.element("change-dialog").open, true);
+  await app.dispatch("change-confirm");
+  assert.equal(app.settings().selectedIndex, 1);
+  assert.equal(app.element("time-digits").textContent, "05:00");
+});
+
 test("running timer confirms reset, shortcuts and edits without interrupting the clock", async () => {
   const app = await appFixture();
   await app.dispatch("start-button");
@@ -2788,15 +2898,49 @@ test("only the primary countdown and the timeline remain on the timer panel", as
   assert.equal(app.element("timer-panel").querySelectorAll(".countdown").length, 1);
   assert.equal(app.element("phase-heading").classList.contains("phase-hidden"), true);
   await app.dispatch("start-button");
+  assert.equal(app.element("phase-heading").textContent, "PRESENTATION");
   await app.tick(90000);
   assert.equal(app.document.body.dataset.phase, "warning");
+  assert.equal(app.element("phase-heading").textContent, "WRAP UP");
+  assert.equal(app.element("countdown").getAttribute("aria-label"), "Wrap up. 00:30 remaining");
   assert.equal(app.element("time-digits").textContent, "00:30");
   await app.tick(30000);
   assert.equal(app.document.body.dataset.phase, "qa");
+  assert.equal(app.element("phase-heading").textContent, "Q&A");
   assert.equal(app.element("time-digits").textContent, "01:00");
   await app.tick(61000);
   assert.equal(app.document.body.dataset.phase, "overtime");
   assert.equal(app.element("time-digits").textContent, "00:01");
+});
+
+test("the visual reminder survives muting and pause, then clears on reset", async () => {
+  const app = await appFixture({ initialSettings: { ...LOCAL, volume: 0, autoBells: false } });
+  await app.dispatch("start-button");
+  await app.tick(90000);
+  assert.equal(app.element("phase-heading").textContent, "WRAP UP");
+  assert.equal(app.element("phase-announcement").textContent, "Wrap up.");
+  await app.dispatch("start-button");
+  assert.equal(app.element("pause-indicator").hidden, false);
+  assert.equal(app.element("phase-heading").textContent, "WRAP UP");
+  await app.dispatch("reset-button");
+  assert.equal(app.element("phase-heading").classList.contains("phase-hidden"), true);
+  assert.equal(app.element("phase-heading").textContent, "PRESENTATION");
+  assert.equal(app.element("phase-announcement").textContent, "");
+});
+
+test("a closed presenter session does not retain the previous reminder or pause state", async () => {
+  const display = await appFixture();
+  await display.join();
+  const client = display.clients[0];
+  client.publish({ state: sessionState(REMOTE, { status: "paused", elapsedAtAnchorMs: 500000 }), elapsedMs: 500000 });
+  assert.equal(display.element("phase-heading").textContent, "WRAP UP");
+  assert.equal(display.element("pause-indicator").hidden, false);
+  client.publish({ connectionStatus: "expired" });
+  assert.equal(display.element("phase-heading").textContent, "SESSION ENDED");
+  assert.equal(display.element("pause-indicator").hidden, true);
+  assert.equal(display.document.body.dataset.phase, "connection");
+  assert.equal(display.element("phase-announcement").textContent, "session ended.");
+  assert.equal(display.element("time-digits").textContent, "--:--");
 });
 
 test("muted users can still reach sound settings without exposing preset fields", async () => {
@@ -2883,7 +3027,7 @@ test("the timekeeper can still read the live phase and clock in settings and con
   await app.dispatch("settings-button");
   await app.tick(119000);
   assert.equal(app.element("settings-clock").hidden, false);
-  assert.equal(app.element("settings-clock").textContent, "PRESENTATION · 00:01");
+  assert.equal(app.element("settings-clock").textContent, "WRAP UP · 00:01");
   await app.tick(1000);
   assert.equal(app.element("settings-clock").textContent, "Q&A · 01:00");
   await app.dispatch("close-settings");

@@ -1,7 +1,10 @@
 /* Coordinate Web Audio gestures, interruption recovery and scheduled bells. */
 "use strict";
-window.PresentationTimerSound = function ({ bell, button, resumeButton, canResume, canRing, cancelPointer, notify }) {
+window.PresentationTimerSound = function ({
+  bell, button, resumeButton, canAnnounceRecovery, announceRecovery, canResume, canRing, cancelPointer, notify,
+}) {
   let audioNeedsGesture = false;
+  let recoveryAnnounced = false;
   let audioUnlocks = 0;
   let bellFlashTimeout;
   let audioWarningShown = false;
@@ -14,8 +17,16 @@ window.PresentationTimerSound = function ({ bell, button, resumeButton, canResum
   };
 
   function showAudioRecovery() {
-    const hidden = audioUnlocks > 0 || !audioNeedsGesture || !canResume();
+    const needed = audioNeedsGesture && canResume();
+    const hidden = audioUnlocks > 0 || !needed;
     if (resumeButton.hidden !== hidden) resumeButton.hidden = hidden;
+    // Ignore temporary states while starting audio or retrying an interruption.
+    if (audioUnlocks || recoveryAnnounced === needed) return;
+    // A later paint can announce a pending prompt once the timer is accessible.
+    // Clear resolved prompts immediately, even while the page is hidden.
+    if (needed && !canAnnounceRecovery()) return;
+    recoveryAnnounced = needed;
+    announceRecovery(needed);
   }
 
   async function enableBellSound() {

@@ -27,13 +27,13 @@ Choose the preset to edit and open **Settings** (the sliders icon). Enter each b
 
 | Bell time | Enter | What happens |
 | --- | --- | --- |
-| **Reminder** | 18:00 | One bell. The white countdown turns yellow with two minutes of the talk left. |
+| **Reminder** | 18:00 | One bell. With two minutes left, **WRAP UP** and the countdown appear in yellow to signal that it’s time to bring the talk to a close. |
 | **Talk ends** | 20:00 | Two bells. The orange Q&A countdown starts at five minutes. |
 | **Q&A ends** | 25:00 | Three bells. The clock turns red and counts up into overtime. |
 
 Each segment of the progress bar shows its duration when the label fits. **▼** marks the current position. Selecting another preset or saving a new name or time resets the clock to the start.
 
-Use **Settings → Auto bells** to turn scheduled bells on or off. Each press of **Ring bell** sounds one strike, even with automatic bells off. Adjust **Bell volume** for both and use **Test bell** to hear the result. Sound changes take effect and are saved immediately; **Save preset** is not needed. If the bell is silent, check Silent mode on iPhone or media volume on Android.
+Use **Settings → Auto bells** to turn scheduled bells on or off. Even with automatic bells off, **WRAP UP** and the countdown appear in yellow at the reminder. Each press of **Ring bell** sounds one strike. Adjust **Bell volume** for both and use **Test bell** to hear the result. Sound changes take effect and are saved immediately; **Save preset** is not needed. If the bell is silent, check Silent mode on iPhone or media volume on Android.
 
 If **Resume sound** appears on the timekeeper after waking or unlocking the device, or returning from another tab, press it to enable bells again. This also applies when using just one device.
 
@@ -64,7 +64,7 @@ With one timekeeper device and one lectern display, follow these steps for a qui
    - **Invitation link**. Select **Copy link** at the lectern, send the link to the timekeeper, and open it on their device.
    - **Six-digit code**. Open **Connect** in the timer, enter the six digits shown at the lectern under **Join with a code**, and select **Join**.
 
-3. When the connection dialog closes, choose the preset for the talk on the timekeeper’s device. Check that the lectern shows the same remaining time. Both devices show **Connected** with a green dot at the top; select it to see the six-digit code. The timekeeper also sees how many displays are connected.
+3. When the connection dialog closes, choose a preset on the timekeeper’s device and check that the lectern shows the same remaining time. Next to **Connected**, the lectern shows a green dot. The timekeeper sees the number of connected displays in a green circle, or a green dot if the count is unavailable. Select **Connected** to see the six-digit code.
 
 <details>
 <summary>Show the timer at the chair’s table and elsewhere</summary>

@@ -67,7 +67,6 @@
   let localRunSuspended = false;
   let presenterSeen = false;
   let lastQrLink = "";
-  let lastPhase = null;
   let lastEditingBlocked = null;
   let toastTimeout;
   let deferredBellPointer = null;
@@ -131,6 +130,9 @@
   };
   const audio = window.PresentationTimerSound({
     bell, button: $("bell-button"), resumeButton: $("resume-sound-button"),
+    canAnnounceRecovery: () => document.visibilityState === "visible"
+      && !document.documentElement.classList.contains("invite-opening") && !document.querySelector("dialog[open]"),
+    announceRecovery: (needed) => text($("resume-announcement"), needed ? "Bell audio interrupted. Select Resume sound." : ""),
     canResume: () => !recoveryPending && !isViewer() && isRunning() && preferences.autoBells && preferences.volume > 0,
     canRing: () => {
       const state = sharedView()?.state;
@@ -1494,7 +1496,7 @@
     if (!width || !height) return;
     const faceStyle = getComputedStyle(face);
     const innerHeight = height - parseFloat(faceStyle.paddingTop) - parseFloat(faceStyle.paddingBottom);
-    const heading = $("phase-heading");
+    const heading = $("phase-heading").parentElement;
     let stageSize = Math.max(22, Math.min(width * 0.085, innerHeight * 0.18, 150));
     heading.style.fontSize = `${Math.floor(stageSize)}px`;
     const headingWidth = heading.getBoundingClientRect().width;
@@ -1511,7 +1513,7 @@
     const referenceHeight = display.getBoundingClientRect().height;
     const displayStyle = getComputedStyle(display);
     const margins = parseFloat(displayStyle.marginTop) + parseFloat(displayStyle.marginBottom);
-    const availableHeight = innerHeight - heading.parentElement.getBoundingClientRect().height
+    const availableHeight = innerHeight - heading.getBoundingClientRect().height
       - $("pause-slot").getBoundingClientRect().height - margins - 6;
     const size = Math.floor(Math.min((width - 8) / referenceWidth * 100, availableHeight / referenceHeight * 100));
     display.style.fontSize = `${Math.max(32, size)}px`;
@@ -1607,13 +1609,18 @@
       ? `Reminder: ${durationLabel(preset.talkEnd - preset.warning)} before talk ends` : "");
   }
 
+  function updatePresetTabStop(focused) {
+    const stop = tabs.includes(focused) ? focused : tabs[preferences.selectedIndex];
+    for (const tab of tabs) tab.tabIndex = tab === stop ? 0 : -1;
+  }
+
   function renderPresets() {
+    updatePresetTabStop(document.activeElement);
     preferences.presets.forEach((preset, index) => {
       const tab = tabs[index];
       const selected = index === preferences.selectedIndex;
       tab.classList.toggle("selected", selected);
       tab.setAttribute("aria-selected", String(selected));
-      tab.tabIndex = selected ? 0 : -1;
       tab.title = `${preset.name}: ${durationLabel(preset.talkEnd)} talk, ${durationLabel(preset.sessionEnd - preset.talkEnd)} Q&A`;
       text(tab.querySelector(".preset-tab-name"), preset.name);
       text(tab.querySelector(".preset-tab-duration"), tabDuration(preset));
@@ -1863,7 +1870,6 @@
     const runState = state.running ? "running" : activeTime ? "paused" : "ready";
     if (pendingChange && (!activeTime || pendingChange.running !== state.running || pendingChange.client !== syncClient
         || pendingChange.runId !== shared?.state?.runId)) cancelChange();
-    const showPhase = activeTime || Boolean(shared && (!shared.state || TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)));
     rememberLocalRun(state);
     if (isViewer() || shared?.state?.status === "ready" || TERMINAL_SYNC_STATUSES.has(shared?.connectionStatus)
       || (!shared && !activeTime)) recoveryPending = false;
@@ -1882,14 +1888,8 @@
     lastPaintSignature = paintSignature;
     // Leave connection recovery accessible until the shared clock can accept commands.
     renderRecovery(state, recovering && !bootstrapping && !$("sync-dialog").open && (!shared || shared.connected) && !syncOperation, blocked);
-    document.body.dataset.phase = state.phase;
     document.body.dataset.state = runState;
-    text($("time-digits"), formatTime(state.displaySeconds));
-    $("countdown").setAttribute("aria-label", `${formatTime(state.displaySeconds)} ${state.phase === "overtime" ? "over time" : "remaining"}`);
-    text($("phase-heading"), state.label);
-    $("phase-heading").classList.toggle("phase-hidden", !showPhase);
-    $("phase-heading").setAttribute("aria-hidden", String(!showPhase));
-    $("pause-indicator").hidden = !(activeTime && !state.running);
+    renderClockFace(state, shared, activeTime);
     const pauseAction = state.running;
     const actionLabel = state.running ? "Pause" : activeTime ? "Resume" : "Start";
     const startWaiting = Boolean(shared?.pending && !sending);
@@ -1898,7 +1898,7 @@
     $("save-preset-button").classList.toggle("wait-indicator", Boolean(shared?.pending && !sending));
     text($("start-label"), startWaiting ? "Syncing…" : actionLabel);
     $("start-icon").querySelector("use").setAttribute("href", pauseAction ? "#i-pause" : "#i-play");
-    $("start-button").setAttribute("aria-label", actionLabel + " timer");
+    $("start-button").setAttribute("aria-label", startWaiting ? "Syncing timer" : actionLabel + " timer");
     $("start-button").title = actionLabel + " (Space)";
     $("start-button").disabled = blocked;
     $("reset-button").disabled = !activeTime || blocked;
@@ -1909,34 +1909,43 @@
       tabs.forEach((tab) => { tab.disabled = blocked; });
       lastEditingBlocked = blocked;
     }
-    if (!activeTime) {
-      text($("phase-announcement"), "");
-      lastPhase = null;
-    } else if (state.phase !== lastPhase) {
-      text($("phase-announcement"), state.phase === "warning" ? "Reminder." : state.phase === "qa" ? "Q and A." : state.phase === "overtime" ? "Overtime." : "Presentation.");
-      lastPhase = state.phase;
-    }
-    const connecting = shared && !TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)
-      && (!shared.state || (shared.state.invitation && !shared.state.recoveredClock));
-    renderTimerOptions(state, connecting || TERMINAL_SYNC_STATUSES.has(shared?.connectionStatus));
-    $("timer-face").classList.toggle("connection-pending", Boolean(connecting));
-    if (connecting) {
-      const label = syncIntent === "inviter" ? "Waiting for timekeeper" : "Connecting…";
-      text($("phase-heading"), label);
-      $("phase-heading").classList.remove("phase-hidden");
-      $("phase-heading").setAttribute("aria-hidden", "false");
-      $("pause-indicator").hidden = true;
-    } else if (shared && TERMINAL_SYNC_STATUSES.has(shared.connectionStatus)) {
-      const message = shared.connectionStatus === "expired" ? "SESSION ENDED"
+  }
+
+  // Resolve the visible state once. A connection message must not inherit
+  // the previous talk's color, heading, pause indicator or live announcement.
+  function renderClockFace(state, shared, activeTime) {
+    const terminal = TERMINAL_SYNC_STATUSES.has(shared?.connectionStatus);
+    const connecting = Boolean(shared && !terminal
+      && (!shared.state || (shared.state.invitation && !shared.state.recoveredClock)));
+    const unavailable = connecting || terminal;
+    const showPhase = activeTime || unavailable;
+    const wrapUp = !unavailable && activeTime && state.phase === "warning";
+    const digits = terminal ? "--:--" : formatTime(state.displaySeconds);
+    let heading = state.label;
+    let announcement = "";
+    if (terminal) {
+      heading = shared.connectionStatus === "expired" ? "SESSION ENDED"
         : shared.connectionStatus === "replaced" ? "SESSION CHANGED" : "DISCONNECTED";
-      text($("phase-heading"), message);
-      text($("time-digits"), "--:--");
-      $("countdown").setAttribute("aria-label", message.toLowerCase());
-      text($("phase-announcement"), `${message.toLowerCase()}.`);
-      $("pause-indicator").hidden = true;
+      announcement = heading.toLowerCase() + ".";
+    } else if (connecting) {
+      heading = syncIntent === "inviter" ? "Waiting for timekeeper" : "Connecting…";
+    } else if (activeTime) {
+      announcement = wrapUp ? "Wrap up." : state.phase === "qa" ? "Q and A."
+        : state.phase === "overtime" ? "Overtime." : "Presentation.";
     }
-    $("countdown").setAttribute("aria-hidden", String(Boolean(connecting)));
-    const signature = `${$("phase-heading").textContent}:${formatTime(state.displaySeconds).length}:${Boolean(connecting)}`;
+    document.body.dataset.phase = unavailable ? "connection" : state.phase;
+    $("timer-face").classList.toggle("connection-pending", connecting);
+    text($("phase-heading"), heading);
+    $("phase-heading").classList.toggle("phase-hidden", !showPhase);
+    $("phase-heading").setAttribute("aria-hidden", String(!showPhase));
+    $("pause-indicator").hidden = unavailable || !activeTime || state.running;
+    text($("time-digits"), digits);
+    $("countdown").setAttribute("aria-hidden", String(connecting));
+    $("countdown").setAttribute("aria-label", unavailable ? heading.toLowerCase()
+      : `${wrapUp ? "Wrap up. " : ""}${digits} ${state.phase === "overtime" ? "over time" : "remaining"}`);
+    text($("phase-announcement"), announcement);
+    renderTimerOptions(state, unavailable);
+    const signature = `${heading}:${digits.length}:${connecting}`;
     if (signature !== layoutSignature) {
       layoutSignature = signature;
       scheduleDisplayFit();
@@ -2169,18 +2178,22 @@
       part.addEventListener("focus", () => part.select());
     });
   });
+  // Browse without changing a talk. Enter and Space activate the focused
+  // button through its native click, and Tab returns to the selected preset.
+  $("preset-tabs").addEventListener("focusin", event => updatePresetTabStop(event.target));
+  $("preset-tabs").addEventListener("focusout", event => updatePresetTabStop(event.relatedTarget));
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => choosePreset(index));
-    tab.addEventListener("keydown", async (event) => {
+    tab.addEventListener("keydown", (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing) return;
       let next;
-      if (event.key === "ArrowRight") next = (index + 1) % 3;
-      if (event.key === "ArrowLeft") next = (index + 2) % 3;
+      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+      if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
       if (event.key === "Home") next = 0;
-      if (event.key === "End") next = 2;
+      if (event.key === "End") next = tabs.length - 1;
       if (next !== undefined) {
         event.preventDefault();
-        await choosePreset(next);
-        tabs[preferences.selectedIndex].focus();
+        tabs[next].focus({ preventScroll: true });
       }
     });
   });

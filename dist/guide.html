@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10151d">
+  <meta name="theme-color" content="#141416">
   <meta name="description" content="Presentation Timer help: bell times, the time bar and overtime, six-digit display pairing, and troubleshooting.">
   <title>Help · Presentation Timer</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=30314486452b">
-  <link rel="stylesheet" href="./guide.css?v=66539c23cdb3">
+  <link rel="stylesheet" href="./guide.css?v=c886790f0268">
   <link rel="alternate" hreflang="ja" href="./guide.ja.html">
   <script defer src="./guide.js?v=474d430cdeea"></script>
 </head>
@@ -53,8 +53,8 @@
             <li><strong>Move on to the next talk</strong>Select <b>Reset</b> and confirm if prompted. Press <b>Start</b> when the next talk begins.</li>
           </ol>
           <p>On a single device, select <b>Display</b> (the monitor icon) for a larger clock. Select <b>Exit display</b> to return to the controls.</p>
-          <a class="overview" href="./timer-overview-en.svg?v=5444a5d8f2ea" target="_blank" rel="noopener">
-            <img src="./timer-overview-en.svg?v=5444a5d8f2ea" width="1200" height="1384" alt="Presets, presenter displays, bell signals, timer colors and timekeeper handover">
+          <a class="overview" href="./timer-overview-en.svg?v=65d0b638daeb" target="_blank" rel="noopener">
+            <img src="./timer-overview-en.svg?v=65d0b638daeb" width="1200" height="1384" alt="Presets, presenter displays, bell signals, timer colors and timekeeper handover">
             <span>Open full-size diagram ↗</span>
           </a>
         </section>
@@ -98,8 +98,8 @@
               <p><b>Before the reminder</b>White countdown to the end of the presentation.</p>
             </article>
             <article class="phase-card">
-              <div class="clock-sample warning" aria-label="Yellow presentation countdown example"><span>PRESENTATION</span><strong>01:30</strong></div>
-              <p><b>Reminder · 1 bell</b>The countdown turns yellow.</p>
+              <div class="clock-sample warning" aria-label="WRAP UP with the remaining talk time in yellow"><span>WRAP UP</span><strong>01:30</strong></div>
+              <p><b>Reminder · 1 bell</b>WRAP UP is your cue to bring the talk to a close. The heading and countdown turn yellow even with Auto bells off.</p>
             </article>
             <article class="phase-card">
               <div class="clock-sample qa" aria-label="Orange Q and A countdown example"><span>Q&amp;A</span><strong>04:30</strong></div>
@@ -138,7 +138,7 @@
                 <li><b>Six-digit code</b>. Open <b>Connect</b> in the timer, enter the six digits shown at the lectern under <b>Join with a code</b>, and select <b>Join</b>.</li>
               </ul>
             </li>
-            <li><strong>Check the display</strong>When the connection dialog closes, choose the preset for the talk on the timekeeper’s device. Check that the lectern shows the same remaining time. Both devices show <b>Connected</b> with a green dot at the top; select it to see the six-digit code. The timekeeper also sees how many displays are connected.</li>
+            <li><strong>Check the display</strong>When the connection dialog closes, choose a preset on the timekeeper’s device and check that the lectern shows the same remaining time. Next to <b>Connected</b>, the lectern shows a green dot. The timekeeper sees the number of connected displays in a green circle, or a green dot if the count is unavailable. Select <b>Connected</b> to see the six-digit code.</li>
           </ol>
           <details>
             <summary>Show the timer at the chair’s table and elsewhere</summary>
@@ -267,7 +267,9 @@
               <tr><td><kbd>R</kbd></td><td>Reset</td></tr>
               <tr><td><kbd>F</kbd></td><td>Toggle full screen</td></tr>
               <tr><td><kbd>S</kbd></td><td>Toggle Display; open the connection dialog on a presenter display</td></tr>
-              <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Select a preset; a different preset automatically resets the timer</td></tr>
+              <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Switching presets resets the timer. If the timer is running or paused, you’ll be asked to confirm first.</td></tr>
+              <tr><td><kbd>←</kbd> <kbd>→</kbd><br><kbd>Home</kbd> <kbd>End</kbd></td><td>In the preset row, move focus without changing the timer. Home and End focus the first and last presets.</td></tr>
+              <tr><td><kbd>Enter</kbd> <kbd>Space</kbd></td><td>Select the focused preset.</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Close a dialog; leave Display on the timekeeper or open the connection dialog on a presenter display</td></tr>
             </tbody>
           </table>
